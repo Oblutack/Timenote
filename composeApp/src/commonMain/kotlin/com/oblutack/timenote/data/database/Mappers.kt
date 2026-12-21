@@ -28,7 +28,8 @@ fun Timenote.toEntity(updatedAt: Long): TimenoteEntity {
         isPinned = this.isPinned,
         isDeleted = this.isDeleted,
         deletedAt = this.deletedAt,
-        updatedAt = updatedAt
+        updatedAt = updatedAt,
+        continuesTimenoteId = this.continuesId
     )
 }
 
@@ -49,7 +50,8 @@ fun TimenoteEntity.toDomain(): Timenote {
         parentWaypointId = this.parentWaypointId,
         isPinned = this.isPinned,
         timelineEvents = Json.decodeFromString<List<TimelineEvent>>(this.timelineEventsJson),
-        deletedAt = this.deletedAt
+        deletedAt = this.deletedAt,
+        continuesId = this.continuesTimenoteId
     )
 }
 

@@ -209,9 +209,10 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                 popExitTransition = { motion.popExit(initialState.destination.route, targetState.destination.route) }
             ) {
                 composable(
-                    route = "timer?parentId={parentId}&waypointId={waypointId}&folderId={folderId}&token={token}",
+                    route = "timer?parentId={parentId}&waypointId={waypointId}&folderId={folderId}&continueId={continueId}&token={token}",
                     arguments = listOf(
                         androidx.navigation.navArgument("folderId") { nullable = true; defaultValue = null },
+                        androidx.navigation.navArgument("continueId") { nullable = true; defaultValue = null },
                         androidx.navigation.navArgument("parentId") { nullable = true; defaultValue = null },
                         androidx.navigation.navArgument("waypointId") { nullable = true; defaultValue = null },
                         // Unique per "branch" navigation. The arguments stay on the back stack entry, so without
@@ -228,6 +229,11 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                         if (parentId != null && waypointId != null) {
                             timerViewModel.onAction(TimerAction.SetParentLinks(parentId, waypointId, branchToken))
                         }
+                    }
+
+                    val continueId = backStackEntry.arguments?.getString("continueId")
+                    LaunchedEffect(continueId, branchToken) {
+                        if (continueId != null) timerViewModel.onAction(TimerAction.Continue(continueId, branchToken))
                     }
 
                     LaunchedEffect(folderId, branchToken) {
@@ -251,6 +257,11 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                                 navController.graph.startDestinationRoute?.let { startRoute -> popUpTo(startRoute) { saveState = true } }
                                 launchSingleTop = true
                                 restoreState = true
+                            }
+                        },
+                        onContinueClick = { id ->
+                            navController.navigate("timer?continueId=$id&token=${getCurrentTimeMillis()}") {
+                                popUpTo("timer") { inclusive = true }
                             }
                         }
                     )
@@ -276,6 +287,11 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                             // --- NEW: Allow jumping to child timenotes ---
                             onTimenoteClick = { childId -> navController.navigate("details/$childId") },
                             // ---------------------------------------------
+                            onContinueClick = { id ->
+                                navController.navigate("timer?continueId=$id&token=${getCurrentTimeMillis()}") {
+                                    popUpTo("timer") { inclusive = true }
+                                }
+                            },
                             onBranchClick = { parentId, waypointId ->
                                 navController.navigate("timer?parentId=$parentId&waypointId=$waypointId&token=${getCurrentTimeMillis()}") {
                                     popUpTo("timer") { inclusive = true }

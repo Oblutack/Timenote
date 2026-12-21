@@ -106,6 +106,7 @@ fun HistoryScreen(
     onSettingsClick: () -> Unit,
     onGraphClick: () -> Unit,
     onStartSessionClick: () -> Unit,
+    onContinueClick: (String) -> Unit = {},
     viewModel: HistoryViewModel = historyViewModel()
 ) {
     val settingsRepository = LocalAppContainer.current.settingsRepository
@@ -224,7 +225,9 @@ fun HistoryScreen(
                 onPin = { viewModel.pinSelected() },
                 onFolder = { isMoveSheetOpen = true },
                 onTags = { isBulkTagSheetOpen = true },
-                onDelete = { viewModel.requestDeleteSelected() }
+                onDelete = { viewModel.requestDeleteSelected() },
+                // one session picked: it can be continued (the others have no "one" to continue)
+                onContinue = selectedSessions.singleOrNull()?.takeIf { !it.isDeleted }?.let { only -> { viewModel.clearSelection(); onContinueClick(only.id) } }
             )
         } else HistoryTopBar(
             selectedTab = selectedTab,

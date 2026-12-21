@@ -130,7 +130,8 @@ fun SyncNote.clampedTo(limit: Long): SyncNote = copy(
         isPinned = fields.isPinned.clamp(limit),
         deletedAt = fields.deletedAt.clamp(limit),
         parentId = fields.parentId.clamp(limit),
-        parentWaypointId = fields.parentWaypointId.clamp(limit)
+        parentWaypointId = fields.parentWaypointId.clamp(limit),
+        continuesId = fields.continuesId.clamp(limit)
     ),
     tags = tags.mapValues { it.value.clamp(limit) },
     voiceNotes = voiceNotes.mapValues { it.value.clamp(limit) }

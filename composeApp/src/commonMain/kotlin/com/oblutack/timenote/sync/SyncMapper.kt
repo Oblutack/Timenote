@@ -84,7 +84,8 @@ fun TimenoteEntity.toSync(versions: List<FieldVersionEntity>, deviceId: String):
             isPinned = stamps.field(FieldNames.IS_PINNED, isPinned),
             deletedAt = stamps.field(FieldNames.DELETED_AT, deletedAt.takeIf { isDeleted }),
             parentId = stamps.field(FieldNames.PARENT_ID, parentTimenoteId),
-            parentWaypointId = stamps.field(FieldNames.PARENT_WAYPOINT_ID, parentWaypointId)
+            parentWaypointId = stamps.field(FieldNames.PARENT_WAYPOINT_ID, parentWaypointId),
+            continuesId = stamps.field(FieldNames.CONTINUES_ID, continuesTimenoteId)
         ),
         tags = tags,
         voiceNotes = voiceNotes,
@@ -137,6 +138,7 @@ fun SyncNote.toEntity(tagLookup: (String) -> TimenoteFolder?): Pair<TimenoteEnti
         fields.deletedAt.let { add(FieldNames.DELETED_AT, it.t, it.d) }
         fields.parentId.let { add(FieldNames.PARENT_ID, it.t, it.d) }
         fields.parentWaypointId.let { add(FieldNames.PARENT_WAYPOINT_ID, it.t, it.d) }
+        fields.continuesId.let { add(FieldNames.CONTINUES_ID, it.t, it.d) }
         tags.forEach { (tagId, e) -> add(FieldNames.tag(tagId), e.t, e.d, e.present) }
         voiceNotes.forEach { (name, e) -> add(FieldNames.voice(name), e.t, e.d, e.present) }
     }
@@ -157,6 +159,7 @@ fun SyncNote.toEntity(tagLookup: (String) -> TimenoteFolder?): Pair<TimenoteEnti
         timelineEventsJson = Json.encodeToString(events),
         parentTimenoteId = fields.parentId.value,
         parentWaypointId = fields.parentWaypointId.value,
+        continuesTimenoteId = fields.continuesId.value,
         isPinned = fields.isPinned.value,
         isDeleted = deletedAt != null,
         deletedAt = deletedAt,

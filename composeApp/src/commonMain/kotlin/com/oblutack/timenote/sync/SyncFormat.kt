@@ -60,7 +60,11 @@ data class SyncNoteFields(
     val isPinned: SyncField<Boolean>,
     val deletedAt: SyncField<Long?>,
     val parentId: SyncField<String?>,
-    val parentWaypointId: SyncField<String?>
+    val parentWaypointId: SyncField<String?>,
+    /** The session this one continues. Files written before this existed have none: read as "not set, older than any edit". */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val continuesId: SyncField<String?> = SyncField(null, 0L, "")
 )
 
 @Serializable

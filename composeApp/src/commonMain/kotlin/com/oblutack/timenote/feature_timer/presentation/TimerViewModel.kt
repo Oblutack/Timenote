@@ -12,6 +12,9 @@ import androidx.lifecycle.viewModelScope
 import com.oblutack.timenote.feature_history.domain.TimenoteFolder
 import com.oblutack.timenote.feature_timer.domain.EventType
 import com.oblutack.timenote.feature_timer.domain.NoteLabel
+import com.oblutack.timenote.feature_timer.domain.ContinueChip
+import com.oblutack.timenote.feature_timer.domain.continueChips
+import com.oblutack.timenote.feature_timer.domain.uncheckedItems
 import com.oblutack.timenote.feature_timer.domain.TimelineEvent
 import com.oblutack.timenote.feature_timer.domain.ActiveSessionBackup
 import kotlinx.coroutines.Job
@@ -96,6 +99,13 @@ data class TimerState(
 
     val parentSessionTitle: String? = null,
     val parentWaypointTitle: String? = null,
+
+    /** The earlier session this one continues (set by "Continue"), its title for the banner, and the description it starts with. */
+    val continuesId: String? = null,
+    val continuesTitle: String? = null,
+    val carriedDescription: String = "",
+    /** Recent sessions offered as "Continue" chips while idle. */
+    val continueChips: List<ContinueChip> = emptyList(),
 
     val isRecordingVoiceMemo: Boolean = false,
     val voiceMemoDuration: String = "00:00",
@@ -185,6 +195,8 @@ class TimerViewModel(
         // 1. Listen for past Timenotes (To show "Last Session")
         viewModelScope.launch {
             sessionRepository.timenotes.collect { notes ->
+                val chips = continueChips(notes)
+                if (chips != _state.value.continueChips) _state.update { it.copy(continueChips = chips) }
                 if (_state.value.isRunning || _state.value.isPaused) return@collect
 
                 if (!prefilledFromLastSession && notes.isNotEmpty()) {
@@ -286,7 +298,9 @@ class TimerViewModel(
                             selectedCategories = restoredTags,
                             selectedFolder = restoredFolder,
                             parentTimenoteId = backup.parentTimenoteId,
-                            parentWaypointId = backup.parentWaypointId
+                            parentWaypointId = backup.parentWaypointId,
+                            continuesId = backup.continuesTimenoteId,
+                            carriedDescription = backup.description
                         )}
 
                         timerServiceManager.startService()
@@ -348,6 +362,16 @@ class TimerViewModel(
             is TimerAction.UpdateDialogNoteText -> _state.update { it.copy(dialogNoteText = action.text) }
             is TimerAction.UpdateDialogNoteColor -> _state.update { it.copy(dialogNoteColor = action.color) }
             is TimerAction.SaveNote -> saveNote()
+            is TimerAction.Continue -> {
+                // Navigation can deliver the same request again (tab re-entry): apply each one once, by its token
+                if (action.token != null) {
+                    if (action.token == lastBranchToken) return
+                    lastBranchToken = action.token
+                }
+                continueSession(action.sessionId)
+            }
+            is TimerAction.StartContinuation -> { continueSession(action.sessionId); if (_state.value.continuesId == action.sessionId) startTimer() }
+            is TimerAction.ClearContinuation -> _state.update { it.copy(continuesId = null, continuesTitle = null, carriedDescription = "") }
             is TimerAction.UpdateComposerText -> _state.update { it.copy(composerText = action.text) }
             is TimerAction.ToggleComposerLabel -> _state.update { it.copy(composerLabel = if (it.composerLabel == action.label) null else action.label) }
             is TimerAction.SendComposerNote -> sendComposerNote()
@@ -511,8 +535,12 @@ class TimerViewModel(
                     parentTimenoteId = it.parentTimenoteId,
                     parentWaypointId = it.parentWaypointId,
                     parentSessionTitle = it.parentSessionTitle,
-                    parentWaypointTitle = it.parentWaypointTitle
+                    parentWaypointTitle = it.parentWaypointTitle,
                     // -----------------------------------------
+                    continuesId = it.continuesId,
+                    continuesTitle = it.continuesTitle,
+                    carriedDescription = it.carriedDescription,
+                    continueChips = it.continueChips
                 )
             }
         }
@@ -643,7 +671,10 @@ class TimerViewModel(
             parentTimenoteId = null,
             parentWaypointId = null,
             parentSessionTitle = null,
-            parentWaypointTitle = null
+            parentWaypointTitle = null,
+            continuesId = null,
+            continuesTitle = null,
+            carriedDescription = ""
         ) }
     }
 
@@ -666,7 +697,7 @@ class TimerViewModel(
             id = timestampId,
             folderId = _state.value.selectedFolder?.id,
             title = title,
-            description = "",
+            description = _state.value.carriedDescription,
             // --- THE FIX: Just use the math we already froze! ---
             duration = formatTime(frozenActiveSeconds + frozenPauseSeconds),
             activeSeconds = frozenActiveSeconds,
@@ -676,7 +707,8 @@ class TimerViewModel(
             tags = categories,
             timelineEvents = events,
             parentTimenoteId = _state.value.parentTimenoteId,
-            parentWaypointId = _state.value.parentWaypointId
+            parentWaypointId = _state.value.parentWaypointId,
+            continuesId = _state.value.continuesId
         )
 
         sessionRepository.saveTimenote(newTimenote)
@@ -689,6 +721,32 @@ class TimerViewModel(
             sessionTitle = "",
             // The branch is finished; clear the display titles too, or the banner stays up and the
             // next unrelated session would get a bogus "Branched from" waypoint.
+            parentTimenoteId = null,
+            parentWaypointId = null,
+            parentSessionTitle = null,
+            parentWaypointTitle = null,
+            continuesId = null,
+            continuesTitle = null,
+            carriedDescription = ""
+        ) }
+    }
+
+    /**
+     * Gets the idle timer ready to continue [sessionId]: its title, folder and tags, and the open items of its checklist as the
+     * starting description. A branch that was waiting is dropped (a session starts from one origin). Only while idle.
+     */
+    private fun continueSession(sessionId: String) {
+        val current = _state.value
+        if (current.isRunning || current.isPaused || current.summary != null) return
+        val old = sessionRepository.getTimenoteById(sessionId)?.takeIf { !it.isDeleted && it.deletedAt == null } ?: return
+        val knownTags = sessionRepository.tags.value
+        _state.update { it.copy(
+            sessionTitle = old.title,
+            selectedFolder = old.folderId?.let { id -> sessionRepository.folders.value.find { f -> f.id == id } },
+            selectedCategories = old.tags.mapNotNull { t -> knownTags.find { it.id == t.id } },
+            continuesId = old.id,
+            continuesTitle = old.title,
+            carriedDescription = uncheckedItems(old.description),
             parentTimenoteId = null,
             parentWaypointId = null,
             parentSessionTitle = null,
@@ -969,7 +1027,9 @@ class TimerViewModel(
             selectedFolderId = _state.value.selectedFolder?.id,
             selectedCategoryIds = _state.value.selectedCategories.map { it.id },
             parentTimenoteId = _state.value.parentTimenoteId,
-            parentWaypointId = _state.value.parentWaypointId
+            parentWaypointId = _state.value.parentWaypointId,
+            continuesTimenoteId = _state.value.continuesId,
+            description = _state.value.carriedDescription
         )
         val json = jsonParser.encodeToString(backup) // <-- USES NEW PARSER
         viewModelScope.launch { settingsRepository.saveActiveSession(json) }
@@ -992,6 +1052,11 @@ sealed class TimerAction {
     data class UpdateDialogNoteText(val text: String) : TimerAction()
     data class UpdateDialogNoteColor(val color: Color) : TimerAction()
     data object SaveNote : TimerAction()
+    /** Prepares a new session that continues [sessionId]: its title, folder and tags, and its open checklist items. Does not start it. */
+    data class Continue(val sessionId: String, val token: String? = null) : TimerAction()
+    /** As [Continue], and starts the session. */
+    data class StartContinuation(val sessionId: String) : TimerAction()
+    data object ClearContinuation : TimerAction()
     data class UpdateComposerText(val text: String) : TimerAction()
     /** Picks the label for the note being typed; picking the chosen one again takes it off. */
     data class ToggleComposerLabel(val label: NoteLabel) : TimerAction()

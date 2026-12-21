@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -67,7 +68,9 @@ fun SelectionBar(
     onPin: () -> Unit,
     onFolder: () -> Unit,
     onTags: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    /** Only offered while exactly one session is selected. */
+    onContinue: (() -> Unit)? = null
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -80,6 +83,7 @@ fun SelectionBar(
             modifier = Modifier.fillMaxWidth().clip(TnShape.Medium).background(SurfaceDark).padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceAround
         ) {
+            if (onContinue != null) SelectionAction(Icons.Default.PlayArrow, "Continue", TextPrimary, onContinue)
             SelectionAction(Icons.Default.PushPin, if (allPinned) "Unpin" else "Pin", TextPrimary, onPin)
             SelectionAction(Icons.Default.Folder, "Move", TextPrimary, onFolder)
             SelectionAction(Icons.Default.Label, "Tags", TextPrimary, onTags)

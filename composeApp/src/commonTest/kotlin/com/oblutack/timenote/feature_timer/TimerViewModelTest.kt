@@ -1439,4 +1439,130 @@ class TimerViewModelTest {
             assertTrue(saved != null && saved.contains("BLOCKER"), "the backup of the running session carries the label")
         }
     }
+
+    // --- continuing a session (F11) ---
+
+    private suspend fun Env.savedSession(id: String = "old", title: String = "Thesis", description: String = "- [x] intro\n- [ ] chapter 3\n- [ ] references", tagIds: List<String> = listOf("focus"), folderId: String? = "writing") {
+        sessions.saveFolder(testFolder("writing"))
+        sessions.saveTag(testTag("focus", "Focus"))
+        sessions.saveTimenote(
+            com.oblutack.timenote.testutil.testNote(id, title = title, createdAt = 1_000L).copy(
+                description = description, folderId = folderId, tags = sessions.tags.value.filter { it.id in tagIds }
+            )
+        )
+        vm
+        advance(0)
+    }
+
+    @Test fun continuingFillsInTheTitleFolderTagsAndTheOpenItems() = runAppTest {
+        timerTest {
+            savedSession()
+            vm.onAction(TimerAction.UpdateSessionTitle("something else"))
+            vm.onAction(TimerAction.Continue("old"))
+            assertEquals("Thesis", state.sessionTitle)
+            assertEquals("writing", state.selectedFolder?.id)
+            assertEquals(listOf("focus"), state.selectedCategories.map { it.id })
+            assertEquals("old", state.continuesId)
+            assertEquals("Thesis", state.continuesTitle)
+            assertFalse(state.isRunning, "continue prepares, the person starts it")
+        }
+    }
+
+    @Test fun theContinuationIsSavedWithItsLinkAndTheOpenItems() = runAppTest {
+        timerTest {
+            savedSession()
+            vm.onAction(TimerAction.Continue("old"))
+            vm.onAction(TimerAction.Start)
+            advance(5_000)
+            vm.onAction(TimerAction.End)
+            vm.onAction(TimerAction.SaveSession)
+            val saved = sessions.timenotes.value.first { it.id != "old" }
+            assertEquals("old", saved.continuesId)
+            assertEquals("- [ ] chapter 3\n- [ ] references", saved.description)
+            assertEquals("- [x] intro\n- [ ] chapter 3\n- [ ] references", sessions.getTimenoteById("old")?.description, "the old session is untouched")
+            assertNull(state.continuesId, "the next session is not a continuation")
+            assertEquals("", state.carriedDescription)
+        }
+    }
+
+    @Test fun startContinuationStartsTheTimerInOneStep() = runAppTest {
+        timerTest {
+            savedSession()
+            vm.onAction(TimerAction.StartContinuation("old"))
+            assertTrue(state.isRunning)
+            assertEquals("old", state.continuesId)
+            assertEquals("Thesis", state.sessionTitle)
+        }
+    }
+
+    @Test fun aSessionThatIsGoneCannotBeContinued() = runAppTest {
+        timerTest {
+            savedSession()
+            sessions.deleteTimenote("old")
+            advance(0)
+            vm.onAction(TimerAction.StartContinuation("old"))
+            vm.onAction(TimerAction.StartContinuation("never-existed"))
+            assertFalse(state.isRunning)
+            assertNull(state.continuesId)
+        }
+    }
+
+    @Test fun continuingIsIgnoredWhileASessionRuns() = runAppTest {
+        timerTest {
+            savedSession(title = "Thesis")
+            vm.onAction(TimerAction.UpdateSessionTitle("Live one"))
+            vm.onAction(TimerAction.Start)
+            vm.onAction(TimerAction.Continue("old"))
+            assertEquals("Live one", state.sessionTitle)
+            assertNull(state.continuesId)
+        }
+    }
+
+    @Test fun continuingDropsABranchThatWasWaiting() = runAppTest {
+        timerTest {
+            savedSession()
+            vm.onAction(TimerAction.SetParentLinks("old", "wp1"))
+            vm.onAction(TimerAction.Continue("old"))
+            assertNull(state.parentTimenoteId)
+            vm.onAction(TimerAction.Start)
+            advance(1_000)
+            vm.onAction(TimerAction.End)
+            vm.onAction(TimerAction.SaveSession)
+            val saved = sessions.timenotes.value.first { it.id != "old" }
+            assertNull(saved.parentTimenoteId, "a session has one origin")
+            assertEquals("old", saved.continuesId)
+        }
+    }
+
+    @Test fun theLinkCanBeLetGoBeforeStarting() = runAppTest {
+        timerTest {
+            savedSession()
+            vm.onAction(TimerAction.Continue("old"))
+            vm.onAction(TimerAction.ClearContinuation)
+            vm.onAction(TimerAction.Start)
+            advance(1_000)
+            vm.onAction(TimerAction.End)
+            vm.onAction(TimerAction.SaveSession)
+            val saved = sessions.timenotes.value.first { it.id != "old" }
+            assertNull(saved.continuesId)
+            assertEquals("", saved.description)
+        }
+    }
+
+    @Test fun theLinkSurvivesTheAppBeingKilledMidSession() = runAppTest {
+        timerTest {
+            savedSession()
+            vm.onAction(TimerAction.StartContinuation("old"))
+            runCurrent()
+            val backup = settings.activeSessionBackupFlow.first()
+            assertTrue(backup != null && backup.contains("\"old\"") && backup.contains("chapter 3"), backup)
+        }
+    }
+
+    @Test fun theChipsFollowTheSavedSessions() = runAppTest {
+        timerTest {
+            savedSession()
+            assertEquals(listOf("old"), state.continueChips.map { it.id })
+        }
+    }
 }

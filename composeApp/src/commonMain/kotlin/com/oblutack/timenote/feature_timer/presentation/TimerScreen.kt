@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
@@ -127,6 +129,30 @@ fun TimerScreen(
             }
         }
 
+        // Ready to continue an earlier session: what it will be, and a way to let go of it
+        val continuingTitle = state.continuesTitle
+        if (continuingTitle != null && !state.isRunning && !state.isPaused) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.clip(TnShape.Pill).background(SurfaceDark).padding(start = 14.dp, end = 4.dp)
+            ) {
+                Text(
+                    text = "CONTINUING  ${continuingTitle.uppercase()}",
+                    color = TnTheme.colors.accent,
+                    fontSize = TnType.Caption,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.sp,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                androidx.compose.material3.IconButton(onClick = { viewModel.onAction(TimerAction.ClearContinuation) }, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Default.Close, contentDescription = "Do not continue that session", tint = TextSecondary, modifier = Modifier.size(16.dp))
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
         // The three looks of the timer: ready (idle), running, on a break (paused)
         val isIdle = !state.isRunning && !state.isPaused
         val showLastLabel = isIdle && state.timelineEvents.isNotEmpty()
@@ -235,7 +261,7 @@ fun TimerScreen(
         } else {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 // The "Branched from" banner above takes room too, so the ring is smaller then and the timeline keeps a place
-                val fullRing = minOf(maxWidth, 260.dp, windowHeight * (if (state.parentSessionTitle != null) 0.17f else 0.24f))
+                val fullRing = minOf(maxWidth, 260.dp, windowHeight * (if (state.parentSessionTitle != null || (state.continuesTitle != null && isIdle)) 0.17f else 0.24f))
                 // While a session runs the ring is smaller, so the timeline below has room to show several entries
                 val ringSize by androidx.compose.animation.core.animateDpAsState(
                     targetValue = if (state.isRunning) minOf(fullRing, COMPACT_RING_SIZE) else fullRing,
@@ -330,6 +356,35 @@ fun TimerScreen(
                     shape = TnShape.Large
                 ) {
                     Text("End")
+                }
+            }
+        }
+
+        // Idle: pick up where a recent session left off, in one tap
+        if (isIdle && state.continuesId == null && state.continueChips.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                state.continueChips.forEach { chip ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(TnShape.Pill)
+                            .background(SurfaceDark)
+                            .clickable {
+                                haptics.play(Beat.Start)
+                                permissions.notifications { viewModel.onAction(TimerAction.StartContinuation(chip.id)) }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Default.Replay, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Continue: ${chip.title}", color = TextPrimary, fontSize = TnType.Caption, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp))
+                    }
                 }
             }
         }

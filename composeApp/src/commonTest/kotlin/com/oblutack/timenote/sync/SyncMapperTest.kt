@@ -159,6 +159,21 @@ class SyncMapperTest {
         assertNull(odd.toEntity(lookup).first.toDomain().timelineEvents.single().label)
     }
 
+    @Test fun theSessionAContinuationContinuesTravelsThroughTheSyncFile() {
+        val sync = stamped(fullNote().copy(continuesId = "earlier")).toSync(emptyList(), "dev")
+        assertEquals("earlier", sync.fields.continuesId.value)
+        assertEquals("earlier", sync.toEntity(lookup).first.toDomain().continuesId)
+        assertNull(stamped(fullNote()).toSync(emptyList(), "dev").toEntity(lookup).first.toDomain().continuesId)
+    }
+
+    @Test fun aSyncFileWrittenBeforeContinuingExistedStillReads() {
+        val sync = stamped(fullNote()).toSync(emptyList(), "dev")
+        val text = com.oblutack.timenote.sync.SyncJson.encodeToString(sync.copy(fields = sync.fields.copy(continuesId = com.oblutack.timenote.sync.SyncField(null, 0L, ""))))
+        assertTrue("continuesId" !in text, "an unset link adds nothing to the file")
+        val back = com.oblutack.timenote.sync.SyncJson.decodeFromString<com.oblutack.timenote.sync.SyncNote>(text)
+        assertNull(back.fields.continuesId.value)
+    }
+
     @Test fun foldersRoundTripIncludingTrashAndPin() {
         val folder = FolderEntity("f1", "Writing", "novel", Color(0xFF4CAF50).value.toLong(), 1_000, true, false, null, 5_000)
         val trashed = FolderEntity("f2", "Old", null, Color(0xFFFF9800).value.toLong(), 900, false, true, 8_000, 8_000)

@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.List
@@ -87,7 +88,8 @@ fun TimenoteDetailScreen(
     onBackClick: () -> Unit,
     viewModel: HistoryViewModel = historyViewModel(),
     onBranchClick: (parentId: String, waypointId: String) -> Unit = { _, _ -> },
-    onTimenoteClick: (String) -> Unit = {}
+    onTimenoteClick: (String) -> Unit = {},
+    onContinueClick: (String) -> Unit = {}
 ) {
     val sessionRepository = LocalAppContainer.current.sessionRepository
     val settingsRepository = LocalAppContainer.current.settingsRepository
@@ -282,6 +284,20 @@ fun TimenoteDetailScreen(
             )
         }
 
+        // The session this one continues (F11)
+        if (timenote.continuesId != null) {
+            val earlier = allTimenotes.find { it.id == timenote.continuesId && !it.isDeleted }
+            Text(
+                text = if (earlier == null) "Continues a session that is no longer here" else
+                    "\u21bb Continues \u201c${earlier.title.ifBlank { "Untitled Session" }}\u201d",
+                color = if (earlier == null) TextSecondary else TnTheme.colors.accent,
+                fontSize = TnType.Body,
+                modifier = Modifier
+                    .padding(bottom = 16.dp)
+                    .then(if (earlier != null) Modifier.clickable { onTimenoteClick(earlier.id) } else Modifier)
+            )
+        }
+
         AnimatedContent(
             targetState = isEditingTitle,
             label = "TitleEditAnimation"
@@ -406,6 +422,19 @@ fun TimenoteDetailScreen(
             Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(pauseColor)) // <-- Make sure this uses pauseColor!
             Spacer(modifier = Modifier.width(6.dp))
             Text("$pausePercent% Pause", color = TextSecondary, fontSize = TnType.Caption)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Start the next piece of the same work: title, folder, tags and the open checklist items come along
+        androidx.compose.material3.OutlinedButton(
+            onClick = { onContinueClick(timenote.id) },
+            border = androidx.compose.foundation.BorderStroke(1.dp, TextSecondary.copy(alpha = 0.5f)),
+            colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
+        ) {
+            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Continue this session")
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -774,6 +803,29 @@ fun TimenoteDetailScreen(
                         }
                     }
                     Text(child.duration, color = TextSecondary, fontFamily = TnTheme.mono, fontSize = TnType.Body)
+                }
+            }
+        }
+
+        // The sessions that continue this one
+        val continuations = allTimenotes.filter { it.continuesId == timenote.id && !it.isDeleted }.sortedBy { it.createdAt }
+        if (continuations.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(24.dp))
+            Text("CONTINUED IN", color = TextSecondary, fontSize = TnType.Caption, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+            continuations.forEach { next ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp)
+                        .clip(TnShape.Small)
+                        .background(SurfaceDark)
+                        .clickable { onTimenoteClick(next.id) }
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(next.title.ifBlank { "Untitled Session" }, color = TextPrimary, fontSize = TnType.BodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 12.dp))
+                    Text(next.duration, color = TextSecondary, fontFamily = TnTheme.mono, fontSize = TnType.Body)
                 }
             }
         }

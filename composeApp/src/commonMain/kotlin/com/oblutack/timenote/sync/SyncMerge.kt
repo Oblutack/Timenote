@@ -48,7 +48,8 @@ fun mergeNotes(a: SyncNote, b: SyncNote): SyncNote {
             isPinned = newest(a.fields.isPinned, b.fields.isPinned),
             deletedAt = newest(a.fields.deletedAt, b.fields.deletedAt),
             parentId = newest(a.fields.parentId, b.fields.parentId),
-            parentWaypointId = newest(a.fields.parentWaypointId, b.fields.parentWaypointId)
+            parentWaypointId = newest(a.fields.parentWaypointId, b.fields.parentWaypointId),
+            continuesId = newest(a.fields.continuesId, b.fields.continuesId)
         ),
         tags = mergeSet(a.tags, b.tags),
         voiceNotes = mergeSet(a.voiceNotes, b.voiceNotes),

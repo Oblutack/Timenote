@@ -24,5 +24,7 @@ data class TimenoteEntity(
     val isDeleted: Boolean,
     val deletedAt: Long? = null,
     /** Last time any field of this note changed (epoch millis). Used by sync to find what needs uploading. */
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+    /** The session this one continues ("Continue" on the timer or on a session's details), or null. */
+    val continuesTimenoteId: String? = null
 )

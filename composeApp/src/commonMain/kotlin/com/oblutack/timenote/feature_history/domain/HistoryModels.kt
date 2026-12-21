@@ -60,7 +60,9 @@ data class Timenote(
     val parentWaypointId: String? = null,
     val isPinned: Boolean = false,
     val isDeleted: Boolean = false,
-    val deletedAt: Long? = null
+    val deletedAt: Long? = null,
+    /** The earlier session this one continues, if any. */
+    val continuesId: String? = null
 )
 
 val mockFolders = listOf(

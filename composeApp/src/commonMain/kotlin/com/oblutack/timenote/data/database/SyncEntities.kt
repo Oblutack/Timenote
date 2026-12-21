@@ -96,6 +96,7 @@ object FieldNames {
     const val DELETED_AT = "deletedAt"
     const val PARENT_ID = "parentId"
     const val PARENT_WAYPOINT_ID = "parentWaypointId"
+    const val CONTINUES_ID = "continuesId"
     const val NAME = "name"
     const val COLOR = "color"
 
@@ -105,7 +106,7 @@ object FieldNames {
     /** Membership of a voice memo (by file name) in a note. */
     fun voice(ref: String) = "voice:$ref"
 
-    val NOTE_ALL = listOf(TITLE, DESCRIPTION, FOLDER_ID, IS_PINNED, DELETED_AT, PARENT_ID, PARENT_WAYPOINT_ID)
+    val NOTE_ALL = listOf(TITLE, DESCRIPTION, FOLDER_ID, IS_PINNED, DELETED_AT, PARENT_ID, PARENT_WAYPOINT_ID, CONTINUES_ID)
     val FOLDER_ALL = listOf(NAME, DESCRIPTION, COLOR, IS_PINNED, DELETED_AT)
     val TAG_ALL = listOf(NAME, DESCRIPTION, COLOR, DELETED_AT)
 }
