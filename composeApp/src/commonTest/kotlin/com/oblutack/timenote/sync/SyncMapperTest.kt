@@ -140,6 +140,25 @@ class SyncMapperTest {
         assertEquals(EventType.NOTE, odd.toEntity(lookup).first.toDomain().timelineEvents.single().type)
     }
 
+    @Test fun aNoteLabelTravelsThroughTheSyncFile() {
+        val note = fullNote()
+        val labelled = note.copy(timelineEvents = note.timelineEvents.mapIndexed { i, e ->
+            if (i == 0) e.copy(label = com.oblutack.timenote.feature_timer.domain.NoteLabel.IDEA) else e
+        })
+        val sync = stamped(labelled).toSync(emptyList(), "dev")
+        assertEquals("IDEA", sync.session.events[0].label)
+        assertNull(sync.session.events[1].label)
+        val back = sync.toEntity(lookup).first.toDomain()
+        assertEquals(com.oblutack.timenote.feature_timer.domain.NoteLabel.IDEA, back.timelineEvents[0].label)
+        assertNull(back.timelineEvents[1].label)
+    }
+
+    @Test fun aLabelNameFromANewerAppIsDroppedNotFatal() {
+        val sync = stamped(fullNote()).toSync(emptyList(), "dev")
+        val odd = sync.copy(session = sync.session.copy(events = listOf(SyncEvent("x", "t", "NOTE", 1, label = "FUTURE_LABEL"))))
+        assertNull(odd.toEntity(lookup).first.toDomain().timelineEvents.single().label)
+    }
+
     @Test fun foldersRoundTripIncludingTrashAndPin() {
         val folder = FolderEntity("f1", "Writing", "novel", Color(0xFF4CAF50).value.toLong(), 1_000, true, false, null, 5_000)
         val trashed = FolderEntity("f2", "Old", null, Color(0xFFFF9800).value.toLong(), 900, false, true, 8_000, 8_000)

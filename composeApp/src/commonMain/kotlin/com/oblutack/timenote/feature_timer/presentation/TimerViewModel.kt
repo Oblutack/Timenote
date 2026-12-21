@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oblutack.timenote.feature_history.domain.TimenoteFolder
 import com.oblutack.timenote.feature_timer.domain.EventType
+import com.oblutack.timenote.feature_timer.domain.NoteLabel
 import com.oblutack.timenote.feature_timer.domain.TimelineEvent
 import com.oblutack.timenote.feature_timer.domain.ActiveSessionBackup
 import kotlinx.coroutines.Job
@@ -64,6 +65,9 @@ data class TimerState(
     val editingNoteId: String? = null,
     val dialogNoteText: String = "",
     val dialogNoteColor: Color = Palette.Blue,
+    /** The always-visible note bar: what is typed, and the quick label chosen for it. */
+    val composerText: String = "",
+    val composerLabel: NoteLabel? = null,
 
     val selectedCategories: List<TimenoteFolder> = emptyList(),
     /** Text another app shared while no session runs: the sheet asks whether to start a session with it as the first note. */
@@ -344,6 +348,9 @@ class TimerViewModel(
             is TimerAction.UpdateDialogNoteText -> _state.update { it.copy(dialogNoteText = action.text) }
             is TimerAction.UpdateDialogNoteColor -> _state.update { it.copy(dialogNoteColor = action.color) }
             is TimerAction.SaveNote -> saveNote()
+            is TimerAction.UpdateComposerText -> _state.update { it.copy(composerText = action.text) }
+            is TimerAction.ToggleComposerLabel -> _state.update { it.copy(composerLabel = if (it.composerLabel == action.label) null else action.label) }
+            is TimerAction.SendComposerNote -> sendComposerNote()
 
             is TimerAction.ToggleCategory -> {
                 pendingRestoreCategoryIds = emptyList()
@@ -828,6 +835,17 @@ class TimerViewModel(
     private fun reflag(events: List<TimelineEvent>): List<TimelineEvent> =
         events.mapIndexed { index, event -> event.copy(isLastItem = index == events.lastIndex) }
 
+    /** Adds what is typed in the note bar as a note; a chosen label gives it the label's colour. The label resets, the bar stays ready. */
+    private fun sendComposerNote() {
+        val current = _state.value
+        val text = current.composerText.trim()
+        if (text.isEmpty() || !current.isRunning) return
+        val label = current.composerLabel
+        addEventToTimeline("Note: $text", EventType.NOTE, label?.let { noteLabelColor(it) } ?: Palette.Blue, label = label)
+        _state.update { it.copy(composerText = "", composerLabel = null) }
+        backupCurrentState()
+    }
+
     private fun saveNote() {
         val noteText = _state.value.dialogNoteText
         if (noteText.isBlank() || !_state.value.isRunning) return
@@ -910,7 +928,7 @@ class TimerViewModel(
         }
     }
 
-    private fun addEventToTimeline(title: String, type: EventType, color: Color? = null, audioPath: String? = null, atMillis: Long? = null): String {
+    private fun addEventToTimeline(title: String, type: EventType, color: Color? = null, audioPath: String? = null, atMillis: Long? = null, label: NoteLabel? = null): String {
         val now = atMillis ?: now()
         val totalElapsedSeconds = clock.elapsedSeconds(now)
 
@@ -921,7 +939,8 @@ class TimerViewModel(
             type = type,
             isLastItem = false,
             color = color,
-            audioPath = audioPath // <-- PASS THE PATH HERE
+            audioPath = audioPath, // <-- PASS THE PATH HERE
+            label = label
         )
 
         _state.update { currentState ->
@@ -973,6 +992,10 @@ sealed class TimerAction {
     data class UpdateDialogNoteText(val text: String) : TimerAction()
     data class UpdateDialogNoteColor(val color: Color) : TimerAction()
     data object SaveNote : TimerAction()
+    data class UpdateComposerText(val text: String) : TimerAction()
+    /** Picks the label for the note being typed; picking the chosen one again takes it off. */
+    data class ToggleComposerLabel(val label: NoteLabel) : TimerAction()
+    data object SendComposerNote : TimerAction()
     data class ToggleCategory(val category: TimenoteFolder) : TimerAction()
     /** Saves the ended session with the chosen folder and tags (also what closing the summary does: nothing is ever lost). */
     data object SaveSession : TimerAction()

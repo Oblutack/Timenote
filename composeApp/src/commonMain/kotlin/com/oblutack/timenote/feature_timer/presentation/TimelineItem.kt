@@ -46,7 +46,7 @@ fun TimelineItem(
         EventType.START -> if (useMonochrome) TextPrimary else TnTheme.colors.success
         EventType.END -> if (useMonochrome) TextSecondary else TnTheme.colors.danger
         EventType.PAUSE, EventType.RESUME -> TnTheme.colors.pause
-        else -> event.color ?: TnTheme.colors.untagged
+        else -> event.color ?: event.label?.let { noteLabelColor(it) } ?: TnTheme.colors.untagged
     }
 
     val connectorColor = SurfaceDark
@@ -100,6 +100,10 @@ fun TimelineItem(
                 .fillMaxWidth()
                 .padding(bottom = 16.dp)
         ) {
+            event.label?.let {
+                NoteLabelTag(it)
+                Spacer(modifier = Modifier.height(2.dp))
+            }
             Text(
                 // a note that holds a link or markdown (from sharing, or typed) is shown as its words, without the link syntax
                 text = if (event.type == com.oblutack.timenote.feature_timer.domain.EventType.NOTE && event.audioPath == null) {

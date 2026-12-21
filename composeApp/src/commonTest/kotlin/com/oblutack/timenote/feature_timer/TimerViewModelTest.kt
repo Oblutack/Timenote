@@ -38,6 +38,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import com.oblutack.timenote.feature_timer.domain.NoteLabel
+import com.oblutack.timenote.feature_timer.presentation.noteLabelColor
 import com.oblutack.timenote.core.DirectoryAudioFiles
 import com.oblutack.timenote.testutil.FakeDefaultTagsState
 import com.oblutack.timenote.testutil.FakeDeviceId
@@ -1353,6 +1355,88 @@ class TimerViewModelTest {
             assertTrue(reborn.state.value.isAddNoteDialogOpen)
             assertEquals("from the browser", reborn.state.value.dialogNoteText)
             reborn.viewModelScope.cancel()
+        }
+    }
+
+    // --- the note bar (F7) ---
+
+    @Test fun aNoteSentFromTheBarIsOnTheTimelineAndTheBarIsReadyForTheNext() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            vm.onAction(TimerAction.UpdateComposerText("  call the bank  "))
+            vm.onAction(TimerAction.SendComposerNote)
+            val note = state.timelineEvents.first()
+            assertEquals("Note: call the bank", note.title)
+            assertEquals(EventType.NOTE, note.type)
+            assertNull(note.label)
+            assertEquals("", state.composerText)
+        }
+    }
+
+    @Test fun aChosenLabelIsKeptOnTheNoteGivesItsColourAndResets() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            vm.onAction(TimerAction.UpdateComposerText("try a ring buffer"))
+            vm.onAction(TimerAction.ToggleComposerLabel(NoteLabel.IDEA))
+            vm.onAction(TimerAction.SendComposerNote)
+            val note = state.timelineEvents.first()
+            assertEquals(NoteLabel.IDEA, note.label)
+            assertEquals(noteLabelColor(NoteLabel.IDEA), note.color)
+            assertNull(state.composerLabel, "the next note starts without a label")
+        }
+    }
+
+    @Test fun pickingTheChosenLabelAgainTakesItOff() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.ToggleComposerLabel(NoteLabel.BLOCKER))
+            assertEquals(NoteLabel.BLOCKER, state.composerLabel)
+            vm.onAction(TimerAction.ToggleComposerLabel(NoteLabel.QUESTION))
+            assertEquals(NoteLabel.QUESTION, state.composerLabel, "another label replaces it")
+            vm.onAction(TimerAction.ToggleComposerLabel(NoteLabel.QUESTION))
+            assertNull(state.composerLabel)
+        }
+    }
+
+    @Test fun theBarIgnoresBlankTextAndAnIdleTimer() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.UpdateComposerText("idle note"))
+            vm.onAction(TimerAction.SendComposerNote)
+            assertTrue(state.timelineEvents.isEmpty(), "nothing is added while no session runs")
+            vm.onAction(TimerAction.Start)
+            val before = state.timelineEvents.size
+            vm.onAction(TimerAction.UpdateComposerText("   "))
+            vm.onAction(TimerAction.ToggleComposerLabel(NoteLabel.DONE))
+            vm.onAction(TimerAction.SendComposerNote)
+            assertEquals(before, state.timelineEvents.size)
+            assertEquals(NoteLabel.DONE, state.composerLabel, "a refused send keeps the label")
+        }
+    }
+
+    @Test fun editingALabelledNoteKeepsItsLabel() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            vm.onAction(TimerAction.UpdateComposerText("draft"))
+            vm.onAction(TimerAction.ToggleComposerLabel(NoteLabel.QUESTION))
+            vm.onAction(TimerAction.SendComposerNote)
+            val id = state.timelineEvents.first().id
+            vm.onAction(TimerAction.EditNote(id))
+            vm.onAction(TimerAction.UpdateDialogNoteText("final"))
+            vm.onAction(TimerAction.SaveNote)
+            val edited = state.timelineEvents.first { it.id == id }
+            assertEquals("Note: final", edited.title)
+            assertEquals(NoteLabel.QUESTION, edited.label)
+        }
+    }
+
+    @Test fun aLabelledNoteSurvivesTheAppBeingKilled() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            vm.onAction(TimerAction.UpdateComposerText("stuck on auth"))
+            vm.onAction(TimerAction.ToggleComposerLabel(NoteLabel.BLOCKER))
+            vm.onAction(TimerAction.SendComposerNote)
+            runCurrent()
+            val saved = settings.activeSessionBackupFlow.first()
+            assertTrue(saved != null && saved.contains("BLOCKER"), "the backup of the running session carries the label")
         }
     }
 }

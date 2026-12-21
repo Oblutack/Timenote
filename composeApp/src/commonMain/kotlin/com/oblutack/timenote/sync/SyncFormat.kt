@@ -38,7 +38,10 @@ data class SyncEvent(
     val type: String,                 // START, PAUSE, RESUME, END, NOTE
     val offsetSeconds: Int,           // seconds since the session started
     val color: String? = null,        // "#RRGGBB"
-    val audio: String? = null         // voice memo file name
+    val audio: String? = null,        // voice memo file name
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val label: String? = null         // quick label (NoteLabel name); only written when set, older apps ignore it
 )
 
 /** The recorded session. Immutable once the session has ended. */

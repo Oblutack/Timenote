@@ -14,6 +14,7 @@ import com.oblutack.timenote.data.database.TimenoteEntity
 import com.oblutack.timenote.data.database.toDomain
 import com.oblutack.timenote.feature_history.domain.TimenoteFolder
 import com.oblutack.timenote.feature_timer.domain.EventType
+import com.oblutack.timenote.feature_timer.domain.NoteLabel
 import com.oblutack.timenote.feature_timer.domain.TimelineEvent
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -97,7 +98,8 @@ fun TimenoteEntity.toSync(versions: List<FieldVersionEntity>, deviceId: String):
                     type = it.type.name,
                     offsetSeconds = parseDurationSeconds(it.timestamp),
                     color = it.color?.toRgbHex(),
-                    audio = it.audioPath?.let(::audioFileName)
+                    audio = it.audioPath?.let(::audioFileName),
+                    label = it.label?.name
                 )
             }
         )
@@ -119,7 +121,8 @@ fun SyncNote.toEntity(tagLookup: (String) -> TimenoteFolder?): Pair<TimenoteEnti
             type = runCatching { EventType.valueOf(e.type) }.getOrDefault(EventType.NOTE),
             isLastItem = index == session.events.lastIndex,
             color = e.color?.let(::parseRgbHex),
-            audioPath = e.audio
+            audioPath = e.audio,
+            label = e.label?.let { name -> NoteLabel.entries.firstOrNull { it.name == name } }
         )
     }
     val deletedAt = fields.deletedAt.value

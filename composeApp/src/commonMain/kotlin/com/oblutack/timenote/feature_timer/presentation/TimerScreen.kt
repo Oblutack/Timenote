@@ -77,6 +77,12 @@ fun TimerScreen(
     // The sheet with the running session's title, folder and tags
     var showSessionSheet by remember { mutableStateOf(false) }
     if (showSessionSheet && !state.isRunning) showSessionSheet = false
+    // While a note is being typed with the keyboard up, the ring and the summary give their room to the timeline
+    var composerFocused by remember { mutableStateOf(false) }
+    if (composerFocused && !state.isRunning) composerFocused = false
+    @OptIn(ExperimentalLayoutApi::class)
+    val keyboardUp = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+    val typingANote = composerFocused && keyboardUp && state.isRunning
 
     // 2. Check if ANY popup is open
     val isPopupOpen = showSessionSheet || state.isAddNoteDialogOpen || state.summary != null || state.isCreateTagDialogOpen || state.isManageTagsSheetOpen
@@ -214,7 +220,15 @@ fun TimerScreen(
         // On a short screen the ring is smaller.
         val density = androidx.compose.ui.platform.LocalDensity.current
         val windowHeight = with(density) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp() }
-        if (density.fontScale > RING_MAX_FONT_SCALE) {
+        if (typingANote) {
+            Text(
+                text = state.displayTime,
+                color = if (state.isPaused) TnTheme.colors.pause else TextPrimary,
+                fontFamily = TnTheme.mono,
+                fontSize = TnType.Title,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+        } else if (density.fontScale > RING_MAX_FONT_SCALE) {
             Box(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
                 clockColumn(Modifier.fillMaxWidth())
             }
@@ -239,7 +253,7 @@ fun TimerScreen(
         // Idle: the title, folder and tags in place. Running: one line (tap to change them), so the timeline has room.
         if (!state.isRunning) {
             SessionControls(state = state, onAction = viewModel::onAction, focusManager = focusManager)
-        } else {
+        } else if (!typingANote) {
             SessionSummaryRow(state = state, onClick = { showSessionSheet = true })
         }
 
@@ -416,6 +430,12 @@ fun TimerScreen(
                     )
                 }
             }
+        }
+
+        // The note bar: only while a session runs
+        if (state.isRunning) {
+            Spacer(modifier = Modifier.height(8.dp))
+            NoteComposer(state = state, onAction = viewModel::onAction, onFocusChange = { composerFocused = it })
         }
 
         if (state.voiceMemoUnavailable) {

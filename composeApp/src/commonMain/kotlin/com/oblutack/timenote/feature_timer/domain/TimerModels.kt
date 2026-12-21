@@ -7,6 +7,15 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class EventType { START, PAUSE, RESUME, END, NOTE }
 
+/**
+ * A quick label on a note: what kind of thought it is. Stored by name on the event (inside the session's JSON), so no
+ * database change is needed, and older versions of the app simply do not show it.
+ */
+@Serializable
+enum class NoteLabel(val displayName: String) {
+    IDEA("Idea"), BLOCKER("Blocker"), DONE("Done"), QUESTION("Question")
+}
+
 @Serializable
 data class TimelineEvent(
     val id: String,
@@ -17,7 +26,9 @@ data class TimelineEvent(
 
     // We tell it to use our custom translator for the Color!
     @Serializable(with = ColorSerializer::class) val color: Color? = null,
-    val audioPath: String? = null
+    val audioPath: String? = null,
+    /** An optional quick label (Idea, Blocker, Done, Question); separate from the colour. */
+    val label: NoteLabel? = null
 )
 
 /** The note that says where a branch came from: part of the structure, not something to edit. */

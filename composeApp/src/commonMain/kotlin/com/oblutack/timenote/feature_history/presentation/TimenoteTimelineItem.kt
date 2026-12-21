@@ -33,6 +33,8 @@ import com.oblutack.timenote.ui.theme.TextSecondary
 import com.oblutack.timenote.feature_timer.domain.EventType
 import com.oblutack.timenote.feature_timer.domain.TimelineEvent
 import com.oblutack.timenote.feature_history.domain.Timenote
+import com.oblutack.timenote.feature_timer.presentation.NoteLabelTag
+import com.oblutack.timenote.feature_timer.presentation.noteLabelColor
 
 @Composable
 fun TimenoteTimelineItem(
@@ -72,7 +74,7 @@ fun TimenoteTimelineItem(
                     EventType.START -> startColor
                     EventType.END -> endColor
                     EventType.PAUSE, EventType.RESUME -> breakColor
-                    else -> event.color ?: noteFallback
+                    else -> event.color ?: event.label?.let { noteLabelColor(it) } ?: noteFallback
                 }
 
                 drawCircle(
@@ -106,6 +108,10 @@ fun TimenoteTimelineItem(
                 .weight(1f)
                 .padding(bottom = 16.dp, end = 8.dp)
         ) {
+            event.label?.let {
+                NoteLabelTag(it)
+                Spacer(modifier = Modifier.height(2.dp))
+            }
             Text(
                 text = event.title,
                 color = TextPrimary,

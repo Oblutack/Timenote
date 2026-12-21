@@ -9,14 +9,19 @@ import com.oblutack.timenote.feature_timer.domain.TimelineEvent
 /** One line of the notes in an exported session: when, and what. */
 private data class ExportedNote(val time: String, val text: String)
 
+/** A labelled note reads "[Idea] text" in an export. */
+private fun TimelineEvent.exportText(): String {
+    val text = if (audioPath != null) "Voice memo" else title.removePrefix("Note: ")
+    return label?.let { "[${it.displayName}] $text" } ?: text
+}
+
 private fun exportedNotes(events: List<TimelineEvent>): List<ExportedNote> =
     events
         .filter { it.type == EventType.NOTE && !it.title.startsWith("Branched from:") }
         // oldest first, whatever order the session stores them in
         .sortedBy { parseDurationSeconds(it.timestamp) ?: Int.MAX_VALUE }
         .map {
-            val text = if (it.audioPath != null) "Voice memo" else it.title.removePrefix("Note: ")
-            ExportedNote(it.timestamp, text)
+            ExportedNote(it.timestamp, it.exportText())
         }
 
 private fun Timenote.totals(): String =
