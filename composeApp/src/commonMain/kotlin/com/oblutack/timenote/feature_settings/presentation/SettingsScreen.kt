@@ -201,6 +201,13 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(32.dp))
 
+        // --- TIMER (only where the phone has Do Not Disturb to control) ---
+        LocalAppContainer.current.doNotDisturb?.let { dnd ->
+            val silence by viewModel.silenceDuringSessions.collectAsState()
+            TimerSettingsSection(dnd = dnd, enabled = silence, onEnabled = viewModel::setSilenceDuringSessions)
+            Spacer(modifier = Modifier.height(32.dp))
+        }
+
         // --- CUSTOM COLOR PALETTE ---
         Text("CUSTOM COLOR PALETTE", color = TextSecondary, fontSize = TnType.Caption, fontWeight = FontWeight.Bold)
         if (customColors.isNotEmpty()) {

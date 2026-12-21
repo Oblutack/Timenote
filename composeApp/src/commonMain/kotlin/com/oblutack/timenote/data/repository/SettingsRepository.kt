@@ -20,6 +20,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     private val USE_MONOCHROME_NODES = booleanPreferencesKey("use_monochrome_nodes")
     private val ENABLE_BACKGROUND_BLUR = booleanPreferencesKey("enable_background_blur")
     private val ENABLE_HAPTICS = booleanPreferencesKey("enable_haptics")
+    private val SILENCE_DURING_SESSIONS = booleanPreferencesKey("silence_during_sessions")
+    private val DND_SET_BY_SESSION = booleanPreferencesKey("dnd_set_by_session")
     private val CUSTOM_COLORS_JSON = stringPreferencesKey("custom_colors_json")
 
     // NEW: The key for our emergency timer backup
@@ -172,6 +174,18 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
         get() = dataStore.data
             .catch { emit(emptyPreferences()) }
             .map { it[ENABLE_HAPTICS] ?: true }
+    /** Turn Do Not Disturb on while a session runs (off by default; needs the phone's Do Not Disturb access). */
+    val silenceDuringSessionsFlow: Flow<Boolean>
+        get() = dataStore.data
+            .catch { emit(emptyPreferences()) }
+            .map { it[SILENCE_DURING_SESSIONS] ?: false }
+
+    /** True while Do Not Disturb is on because of a session: it must be turned off again when the session ends. */
+    val dndSetBySessionFlow: Flow<Boolean>
+        get() = dataStore.data
+            .catch { emit(emptyPreferences()) }
+            .map { it[DND_SET_BY_SESSION] ?: false }
+
     val useMonochromeNodesFlow: Flow<Boolean>
         get() = dataStore.data
             .catch { emit(emptyPreferences()) }
@@ -201,6 +215,14 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
 
     suspend fun setHaptics(enabled: Boolean) { // <-- NEW
         dataStore.edit { it[ENABLE_HAPTICS] = enabled }
+    }
+
+    suspend fun setSilenceDuringSessions(enabled: Boolean) {
+        dataStore.edit { it[SILENCE_DURING_SESSIONS] = enabled }
+    }
+
+    suspend fun setDndSetBySession(value: Boolean) {
+        dataStore.edit { it[DND_SET_BY_SESSION] = value }
     }
 
     suspend fun addCustomColor(colorLong: Long) {

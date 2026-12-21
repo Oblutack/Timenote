@@ -275,3 +275,20 @@ fun testTag(id: String, name: String = id) = TimenoteFolder(id, name, null, 0, C
 
 fun testFolder(id: String, name: String = id, createdAt: Long = 1_000L) =
     ProjectFolder(id = id, name = name, color = Color(0xFF4CAF50), createdAt = createdAt)
+
+/** A phone's Do Not Disturb: tests set [granted] and [current] and look at [changes]. */
+class FakeDoNotDisturb : com.oblutack.timenote.core.DoNotDisturb {
+    var granted = true
+    var current = com.oblutack.timenote.core.DndLevel.Off
+    val changes = mutableListOf<com.oblutack.timenote.core.DndLevel>()
+    var accessScreenOpened = 0
+
+    override fun hasAccess() = granted
+    override fun level() = current
+    override fun setLevel(level: com.oblutack.timenote.core.DndLevel) {
+        if (!granted) return // the phone refuses without access
+        current = level
+        changes += level
+    }
+    override fun openAccessScreen() { accessScreenOpened++ }
+}

@@ -41,6 +41,13 @@ class SettingsViewModel(private val settingsRepository: SettingsRepository) : Vi
         }
     }
 
+    val silenceDuringSessions = settingsRepository.silenceDuringSessionsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    fun setSilenceDuringSessions(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setSilenceDuringSessions(enabled) }
+    }
+
     /** Null while it is being read; the screen shows the dark theme until it is known. */
     val themeMode = settingsRepository.themeModeFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)

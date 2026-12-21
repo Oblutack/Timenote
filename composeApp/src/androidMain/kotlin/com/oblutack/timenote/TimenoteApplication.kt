@@ -91,6 +91,7 @@ class TimenoteApplication : Application() {
             sessionRepository = sessionRepository,
             settingsRepository = settingsRepository,
             timerServiceManager = AndroidTimerServiceManager(this),
+            doNotDisturb = AndroidDoNotDisturb(this),
             audioRecorder = AndroidAudioRecorder(this),
             audioPlayer = AndroidAudioPlayer(this),
             audioFiles = DirectoryAudioFiles(

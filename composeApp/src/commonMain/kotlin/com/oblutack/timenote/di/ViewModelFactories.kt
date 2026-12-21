@@ -21,7 +21,8 @@ fun timerViewModel(): TimerViewModel {
             timerServiceManager = container.timerServiceManager,
             audioRecorder = container.audioRecorder,
             audioFiles = container.audioFiles,
-            serviceCommands = container.serviceCommands
+            serviceCommands = container.serviceCommands,
+            silencer = container.sessionSilencer
         )
     }
 }

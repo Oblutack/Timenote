@@ -44,13 +44,15 @@ private class Env(private val scope: TestScope) {
     val sessions = SessionRepository(FakeTimenoteDao(), scope.backgroundScope, FakeDefaultTagsState(), FakeDeviceId(), clock)
     val settings = SettingsRepository(FakeDataStore())
     val service = FakeTimerServiceManager()
+    val dnd = com.oblutack.timenote.testutil.FakeDoNotDisturb()
+    val silencer = com.oblutack.timenote.core.SessionSilencer(dnd, settings)
     val recorder = FakeAudioRecorder()
     val audioFiles = DirectoryAudioFiles("/fake")
     val commands = MutableSharedFlow<TimerServiceCommand>(extraBufferCapacity = 1)
 
     private var created: TimerViewModel? = null
     val vm: TimerViewModel
-        get() = created ?: TimerViewModel(sessions, settings, service, recorder, audioFiles, commands, clock).also { created = it }
+        get() = created ?: TimerViewModel(sessions, settings, service, recorder, audioFiles, commands, clock, silencer).also { created = it }
 
     val state get() = vm.state.value
 
@@ -1153,6 +1155,94 @@ class TimerViewModelTest {
             vm.onAction(TimerAction.UpdateDialogNoteText("never mind"))
             vm.onAction(TimerAction.CloseAddNoteDialog)
             assertEquals("", state.dialogNoteText)
+        }
+    }
+
+    // --- Do Not Disturb during a session (F32) ---
+
+    @Test fun aSessionSilencesNotificationsWhenThePersonAskedForItAndEndingBringsThemBack() = runAppTest {
+        timerTest {
+            settings.setSilenceDuringSessions(true)
+            vm.onAction(TimerAction.Start)
+            advance(10_000)
+            assertEquals(com.oblutack.timenote.core.DndLevel.Priority, dnd.current)
+
+            vm.onAction(TimerAction.Pause)
+            advance(5_000)
+            assertEquals(com.oblutack.timenote.core.DndLevel.Priority, dnd.current, "a pause does not let notifications through")
+            vm.onAction(TimerAction.Resume)
+
+            vm.onAction(TimerAction.End)
+            advance(0)
+            assertEquals(com.oblutack.timenote.core.DndLevel.Off, dnd.current, "off as soon as the session ends, before the summary is closed")
+        }
+    }
+
+    @Test fun withTheSettingOffASessionLeavesDoNotDisturbAlone() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(10_000)
+            vm.onAction(TimerAction.End)
+            advance(0)
+            assertTrue(dnd.changes.isEmpty())
+        }
+    }
+
+    @Test fun keepingGoingAfterEndSilencesAgain() = runAppTest {
+        timerTest {
+            settings.setSilenceDuringSessions(true)
+            vm.onAction(TimerAction.Start)
+            advance(10_000)
+            vm.onAction(TimerAction.End)
+            advance(0)
+            assertEquals(com.oblutack.timenote.core.DndLevel.Off, dnd.current)
+
+            vm.onAction(TimerAction.KeepGoing)
+            advance(0)
+            assertEquals(com.oblutack.timenote.core.DndLevel.Priority, dnd.current)
+        }
+    }
+
+    @Test fun discardingAnEndedSessionLeavesDoNotDisturbOff() = runAppTest {
+        timerTest {
+            settings.setSilenceDuringSessions(true)
+            vm.onAction(TimerAction.Start)
+            advance(10_000)
+            vm.onAction(TimerAction.End)
+            vm.onAction(TimerAction.DiscardSession)
+            advance(0)
+            assertEquals(com.oblutack.timenote.core.DndLevel.Off, dnd.current)
+        }
+    }
+
+    @Test fun doNotDisturbLeftOnByAKilledSessionIsSwitchedOffAtTheNextStart() = runAppTest {
+        timerTest {
+            // the app was killed in a session with the setting on: marker and filter are still there, no session is running
+            settings.setSilenceDuringSessions(true)
+            settings.setDndSetBySession(true)
+            dnd.current = com.oblutack.timenote.core.DndLevel.Priority
+
+            vm // the screen opens
+            advance(0)
+
+            assertEquals(com.oblutack.timenote.core.DndLevel.Off, dnd.current)
+            assertFalse(settings.dndSetBySessionFlow.first())
+        }
+    }
+
+    @Test fun aSessionThatSurvivesTheAppBeingKilledKeepsDoNotDisturbOn() = runAppTest {
+        timerTest {
+            settings.setSilenceDuringSessions(true)
+            vm.onAction(TimerAction.Start)
+            advance(10_000)
+            assertEquals(com.oblutack.timenote.core.DndLevel.Priority, dnd.current)
+
+            // a new view model on the same stored data: the running session is restored, and it must not lift Do Not Disturb
+            val reborn = TimerViewModel(sessions, settings, service, recorder, audioFiles, MutableSharedFlow(extraBufferCapacity = 1), clock, silencer)
+            advance(0)
+            assertTrue(reborn.state.value.isRunning)
+            assertEquals(com.oblutack.timenote.core.DndLevel.Priority, dnd.current)
+            reborn.viewModelScope.cancel()
         }
     }
 }

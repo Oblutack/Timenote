@@ -1,5 +1,6 @@
 package com.oblutack.timenote.feature_timer.presentation
 
+import com.oblutack.timenote.core.SessionSilencer
 import com.oblutack.timenote.feature_timer.domain.canDeleteWhileRunning
 import com.oblutack.timenote.feature_timer.domain.canEditWhileRunning
 import com.oblutack.timenote.feature_timer.domain.DeletedWaypoint
@@ -103,7 +104,9 @@ class TimerViewModel(
     private val audioRecorder: AudioRecorder,
     private val audioFiles: AudioFiles,
     private val serviceCommands: Flow<TimerServiceCommand>,
-    private val now: () -> Long = ::getCurrentTimeMillis
+    private val now: () -> Long = ::getCurrentTimeMillis,
+    /** Turns Do Not Disturb on while a session runs (when the person chose that); null where the phone has none. */
+    private val silencer: SessionSilencer? = null
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(TimerState())
@@ -116,6 +119,9 @@ class TimerViewModel(
 
     // Prevents restoring the backup multiple times in a row
     private var hasRestoredBackup = false
+
+    // Do Not Disturb left on by a session that was killed is switched off once, at the first look at the backup
+    private var checkedLeftoverSilence = false
 
     private var frozenActiveSeconds = 0
     private var frozenPauseSeconds = 0
@@ -236,6 +242,11 @@ class TimerViewModel(
         // 4. RESTORE BACKUP (The Swipe-To-Kill Savior)
         viewModelScope.launch {
             settingsRepository.activeSessionBackupFlow.collect { jsonString ->
+                if (!checkedLeftoverSilence) {
+                    checkedLeftoverSilence = true
+                    // no session running at app start, so Do Not Disturb must not still be on because of one (app killed)
+                    if (jsonString == null) silencer?.restore()
+                }
                 if (jsonString != null && !hasRestoredBackup) {
                     hasRestoredBackup = true
                     try {
@@ -269,6 +280,7 @@ class TimerViewModel(
                         )}
 
                         timerServiceManager.startService()
+                        silenceNotifications()
                         scheduleForgottenCheck()
                         startTicking()
                     } catch (e: Exception) {
@@ -502,6 +514,7 @@ class TimerViewModel(
         _state.update { it.copy(isRunning = true, isPaused = false) }
 
         timerServiceManager.startService()
+        silenceNotifications()
         backupCurrentState()
         startTicking()
     }
@@ -535,6 +548,7 @@ class TimerViewModel(
         timerJob?.cancel()
         timerServiceManager.stopService()
         timerServiceManager.cancelForgottenCheck()
+        restoreNotifications()
 
         // --- THE FIX: Freeze the math right now, BEFORE we change the state! ---
         val now = atMillis ?: now()
@@ -580,9 +594,22 @@ class TimerViewModel(
             addEventToTimeline("Resumed (Break was ${formatTime((gap / 1000).toInt())})", EventType.RESUME)
         }
         timerServiceManager.startService()
+        silenceNotifications()
         scheduleForgottenCheck()
         backupCurrentState()
         startTicking()
+    }
+
+    /** Do Not Disturb on for the session (only when the person chose that and allowed it). */
+    private fun silenceNotifications() {
+        val silencer = silencer ?: return
+        viewModelScope.launch { silencer.silence() }
+    }
+
+    /** The session ended: Do Not Disturb back to how it was. */
+    private fun restoreNotifications() {
+        val silencer = silencer ?: return
+        viewModelScope.launch { silencer.restore() }
     }
 
     /** Throws the ended session away: nothing is saved, the backup is removed, the chips stay for the next one. */

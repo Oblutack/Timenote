@@ -1,5 +1,7 @@
 package com.oblutack.timenote.di
 
+import com.oblutack.timenote.core.SessionSilencer
+import com.oblutack.timenote.core.DoNotDisturb
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.oblutack.timenote.data.repository.SessionRepository
 import com.oblutack.timenote.data.repository.SettingsRepository
@@ -43,9 +45,14 @@ class AppContainer(
     val backupReminderCheck: BackupReminderCheck? = null,
     /** App and system version, for the About section and bug reports. */
     val appInfo: AppInfo = AppInfo(),
+    /** The phone's Do Not Disturb (null where the platform has none). */
+    val doNotDisturb: DoNotDisturb? = null,
     /** The timer notification buttons emit here; TimerViewModel collects. */
     val serviceCommands: MutableSharedFlow<TimerServiceCommand> = MutableSharedFlow(extraBufferCapacity = 1)
-)
+) {
+    /** Turns Do Not Disturb on for a running session when the person asked for it. */
+    val sessionSilencer: SessionSilencer? = doNotDisturb?.let { SessionSilencer(it, settingsRepository) }
+}
 
 val LocalAppContainer = staticCompositionLocalOf<AppContainer> {
     error("AppContainer not provided. Wrap the UI in CompositionLocalProvider(LocalAppContainer provides ...).")
