@@ -124,6 +124,8 @@ class TimenoteApplication : Application() {
         val installInfo = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
         val existingUser = installInfo != null && installInfo.firstInstallTime != installInfo.lastUpdateTime
         appScope.launch { settingsRepository.ensureThemeDefault(existingUser) }
+        // The same for the welcome screens and tips: a new installation sees them, people who update do not
+        appScope.launch { settingsRepository.ensureWelcomeDefault(existingUser) }
 
         // What has been in the trash for 30 days is removed for good (and from the cloud copy, when sync is on)
         sessionRepository.purgeOldTrash()

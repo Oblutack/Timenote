@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -541,6 +542,9 @@ fun SettingsScreen(
     }
 
     // --- THE HELP / TUTORIAL BOTTOM SHEET ---
+    // The scope lives outside the sheet: closing the sheet must not cancel what its buttons just started
+    val helpSettings = com.oblutack.timenote.di.LocalAppContainer.current.settingsRepository
+    val helpScope = androidx.compose.runtime.rememberCoroutineScope()
     if (isHelpSheetOpen) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val scrollState = androidx.compose.foundation.rememberScrollState() // <-- NEW: Allows scrolling
@@ -565,20 +569,34 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(scrollState),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Text("1. The Knowledge Graph", color = TextPrimary, fontWeight = FontWeight.Bold)
-                    Text("Timenote isn't just a timer, it's a visual workflow mapper. Tap the branch icon (➕) on any timeline waypoint to spawn a child timer. View how your sessions connect by tapping the Graph icon in the History tab.", color = TextSecondary)
+                    Text("Record a session", color = TextPrimary, fontWeight = FontWeight.Bold)
+                    Text("Press Start, take breaks with Pause, tap Interrupted when something pulls you away, and End when you are done. A session can run while you use other apps; its notification has Pause and End too.", color = TextSecondary)
 
-                    Text("2. Interactive Markdown", color = TextPrimary, fontWeight = FontWeight.Bold)
-                    Text("Make your notes actionable. Use the toolbar in the text editor to create checklists ([ ]). You can tap these checkboxes directly on the note's detail screen to check them off without opening the editor!", color = TextSecondary)
+                    Text("Notes and voice memos", color = TextPrimary, fontWeight = FontWeight.Bold)
+                    Text("Add a note or record a voice memo at any moment. Notes can hold checklists, links and @ mentions of other sessions (type @ in the note editor). Voice memos lower your music while they play.", color = TextSecondary)
 
-                    Text("3. Smart Mentions", color = TextPrimary, fontWeight = FontWeight.Bold)
-                    Text("Type '@' in the note editor to instantly search and link to past sessions. Tapping a highlighted mention jumps you directly to that session's details.", color = TextSecondary)
+                    Text("Share into a session", color = TextPrimary, fontWeight = FontWeight.Bold)
+                    Text("From any app, use Share and pick Timenote. While a session runs, the text or link opens as a note for you to save. With nothing running, you can start a session with it.", color = TextSecondary)
 
-                    Text("4. Voice Memos & Ducking", color = TextPrimary, fontWeight = FontWeight.Bold)
-                    Text("You can record voice memos directly into your timeline. When you play them back, Timenote will automatically lower the volume of your background music (like Spotify) so you can hear your thoughts clearly.", color = TextSecondary)
+                    Text("Branches and the graph", color = TextPrimary, fontWeight = FontWeight.Bold)
+                    Text("On a session's timeline, tap the + beside a note to start a new session that grows out of it. The graph in History shows how your sessions connect.", color = TextSecondary)
 
-                    Text("5. The Flow-State Heatmap", color = TextPrimary, fontWeight = FontWeight.Bold)
-                    Text("In the History tab, tap the Heatmap icon to view your focus streaks. Darker squares mean more time spent in deep focus on that specific day.", color = TextSecondary)
+                    Text("Find things in History", color = TextPrimary, fontWeight = FontWeight.Bold)
+                    Text("One search field, with chips for day, folder, tags and what a session contains. Swipe a session right to pin it, left to delete it, press and hold to select several. The heatmap shows your busiest days.", color = TextSecondary)
+
+                    Text("Quiet while you work", color = TextPrimary, fontWeight = FontWeight.Bold)
+                    Text("Settings > Timer can turn on Do Not Disturb while a session runs and off again when it ends. Calls from starred contacts and alarms still come through.", color = TextSecondary)
+
+                    Text("Welcome and tips", color = TextPrimary, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.material3.OutlinedButton(onClick = {
+                            isHelpSheetOpen = false
+                            helpScope.launch { helpSettings.setWelcomeSeen(false) }
+                        }) { Text("Replay welcome", color = TextPrimary) }
+                        androidx.compose.material3.OutlinedButton(onClick = {
+                            helpScope.launch { helpSettings.resetTips() }
+                        }) { Text("Show tips again", color = TextPrimary) }
+                    }
 
                     Spacer(modifier = Modifier.height(8.dp))
                 }

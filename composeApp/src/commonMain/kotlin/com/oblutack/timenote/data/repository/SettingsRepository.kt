@@ -2,6 +2,7 @@ package com.oblutack.timenote.data.repository
 
 import com.oblutack.timenote.feature_history.domain.HistoryDensity
 import com.oblutack.timenote.ui.theme.ThemeMode
+import com.oblutack.timenote.feature_welcome.TipIds
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import kotlinx.coroutines.flow.Flow
@@ -39,6 +40,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     private val THEME_MODE = stringPreferencesKey("theme_mode")
     private val DYNAMIC_COLORS = booleanPreferencesKey("dynamic_colors")
     private val HISTORY_DENSITY = stringPreferencesKey("history_density")
+    private val WELCOME_SEEN = booleanPreferencesKey("welcome_seen")
+    private val SEEN_TIPS = stringPreferencesKey("seen_tips")
 
     // --- DEFAULT TAGS (see DefaultTagsState) ---
     override suspend fun isSeeded(): Boolean = dataStore.data
@@ -109,6 +112,46 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
 
     suspend fun setHistoryDensity(density: HistoryDensity) {
         dataStore.edit { it[HISTORY_DENSITY] = density.key }
+    }
+
+    // --- FIRST RUN: the welcome screens and the one-time tips ---
+    /** True once the welcome screens were seen (or skipped); null until this version has decided it for this phone. */
+    val welcomeSeenFlow: Flow<Boolean?> = dataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map { it[WELCOME_SEEN] }
+
+    suspend fun setWelcomeSeen(seen: Boolean) {
+        dataStore.edit { it[WELCOME_SEEN] = seen }
+    }
+
+    /**
+     * Decides the first-run state the first time this version runs. A new installation gets the welcome screens and every tip;
+     * people who already use the app skip the welcome and the tips about things that were already in the app. Never overwrites.
+     */
+    suspend fun ensureWelcomeDefault(existingUser: Boolean) {
+        dataStore.edit {
+            if (it[WELCOME_SEEN] == null) {
+                it[WELCOME_SEEN] = existingUser
+                if (existingUser && it[SEEN_TIPS] == null) it[SEEN_TIPS] = TipIds.knownToExistingUsers.joinToString(",")
+            }
+        }
+    }
+
+    /** The tips that were already shown (or no longer apply). Empty until stored. */
+    val seenTipsFlow: Flow<Set<String>> = dataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map { prefs -> prefs[SEEN_TIPS].orEmpty().split(',').filter { it.isNotBlank() }.toSet() }
+
+    suspend fun markTipSeen(id: String) {
+        dataStore.edit { prefs ->
+            val seen = prefs[SEEN_TIPS].orEmpty().split(',').filter { it.isNotBlank() }.toSet()
+            if (id !in seen) prefs[SEEN_TIPS] = (seen + id).joinToString(",")
+        }
+    }
+
+    /** "Show tips again" in Help. */
+    suspend fun resetTips() {
+        dataStore.edit { it[SEEN_TIPS] = "" }
     }
 
     // --- BACKUP FILE: when one was last exported, and when the reminder was last dismissed ---

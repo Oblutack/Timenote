@@ -3,6 +3,7 @@ package com.oblutack.timenote.data
 import com.oblutack.timenote.feature_history.domain.HistoryDensity
 import com.oblutack.timenote.ui.theme.ThemeMode
 import com.oblutack.timenote.data.repository.SettingsRepository
+import com.oblutack.timenote.feature_welcome.TipIds
 import com.oblutack.timenote.testutil.FakeDataStore
 import com.oblutack.timenote.testutil.runAppTest
 import kotlinx.coroutines.flow.first
@@ -107,5 +108,49 @@ class SettingsRepositoryTest {
         assertEquals("42", repo.pageToken()); assertEquals("acct-1", repo.linkedAccount())
         repo.savePageToken(null); repo.saveLinkedAccount(null)
         assertNull(repo.pageToken()); assertNull(repo.linkedAccount())
+    }
+
+    // --- First run: welcome screens and tips ---
+
+    @Test fun nothingIsDecidedUntilTheFirstRunOfThisVersion() = runAppTest {
+        val repo = newRepository()
+        assertNull(repo.welcomeSeenFlow.first())
+        assertEquals(emptySet(), repo.seenTipsFlow.first())
+    }
+
+    @Test fun aNewInstallationSeesTheWelcomeAndEveryTip() = runAppTest {
+        val repo = newRepository().also { it.ensureWelcomeDefault(existingUser = false) }
+        assertEquals(false, repo.welcomeSeenFlow.first())
+        assertEquals(emptySet(), repo.seenTipsFlow.first())
+    }
+
+    @Test fun peopleWhoUpdateSkipTheWelcomeAndTheTipsAboutWhatTheyAlreadyKnow() = runAppTest {
+        val repo = newRepository().also { it.ensureWelcomeDefault(existingUser = true) }
+        assertEquals(true, repo.welcomeSeenFlow.first())
+        val seen = repo.seenTipsFlow.first()
+        assertEquals(setOf(TipIds.BRANCH), seen)
+        assertEquals(false, TipIds.SELECT in seen, "the swipe and select tip is about something new")
+    }
+
+    @Test fun theFirstRunDefaultNeverOverwritesWhatWasDecided() = runAppTest {
+        val repo = newRepository()
+        repo.ensureWelcomeDefault(existingUser = false)
+        repo.setWelcomeSeen(true)
+        repo.ensureWelcomeDefault(existingUser = false)
+        assertEquals(true, repo.welcomeSeenFlow.first())
+        // and a replay from Help shows it once more
+        repo.setWelcomeSeen(false)
+        repo.ensureWelcomeDefault(existingUser = true)
+        assertEquals(false, repo.welcomeSeenFlow.first())
+    }
+
+    @Test fun aTipOnceDismissedStaysGoneUntilTheTipsAreReset() = runAppTest {
+        val repo = newRepository().also { it.ensureWelcomeDefault(existingUser = false) }
+        repo.markTipSeen(TipIds.SELECT)
+        repo.markTipSeen(TipIds.SELECT)
+        repo.markTipSeen(TipIds.BRANCH)
+        assertEquals(setOf(TipIds.SELECT, TipIds.BRANCH), repo.seenTipsFlow.first())
+        repo.resetTips()
+        assertEquals(emptySet(), repo.seenTipsFlow.first())
     }
 }

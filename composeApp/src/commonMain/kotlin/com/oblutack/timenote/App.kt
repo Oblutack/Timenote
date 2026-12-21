@@ -40,6 +40,8 @@ import com.oblutack.timenote.feature_settings.presentation.SettingsScreen
 import com.oblutack.timenote.feature_timer.presentation.TimerAction
 import com.oblutack.timenote.feature_timer.presentation.TimerViewModel
 import androidx.compose.runtime.CompositionLocalProvider
+import com.oblutack.timenote.feature_welcome.WelcomeScreen
+import kotlinx.coroutines.launch
 import com.oblutack.timenote.di.AppContainer
 import com.oblutack.timenote.di.LocalAppContainer
 import com.oblutack.timenote.di.historyViewModel
@@ -132,6 +134,7 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
         var historyTab by remember { mutableStateOf(0) }
 
         val snackbarHostState = LocalSnackbarHost.current
+        Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             snackbarHost = {
                 SnackbarHost(snackbarHostState) { data ->
@@ -291,6 +294,14 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                     )
                 }
             }
+        }
+        // First run: three welcome pages over the whole app (also when replayed from Help). Not before the choice is known.
+        val settingsStore = LocalAppContainer.current.settingsRepository
+        val welcomeSeen by settingsStore.welcomeSeenFlow.collectAsState(initial = null)
+        val welcomeScope = rememberCoroutineScope()
+        if (welcomeSeen == false) {
+            WelcomeScreen(onDone = { welcomeScope.launch { settingsStore.setWelcomeSeen(true) } })
+        }
         }
     }
 }

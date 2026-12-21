@@ -58,6 +58,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.ui.draw.blur
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
@@ -680,6 +681,15 @@ fun TimenoteDetailScreen(
                 if (!isNotesOnlyView) {
                     // TIMELINE VIEW
                     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                        // The + that branches sits beside notes, so the tip waits for a session that has one
+                        if (timenote.timelineEvents.any { it.type == com.oblutack.timenote.feature_timer.domain.EventType.NOTE }) {
+                            com.oblutack.timenote.ui.components.TipCard(
+                                tipId = com.oblutack.timenote.feature_welcome.TipIds.BRANCH,
+                                title = "Branch from a note",
+                                text = "Tap the + beside a note to start a new session that grows out of it. The two stay linked.",
+                                modifier = Modifier.padding(bottom = 16.dp)
+                            )
+                        }
                         timenote.timelineEvents.forEachIndexed { index, event ->
                             TimenoteTimelineItem(
                                 event = event,
@@ -687,7 +697,10 @@ fun TimenoteDetailScreen(
                                 useMonochrome = useMonochromeNodes,
                                 playingAudioPath = playingAudioPath,
                                 onPlayAudioClick = { viewModel.playAudio(it) },
-                                onBranchClick = { onBranchClick(timenote.id, event.id) },
+                                onBranchClick = {
+                                    scope.launch { settingsRepository.markTipSeen(com.oblutack.timenote.feature_welcome.TipIds.BRANCH) }
+                                    onBranchClick(timenote.id, event.id)
+                                },
                                 childNotes = childTimenotes,
                                 onChildClick = onTimenoteClick
                             )

@@ -184,6 +184,9 @@ fun HistoryScreen(
     var isMoveSheetOpen by remember { mutableStateOf(false) }
     var isBulkTagSheetOpen by remember { mutableStateOf(false) }
     com.oblutack.timenote.ui.components.BackPress(enabled = selecting) { viewModel.clearSelection() }
+    // Having selected sessions once, the tip about selecting is no longer needed
+    val tipSettings = com.oblutack.timenote.di.LocalAppContainer.current.settingsRepository
+    LaunchedEffect(selecting) { if (selecting) tipSettings.markTipSeen(com.oblutack.timenote.feature_welcome.TipIds.SELECT) }
     val streaks by viewModel.streaks.collectAsState()
     val selectedDailySummary by viewModel.selectedDailySummary.collectAsState()
     val backupReminder by viewModel.backupReminder.collectAsState()
@@ -311,6 +314,18 @@ fun HistoryScreen(
                                             TextButton(onClick = { viewModel.dismissBackupReminder() }) { Text("Not now", color = TextSecondary) }
                                         }
                                     }
+                                }
+                            }
+
+                            // One-time tip about the gestures (only once there is something to swipe)
+                            if (finalDisplaySessions.isNotEmpty() && !selecting) {
+                                item {
+                                    com.oblutack.timenote.ui.components.TipCard(
+                                        tipId = com.oblutack.timenote.feature_welcome.TipIds.SELECT,
+                                        title = "Swipe and select",
+                                        text = "Swipe a session right to pin it, left to delete it. Press and hold to select several at once.",
+                                        modifier = Modifier.padding(bottom = 12.dp)
+                                    )
                                 }
                             }
 
