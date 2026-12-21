@@ -16,6 +16,7 @@
     <!-- WorkManager adds RECEIVE_BOOT_COMPLETED itself, so background syncs resume after a reboot without opening the app. -->
 
     <application
+        android:enableOnBackInvokedCallback="true"
         android:name=".TimenoteApplication"
         android:allowBackup="false"
         android:fullBackupContent="false"

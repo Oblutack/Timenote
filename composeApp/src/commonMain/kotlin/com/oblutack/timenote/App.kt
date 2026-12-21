@@ -25,6 +25,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import com.oblutack.timenote.ui.components.LocalScreenVisibilityScope
+import com.oblutack.timenote.ui.components.LocalSharedTransitionScope
+import com.oblutack.timenote.ui.components.ScreenMotion
+import com.oblutack.timenote.ui.theme.LocalPlatformTheme
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -90,6 +96,7 @@ private fun rememberTnColors(): TnColors {
     return colors
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, sharedText: String?, onSharedTextHandled: () -> Unit) {
     TimenoteTheme(rememberTnColors()) {
@@ -189,10 +196,17 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
             }
         ) { innerPadding ->
             // --- NEW: NavHost handles all the screen transitions and back gestures! ---
+            val motion = ScreenMotion(LocalPlatformTheme.current.animationsEnabled())
+            SharedTransitionLayout(modifier = Modifier.padding(innerPadding).fillMaxSize().background(BackgroundDark)) {
+            CompositionLocalProvider(LocalSharedTransitionScope provides this) {
             NavHost(
                 navController = navController,
                 startDestination = "timer",
-                modifier = Modifier.padding(innerPadding).fillMaxSize().background(BackgroundDark)
+                modifier = Modifier.fillMaxSize(),
+                enterTransition = { motion.enter(initialState.destination.route, targetState.destination.route) },
+                exitTransition = { motion.exit(initialState.destination.route, targetState.destination.route) },
+                popEnterTransition = { motion.popEnter(initialState.destination.route, targetState.destination.route) },
+                popExitTransition = { motion.popExit(initialState.destination.route, targetState.destination.route) }
             ) {
                 composable(
                     route = "timer?parentId={parentId}&waypointId={waypointId}&folderId={folderId}&token={token}",
@@ -223,6 +237,7 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                     TimerScreen(viewModel = timerViewModel)
                 }
                 composable("history") {
+                    CompositionLocalProvider(LocalScreenVisibilityScope provides this) {
                     HistoryScreen(
                         selectedTab = historyTab,
                         onTabSelected = { historyTab = it },
@@ -239,6 +254,7 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                             }
                         }
                     )
+                    }
                 }
 
                 composable("graph") {
@@ -253,6 +269,7 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                 composable("details/{id}") { backStackEntry ->
                     val id = backStackEntry.arguments?.getString("id")
                     if (id != null) {
+                        CompositionLocalProvider(LocalScreenVisibilityScope provides this) {
                         TimenoteDetailScreen(
                             timenoteId = id,
                             onBackClick = { navController.popBackStack() },
@@ -265,6 +282,7 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                                 }
                             }
                         )
+                        }
                     }
                 }
                 composable("folder_details/{id}") { backStackEntry ->
@@ -293,6 +311,8 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                         onBackClick = { navController.popBackStack() }
                     )
                 }
+            }
+            }
             }
         }
         // First run: three welcome pages over the whole app (also when replayed from Help). Not before the choice is known.

@@ -1,5 +1,7 @@
 package com.oblutack.timenote.feature_history.presentation
 
+import com.oblutack.timenote.ui.components.sharedAcrossScreens
+import com.oblutack.timenote.ui.components.sessionTitleKey
 import com.oblutack.timenote.feature_history.domain.findBacklinks
 import androidx.compose.material.icons.filled.MoreVert
 import com.oblutack.timenote.feature_history.domain.sessionAsMarkdown
@@ -291,7 +293,7 @@ fun TimenoteDetailScreen(
                     fontSize = 32.sp,
                     lineHeight = 38.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.fillMaxWidth().clickable { isEditingTitle = true }
+                    modifier = Modifier.fillMaxWidth().sharedAcrossScreens(sessionTitleKey(timenote.id)).clickable { isEditingTitle = true }
                 )
             } else {
                 Column(modifier = Modifier.fillMaxWidth()) {

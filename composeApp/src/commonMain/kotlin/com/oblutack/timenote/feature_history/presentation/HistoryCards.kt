@@ -1,4 +1,6 @@
 package com.oblutack.timenote.feature_history.presentation
+import com.oblutack.timenote.ui.components.sharedAcrossScreens
+import com.oblutack.timenote.ui.components.sessionTitleKey
 import androidx.compose.foundation.combinedClickable
 import com.oblutack.timenote.feature_history.domain.identityColor
 import com.oblutack.timenote.ui.theme.TnShape
@@ -155,7 +157,8 @@ fun SessionCard(
                 text = highlighted(session.title, com.oblutack.timenote.feature_history.domain.findMatchRanges(session.title, query), accent),
                 color = TextPrimary,
                 fontSize = TnType.BodyLarge,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.sharedAcrossScreens(sessionTitleKey(session.id))
             )
 
             // The line that matched the search, or else a plain-words preview of the description (2 lines at most):

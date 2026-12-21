@@ -1,5 +1,7 @@
 package com.oblutack.timenote.feature_history.presentation
 
+import com.oblutack.timenote.ui.components.sharedAcrossScreens
+import com.oblutack.timenote.ui.components.sessionTitleKey
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.foundation.border
@@ -136,7 +138,8 @@ fun SessionRow(
                 fontSize = TnType.BodyLarge,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.sharedAcrossScreens(sessionTitleKey(session.id))
             )
             if (snippet != null) {
                 Text(text = highlighted(snippet.text, snippet.ranges, accent), color = TextSecondary, fontSize = TnType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
