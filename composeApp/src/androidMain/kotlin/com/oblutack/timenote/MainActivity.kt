@@ -1,5 +1,6 @@
 package com.oblutack.timenote
 
+import com.oblutack.timenote.core.sharedNoteText
 import com.oblutack.timenote.core.TextSharer
 import com.oblutack.timenote.core.LocalTextSharer
 import android.Manifest
@@ -22,6 +23,9 @@ class MainActivity : ComponentActivity() {
 
     // A screen a tapped notification asked for; the app opens it once and clears this
     private var launchRoute by mutableStateOf<String?>(null)
+
+    // Text or a link another app shared into Timenote; the app hands it to the timer once and clears this
+    private var sharedText by mutableStateOf<String?>(null)
 
     private val platformTheme by lazy { AndroidPlatformTheme(this) }
 
@@ -79,9 +83,18 @@ class MainActivity : ComponentActivity() {
 
         val container = (application as TimenoteApplication).container
         launchRoute = intent?.getStringExtra(EXTRA_OPEN_ROUTE)
+        // only the first time: after a recreation the same intent comes back and must not be shared twice
+        if (savedInstanceState == null) sharedText = sharedTextOf(intent)
         setContent {
             CompositionLocalProvider(LocalPermissionAsker provides permissionAsker, LocalTextSharer provides textSharer) {
-                App(container, launchRoute = launchRoute, onLaunchRouteHandled = { launchRoute = null }, platformTheme = platformTheme)
+                App(
+                    container,
+                    launchRoute = launchRoute,
+                    onLaunchRouteHandled = { launchRoute = null },
+                    sharedText = sharedText,
+                    onSharedTextHandled = { sharedText = null },
+                    platformTheme = platformTheme
+                )
             }
         }
     }
@@ -90,5 +103,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         launchRoute = intent.getStringExtra(EXTRA_OPEN_ROUTE)
+        sharedTextOf(intent)?.let { sharedText = it }
+    }
+
+    /** What "Share" from another app brought: its text (and subject) as a note, or null when it was not a text share. */
+    private fun sharedTextOf(intent: Intent?): String? {
+        if (intent?.action != Intent.ACTION_SEND || intent.type?.startsWith("text/") != true) return null
+        return sharedNoteText(intent.getStringExtra(Intent.EXTRA_SUBJECT), intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString())
     }
 }

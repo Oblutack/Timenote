@@ -24,3 +24,14 @@ class PlainTextTest {
 
     @Test fun emptyStaysEmpty() = assertEquals("", plainText(""))
 }
+
+class LinkWordsOnlyTest {
+    @Test fun linksAndMentionsBecomeTheirWordsAndLineBreaksStay() {
+        assertEquals("Note: How sleep works", linkWordsOnly("Note: [How sleep works](https://example.com/sleep)"))
+        assertEquals("see Plan B\nand more", linkWordsOnly("see @[Plan B](abc-123)\nand more"))
+    }
+
+    @Test fun otherMarkdownIsLeftAlone() {
+        assertEquals("**bold** and a\n- list", linkWordsOnly("**bold** and a\n- list"))
+    }
+}

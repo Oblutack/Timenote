@@ -610,3 +610,33 @@ fun ManageTagsSheet(
             }
         }
 }
+
+/** Text or a link shared from another app while no session runs. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SharedStartSheet(text: String, onStart: () -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceDark) {
+        Column(modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 48.dp)) {
+            Text("Start a session with this?", color = TextPrimary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("No session is running. It becomes the first note of a new one.", color = TextSecondary, fontSize = TnType.Body)
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = com.oblutack.timenote.core.plainText(text),
+                color = TextPrimary,
+                fontSize = TnType.Body,
+                maxLines = 6,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().clip(TnShape.Medium).background(TnTheme.colors.surfaceRaised).padding(16.dp)
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+            Button(
+                onClick = onStart,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = DefaultAccentColor, contentColor = TnTheme.colors.onAccent)
+            ) { Text("Start session") }
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Cancel", color = TextPrimary) }
+        }
+    }
+}

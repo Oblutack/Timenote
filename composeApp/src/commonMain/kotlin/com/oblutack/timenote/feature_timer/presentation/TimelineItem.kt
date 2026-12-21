@@ -101,7 +101,10 @@ fun TimelineItem(
                 .padding(bottom = 16.dp)
         ) {
             Text(
-                text = event.title,
+                // a note that holds a link or markdown (from sharing, or typed) is shown as its words, without the link syntax
+                text = if (event.type == com.oblutack.timenote.feature_timer.domain.EventType.NOTE && event.audioPath == null) {
+                    com.oblutack.timenote.core.linkWordsOnly(event.title)
+                } else event.title,
                 color = TextPrimary,
                 fontSize = TnType.BodyLarge
             )

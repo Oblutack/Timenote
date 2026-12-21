@@ -31,3 +31,7 @@ fun plainText(markdown: String): String =
         }
         .replace(Regex("\\s+"), " ")
         .trim()
+
+/** Only links `[text](url)` and mentions `@[Title](id)` as their words; line breaks and everything else stay. */
+fun linkWordsOnly(markdown: String): String =
+    markdown.replace(MENTION) { it.groupValues[1] }.replace(LINK) { it.groupValues[1] }

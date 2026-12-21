@@ -612,6 +612,14 @@ fun TimerScreen(
         }
     }
 
+    state.sharedStart?.let { shared ->
+        SharedStartSheet(
+            text = shared,
+            onStart = { permissions.notifications { viewModel.onAction(TimerAction.StartWithShared) } },
+            onDismiss = { viewModel.onAction(TimerAction.DismissShared) }
+        )
+    }
+
     if (state.isAddNoteDialogOpen) {
         AddNoteSheet(state = state, customColors = customColors, onAction = viewModel::onAction)
     }

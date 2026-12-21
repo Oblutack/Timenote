@@ -16,6 +16,12 @@ import com.oblutack.timenote.testutil.runAppTest
 import com.oblutack.timenote.testutil.testFolder
 import com.oblutack.timenote.testutil.testTag
 import kotlinx.coroutines.cancel
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
@@ -42,7 +48,8 @@ private const val BASE = 1_000_000L
 private class Env(private val scope: TestScope) {
     val clock: () -> Long = { BASE + scope.currentTime }
     val sessions = SessionRepository(FakeTimenoteDao(), scope.backgroundScope, FakeDefaultTagsState(), FakeDeviceId(), clock)
-    val settings = SettingsRepository(FakeDataStore())
+    val store = FakeDataStore()
+    val settings = SettingsRepository(store)
     val service = FakeTimerServiceManager()
     val dnd = com.oblutack.timenote.testutil.FakeDoNotDisturb()
     val silencer = com.oblutack.timenote.core.SessionSilencer(dnd, settings)
@@ -62,6 +69,12 @@ private class Env(private val scope: TestScope) {
     }
 
     fun close() { created?.viewModelScope?.cancel() }
+}
+
+/** A store whose first read takes a while, like the phone's storage when the app is started cold. */
+private class SlowStartDataStore(private val inner: DataStore<Preferences>, private val delayMillis: Long) : DataStore<Preferences> {
+    override val data: Flow<Preferences> = flow { delay(delayMillis); emitAll(inner.data) }
+    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences) = inner.updateData(transform)
 }
 
 private suspend fun TestScope.timerTest(block: suspend Env.() -> Unit) {
@@ -1242,6 +1255,103 @@ class TimerViewModelTest {
             advance(0)
             assertTrue(reborn.state.value.isRunning)
             assertEquals(com.oblutack.timenote.core.DndLevel.Priority, dnd.current)
+            reborn.viewModelScope.cancel()
+        }
+    }
+
+    // --- Something shared from another app (F29) ---
+
+    @Test fun sharedTextDuringASessionOpensTheNoteSheetFilledIn() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(5_000)
+            vm.onAction(TimerAction.ReceiveShared("[A page](https://example.com)"))
+            advance(0)
+
+            assertTrue(state.isAddNoteDialogOpen)
+            assertEquals("[A page](https://example.com)", state.dialogNoteText)
+            assertEquals(1, state.timelineEvents.size, "nothing is added until the person saves")
+
+            vm.onAction(TimerAction.SaveNote)
+            assertEquals("Note: [A page](https://example.com)", state.timelineEvents.first().title)
+        }
+    }
+
+    @Test fun sharedTextIsAddedToANoteThatIsBeingTyped() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            vm.onAction(TimerAction.OpenAddNoteDialog)
+            vm.onAction(TimerAction.UpdateDialogNoteText("idea:"))
+            vm.onAction(TimerAction.ReceiveShared("https://example.com"))
+            advance(0)
+            assertEquals("idea:\nhttps://example.com", state.dialogNoteText)
+        }
+    }
+
+    @Test fun sharedTextWhileNoSessionRunsAsksBeforeStartingAnything() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.ReceiveShared("call the bank"))
+            advance(0)
+
+            assertEquals("call the bank", state.sharedStart)
+            assertFalse(state.isRunning)
+            assertEquals(0, service.startCalls)
+
+            vm.onAction(TimerAction.StartWithShared)
+            assertTrue(state.isRunning)
+            assertNull(state.sharedStart)
+            assertEquals(listOf("Note: call the bank", "Session Started"), state.timelineEvents.map { it.title })
+            assertEquals(1, service.startCalls)
+        }
+    }
+
+    @Test fun cancellingTheSharedStartLeavesNothingBehind() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.ReceiveShared("call the bank"))
+            advance(0)
+            vm.onAction(TimerAction.DismissShared)
+            assertNull(state.sharedStart)
+            assertFalse(state.isRunning)
+            assertTrue(state.timelineEvents.isEmpty())
+        }
+    }
+
+    @Test fun sharedTextWhileASummaryIsOpenWaitsUntilTheSessionIsSaved() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(10_000)
+            vm.onAction(TimerAction.End)
+            assertNotNull(state.summary)
+
+            vm.onAction(TimerAction.ReceiveShared("late idea"))
+            advance(0)
+            assertNotNull(state.summary, "the ended session is still waiting to be saved")
+            assertNull(state.sharedStart, "nothing is offered on top of the summary")
+
+            vm.onAction(TimerAction.SaveSession)
+            advance(0)
+            assertNull(state.summary)
+            assertEquals("late idea", state.sharedStart, "now no session runs: asked whether to start one with it")
+            assertFalse(state.isRunning)
+        }
+    }
+
+    @Test fun aShareThatOpensTheAppWhileASessionWasRunningBeforeItWasKilledJoinsThatSession() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(10_000)
+            // the app was killed and is opened by the share: the new view model must first find the stored session
+            val slowSettings = SettingsRepository(SlowStartDataStore(store, 500))
+            val reborn = TimerViewModel(sessions, slowSettings, service, recorder, audioFiles, MutableSharedFlow(extraBufferCapacity = 1), clock, silencer)
+            reborn.onAction(TimerAction.ReceiveShared("from the browser"))
+            advance(0)
+            assertNull(reborn.state.value.sharedStart, "the stored session has not been read yet: nothing is decided")
+            advance(1_000)
+
+            assertTrue(reborn.state.value.isRunning)
+            assertNull(reborn.state.value.sharedStart, "not offered as a new session: one is running")
+            assertTrue(reborn.state.value.isAddNoteDialogOpen)
+            assertEquals("from the browser", reborn.state.value.dialogNoteText)
             reborn.viewModelScope.cancel()
         }
     }

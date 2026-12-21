@@ -57,6 +57,9 @@ fun App(
     container: AppContainer,
     launchRoute: String? = null,
     onLaunchRouteHandled: () -> Unit = {},
+    /** Text or a link another app shared into Timenote (null when nothing was). */
+    sharedText: String? = null,
+    onSharedTextHandled: () -> Unit = {},
     platformTheme: PlatformTheme = NoPlatformTheme
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -65,7 +68,7 @@ fun App(
         LocalSnackbarHost provides snackbarHostState,
         LocalPlatformTheme provides platformTheme
     ) {
-        AppContent(launchRoute, onLaunchRouteHandled)
+        AppContent(launchRoute, onLaunchRouteHandled, sharedText, onSharedTextHandled)
     }
 }
 
@@ -86,7 +89,7 @@ private fun rememberTnColors(): TnColors {
 }
 
 @Composable
-private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit) {
+private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, sharedText: String?, onSharedTextHandled: () -> Unit) {
     TimenoteTheme(rememberTnColors()) {
         // --- NEW: Official Navigation Controller ---
         val navController = rememberNavController()
@@ -103,6 +106,14 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit) {
             } else if (launchRoute != null) {
                 navController.navigate(launchRoute) { launchSingleTop = true }
                 onLaunchRouteHandled()
+            }
+        }
+        // Text or a link shared from another app: the timer decides what to do with it
+        LaunchedEffect(sharedText) {
+            if (sharedText != null) {
+                navController.navigate("timer") { launchSingleTop = true }
+                timerViewModel.onAction(TimerAction.ReceiveShared(sharedText))
+                onSharedTextHandled()
             }
         }
         // After a delete, from any screen: a short message with Undo, instead of an instant, silent loss

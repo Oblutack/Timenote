@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
@@ -65,6 +66,8 @@ data class TimerState(
     val dialogNoteColor: Color = Palette.Blue,
 
     val selectedCategories: List<TimenoteFolder> = emptyList(),
+    /** Text another app shared while no session runs: the sheet asks whether to start a session with it as the first note. */
+    val sharedStart: String? = null,
     /** Set while the "Still working?" sheet is open (from the reminder notification). */
     val stillWorking: StillWorkingPrompt? = null,
     /** Set while the summary is open: the session has ended but is not saved yet. */
@@ -139,6 +142,9 @@ class TimerViewModel(
     private val _waypointDeleted = kotlinx.coroutines.flow.MutableSharedFlow<DeletedWaypoint>(extraBufferCapacity = 4)
     /** Emits after a waypoint was deleted, so the screen can offer Undo. */
     val waypointDeleted = _waypointDeleted.asSharedFlow()
+
+    // Completed once the stored session (if any) has been looked at, so a share that opened the app is judged correctly
+    private val initialRestoreDone = kotlinx.coroutines.CompletableDeferred<Unit>()
 
     private val _interruptionLogged = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
     /** Emits the id of an entry the Interrupted button just added, so the screen can offer a short Undo. */
@@ -289,6 +295,7 @@ class TimerViewModel(
                         settingsRepository.saveActiveSession(null)
                     }
                 }
+                initialRestoreDone.complete(Unit)
             }
         }
 
@@ -326,6 +333,9 @@ class TimerViewModel(
             is TimerAction.DeleteWaypoint -> deleteWaypoint(action.id)
             is TimerAction.LogInterruption -> logInterruption()
             is TimerAction.AskStillWorking -> askStillWorking()
+            is TimerAction.ReceiveShared -> receiveShared(action.text)
+            is TimerAction.StartWithShared -> startWithShared()
+            is TimerAction.DismissShared -> _state.update { it.copy(sharedStart = null) }
             is TimerAction.StillWorkingKeepGoing -> stillWorkingKeepGoing()
             is TimerAction.StillWorkingEndNow -> { _state.update { it.copy(stillWorking = null) }; endTimer(forceSave = false) }
             is TimerAction.StillWorkingEndAtLastActivity -> endAtLastActivity()
@@ -706,6 +716,42 @@ class TimerViewModel(
         ) }
     }
 
+    /**
+     * Text or a link another app shared into Timenote. While a session runs, the note sheet opens with it filled in (so
+     * a comment can be added before saving). Otherwise the person is asked whether to start a session with it as its first note.
+     */
+    private fun receiveShared(text: String) {
+        viewModelScope.launch {
+            initialRestoreDone.await()
+            // an ended session is waiting to be saved or discarded: the share waits for that, then is handled as usual
+            if (_state.value.summary != null) _state.first { it.summary == null }
+            val current = _state.value
+            when {
+                current.isRunning -> {
+                    if (current.editingNoteId != null) finishEdit()
+                    _state.update { cur ->
+                        cur.copy(
+                            isAddNoteDialogOpen = true,
+                            dialogNoteText = if (cur.dialogNoteText.isBlank()) text else cur.dialogNoteText + "\n" + text
+                        )
+                    }
+                }
+                else -> _state.update { it.copy(sharedStart = text) }
+            }
+        }
+    }
+
+    private fun startWithShared() {
+        val text = _state.value.sharedStart ?: return
+        _state.update { it.copy(sharedStart = null) }
+        if (_state.value.isRunning || _state.value.summary != null) return
+        startTimer()
+        if (_state.value.isRunning) {
+            addEventToTimeline("Note: $text", EventType.NOTE, Palette.Blue)
+            backupCurrentState()
+        }
+    }
+
     /** The time to wait before asking "still working?": the threshold for this person, minus what has already passed. */
     private fun scheduleForgottenCheck(repeatAfterMillis: Long? = null) {
         val delay = repeatAfterMillis ?: run {
@@ -959,6 +1005,10 @@ sealed class TimerAction {
     data object LogInterruption : TimerAction()
     /** The reminder notification was tapped. */
     data object AskStillWorking : TimerAction()
+    /** Another app shared this text or link into Timenote. */
+    data class ReceiveShared(val text: String) : TimerAction()
+    data object StartWithShared : TimerAction()
+    data object DismissShared : TimerAction()
     data object StillWorkingKeepGoing : TimerAction()
     data object StillWorkingEndNow : TimerAction()
     data object StillWorkingEndAtLastActivity : TimerAction()
