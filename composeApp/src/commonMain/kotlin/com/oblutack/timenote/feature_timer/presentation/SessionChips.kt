@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
@@ -28,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.oblutack.timenote.feature_history.domain.identityColor
 import com.oblutack.timenote.ui.theme.SurfaceDark
 import com.oblutack.timenote.ui.theme.TextPrimary
 import com.oblutack.timenote.ui.theme.TextSecondary
@@ -156,5 +158,47 @@ fun SessionChips(state: TimerState, onAction: (TimerAction) -> Unit) {
                 fontWeight = FontWeight.Medium
             )
         }
+    }
+}
+
+/** The title and the second line of the running session's summary row. */
+data class SessionSummaryText(val title: String, val details: String)
+
+/**
+ * What the one-line summary says while a session runs: the title (or a placeholder), and under it the folder and the tags,
+ * so the person sees at a glance what the clock is counting. Pure so it can be tested.
+ */
+fun sessionSummaryText(title: String, folderName: String?, tagNames: List<String>): SessionSummaryText {
+    val shown = tagNames.take(SESSION_CHIPS_MAX_TAGS)
+    val more = tagNames.size - shown.size
+    val tags = when {
+        shown.isEmpty() -> null
+        more > 0 -> shown.joinToString(", ") + " +$more"
+        else -> shown.joinToString(", ")
+    }
+    val details = listOfNotNull(folderName ?: "No folder", tags ?: "No tags").joinToString(" \u00b7 ")
+    return SessionSummaryText(title.trim().ifEmpty { "Untitled session" }, details)
+}
+
+/** One quiet line for the running session; tapping it opens the title, folder and tags. */
+@Composable
+fun SessionSummaryRow(state: TimerState, onClick: () -> Unit) {
+    val text = sessionSummaryText(state.sessionTitle, state.selectedFolder?.name, state.selectedCategories.map { it.name })
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(TnShape.Medium)
+            .background(SurfaceDark)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        Box(modifier = Modifier.size(10.dp).background(state.selectedCategories.identityColor(TnTheme.colors.untagged), CircleShape))
+        Spacer(modifier = Modifier.width(12.dp))
+        androidx.compose.foundation.layout.Column(modifier = Modifier.weight(1f)) {
+            Text(text.title, color = TextPrimary, fontSize = TnType.BodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(text.details, color = TextSecondary, fontSize = TnType.Caption, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Edit, contentDescription = "Change title, folder and tags", tint = TextSecondary, modifier = Modifier.size(18.dp))
     }
 }

@@ -74,8 +74,12 @@ fun TimerScreen(
     // 1. Get the Setting
     val enableBlur by settingsRepository.enableBackgroundBlurFlow.collectAsState(initial = true)
 
+    // The sheet with the running session's title, folder and tags
+    var showSessionSheet by remember { mutableStateOf(false) }
+    if (showSessionSheet && !state.isRunning) showSessionSheet = false
+
     // 2. Check if ANY popup is open
-    val isPopupOpen = state.isAddNoteDialogOpen || state.summary != null || state.isCreateTagDialogOpen || state.isManageTagsSheetOpen
+    val isPopupOpen = showSessionSheet || state.isAddNoteDialogOpen || state.summary != null || state.isCreateTagDialogOpen || state.isManageTagsSheetOpen
 
     // 3. The Premium Physics Animation
     val blurRadius by androidx.compose.animation.core.animateDpAsState(
@@ -139,18 +143,23 @@ fun TimerScreen(
             letterSpacing = 1.5.sp,
             modifier = Modifier.alpha(topLabelAlpha)
         )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            // While idle, displayTime holds how long that last session was: shown here, in small type
-            text = "${state.lastSessionTitle.ifEmpty { "Untitled Session" }.uppercase()} · ${state.displayTime}",
-            color = TextSecondary,
-            fontSize = TnType.Body,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.5.sp,
-            modifier = Modifier.alpha(lastSessionAlpha)
-        )
+        // The second line ("last session" and its length) only matters while idle: it gives its room to the timeline when running
+        AnimatedVisibility(visible = isIdle) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    // While idle, displayTime holds how long that last session was: shown here, in small type
+                    text = "${state.lastSessionTitle.ifEmpty { "Untitled Session" }.uppercase()} · ${state.displayTime}",
+                    color = TextSecondary,
+                    fontSize = TnType.Body,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.5.sp,
+                    modifier = Modifier.alpha(lastSessionAlpha)
+                )
+            }
+        }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(if (isIdle) 16.dp else 8.dp))
 
         // The ring: the session's colour while running (grey without a tag), amber on a break, only the track when idle.
         // One lap is one hour.
@@ -212,129 +221,26 @@ fun TimerScreen(
         } else {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 // The "Branched from" banner above takes room too, so the ring is smaller then and the timeline keeps a place
-                val ringSize = minOf(maxWidth, 260.dp, windowHeight * (if (state.parentSessionTitle != null) 0.17f else 0.24f))
+                val fullRing = minOf(maxWidth, 260.dp, windowHeight * (if (state.parentSessionTitle != null) 0.17f else 0.24f))
+                // While a session runs the ring is smaller, so the timeline below has room to show several entries
+                val ringSize by androidx.compose.animation.core.animateDpAsState(
+                    targetValue = if (state.isRunning) minOf(fullRing, COMPACT_RING_SIZE) else fullRing,
+                    animationSpec = androidx.compose.animation.core.tween(250, easing = FastOutSlowInEasing),
+                    label = "ringSize"
+                )
                 TimerRing(progress = ringProgress, color = ringColor, breathing = state.isRunning && !state.isPaused, size = ringSize) {
-                    clockColumn(Modifier.width(ringSize * 0.74f))
+                    clockColumn(Modifier.width(ringSize * (if (state.isRunning) 0.84f else 0.74f)))
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(if (state.isRunning) 12.dp else 24.dp))
 
-        OutlinedTextField(
-            value = state.sessionTitle,
-            onValueChange = { viewModel.onAction(TimerAction.UpdateSessionTitle(it)) },
-            placeholder = { Text("Session Title", color = TextSecondary) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }), // Done closes the keyboard
-            modifier = Modifier.fillMaxWidth(),
-            shape = TnShape.Medium,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = SurfaceDark,
-                unfocusedContainerColor = SurfaceDark,
-                focusedBorderColor = Color.Transparent,
-                unfocusedBorderColor = Color.Transparent,
-                focusedTextColor = TextPrimary,
-                unfocusedTextColor = TextPrimary
-            )
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // The folder and tags of this session, filled in from the last one
-        SessionChips(state = state, onAction = viewModel::onAction)
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // --- WRAPPED IN ANIMATED VISIBILITY ---
-        AnimatedVisibility(
-            visible = state.isTagsRowVisible
-        ) {
-            @OptIn(ExperimentalLayoutApi::class)
-            FlowRow(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(TnShape.Pill)
-                        .background(SurfaceDark)
-                        .border(1.dp, TextSecondary, TnShape.Pill)
-                        .clickable { viewModel.onAction(TimerAction.OpenCreateTagDialog) }
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        text = "+ New",
-                        color = TextSecondary,
-                        fontSize = TnType.Caption,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(TnShape.Pill)
-                        .background(SurfaceDark)
-                        .border(1.dp, TextSecondary, TnShape.Pill)
-                        .clickable { viewModel.onAction(TimerAction.OpenManageTagsSheet) }
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        text = "Manage",
-                        color = TextSecondary,
-                        fontSize = TnType.Caption,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-                val visibleTags = if (state.isTagMenuExpanded) state.availableTags else state.availableTags.take(4)
-                visibleTags.forEach { folder ->
-                    val isSelected = state.selectedCategories.any { it.id == folder.id }
-                    Box(
-                        modifier = Modifier
-                            .clip(TnShape.Pill)
-                            .background(if (isSelected) folder.color.copy(alpha = 0.2f) else SurfaceDark)
-                            .then(
-                                if (isSelected) Modifier.border(1.dp, folder.color, TnShape.Pill)
-                                else Modifier
-                            )
-                            .clickable { viewModel.onAction(TimerAction.ToggleCategory(folder)) }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .background(folder.color, CircleShape)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = folder.name,
-                                color = TextPrimary,
-                                fontSize = TnType.Caption,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-                if (state.availableTags.size > 4) {
-                    Box(
-                        modifier = Modifier
-                            .clip(TnShape.Pill)
-                            .background(SurfaceDark)
-                            .border(1.dp, TextSecondary, TnShape.Pill)
-                            .clickable { viewModel.onAction(TimerAction.ToggleTagMenu) }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = if (!state.isTagMenuExpanded) "+ ${state.availableTags.size - 4}" else "Show Less",
-                            color = TextSecondary,
-                            fontSize = TnType.Caption,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-            }
+        // Idle: the title, folder and tags in place. Running: one line (tap to change them), so the timeline has room.
+        if (!state.isRunning) {
+            SessionControls(state = state, onAction = viewModel::onAction, focusManager = focusManager)
+        } else {
+            SessionSummaryRow(state = state, onClick = { showSessionSheet = true })
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -414,13 +320,16 @@ fun TimerScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(if (state.isRunning) 12.dp else 16.dp))
 
-        // The quick-capture buttons; they wrap onto a second line on narrow screens or with large text
+        // The quick-capture buttons. While a session runs they sit in one row with shorter labels; they wrap onto a
+        // second line on narrow screens or with large text
+        val compactCapture = state.isRunning
+        val capturePadding = if (compactCapture) PaddingValues(horizontal = 12.dp, vertical = 8.dp) else ButtonDefaults.ContentPadding
         @OptIn(ExperimentalLayoutApi::class)
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(if (compactCapture) 8.dp else 16.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedButton(
@@ -429,8 +338,9 @@ fun TimerScreen(
                     contentColor = TextSecondary
                 ),
                 border = BorderStroke(1.dp, TextSecondary.copy(alpha = 0.5f)),
+                contentPadding = capturePadding
             ) {
-                Text("+ Add Note")
+                Text(if (compactCapture) "+ Note" else "+ Add Note", maxLines = 1)
             }
 
             // A call, a colleague: noted at this moment, one tap, the clock keeps running
@@ -439,6 +349,7 @@ fun TimerScreen(
                     onClick = { haptics.play(Beat.Tick); viewModel.onAction(TimerAction.LogInterruption) },
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = TextSecondary),
                     border = BorderStroke(1.dp, TextSecondary.copy(alpha = 0.5f)),
+                    contentPadding = capturePadding
                 ) {
                     Icon(
                         imageVector = Icons.Default.Bolt,
@@ -447,7 +358,7 @@ fun TimerScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Interrupted")
+                    Text("Interrupted", maxLines = 1)
                 }
             }
 
@@ -459,6 +370,7 @@ fun TimerScreen(
                         contentColor = TextSecondary
                     ),
                     border = BorderStroke(1.dp, TextSecondary.copy(alpha = 0.5f)),
+                    contentPadding = capturePadding
                 ) {
                     Icon(
                         imageVector = Icons.Default.Mic,
@@ -466,7 +378,7 @@ fun TimerScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("+ Voice Memo")
+                    Text(if (compactCapture) "+ Voice" else "+ Voice Memo", maxLines = 1)
                 }
             } else {
                 val infiniteTransition = androidx.compose.animation.core.rememberInfiniteTransition()
@@ -619,6 +531,10 @@ fun TimerScreen(
         )
     }
 
+    if (showSessionSheet && state.isRunning) {
+        SessionDetailsSheet(state = state, onAction = viewModel::onAction, onDismiss = { showSessionSheet = false })
+    }
+
     if (state.isAddNoteDialogOpen) {
         AddNoteSheet(state = state, customColors = customColors, onAction = viewModel::onAction)
     }
@@ -637,5 +553,153 @@ fun TimerScreen(
 
     if (state.isManageTagsSheetOpen) {
         ManageTagsSheet(state = state, onAction = viewModel::onAction)
+    }
+}
+
+/**
+ * The title, the folder and tags of the session, and the full tag list when it is opened. Shown in place while idle, and in a
+ * sheet while a session runs (there the screen shows one summary line instead, to leave room for the timeline).
+ */
+@Composable
+private fun SessionControls(state: TimerState, onAction: (TimerAction) -> Unit, focusManager: androidx.compose.ui.focus.FocusManager) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = state.sessionTitle,
+            onValueChange = { onAction(TimerAction.UpdateSessionTitle(it)) },
+            placeholder = { Text("Session Title", color = TextSecondary) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }), // Done closes the keyboard
+            modifier = Modifier.fillMaxWidth(),
+            shape = TnShape.Medium,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = SurfaceDark,
+                unfocusedContainerColor = SurfaceDark,
+                focusedBorderColor = Color.Transparent,
+                unfocusedBorderColor = Color.Transparent,
+                focusedTextColor = TextPrimary,
+                unfocusedTextColor = TextPrimary
+            )
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // The folder and tags of this session, filled in from the last one
+        SessionChips(state = state, onAction = onAction)
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // --- WRAPPED IN ANIMATED VISIBILITY ---
+        AnimatedVisibility(
+            visible = state.isTagsRowVisible
+        ) {
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(TnShape.Pill)
+                        .background(SurfaceDark)
+                        .border(1.dp, TextSecondary, TnShape.Pill)
+                        .clickable { onAction(TimerAction.OpenCreateTagDialog) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = "+ New",
+                        color = TextSecondary,
+                        fontSize = TnType.Caption,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(TnShape.Pill)
+                        .background(SurfaceDark)
+                        .border(1.dp, TextSecondary, TnShape.Pill)
+                        .clickable { onAction(TimerAction.OpenManageTagsSheet) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = "Manage",
+                        color = TextSecondary,
+                        fontSize = TnType.Caption,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                val visibleTags = if (state.isTagMenuExpanded) state.availableTags else state.availableTags.take(4)
+                visibleTags.forEach { folder ->
+                    val isSelected = state.selectedCategories.any { it.id == folder.id }
+                    Box(
+                        modifier = Modifier
+                            .clip(TnShape.Pill)
+                            .background(if (isSelected) folder.color.copy(alpha = 0.2f) else SurfaceDark)
+                            .then(
+                                if (isSelected) Modifier.border(1.dp, folder.color, TnShape.Pill)
+                                else Modifier
+                            )
+                            .clickable { onAction(TimerAction.ToggleCategory(folder)) }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .background(folder.color, CircleShape)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = folder.name,
+                                color = TextPrimary,
+                                fontSize = TnType.Caption,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+                if (state.availableTags.size > 4) {
+                    Box(
+                        modifier = Modifier
+                            .clip(TnShape.Pill)
+                            .background(SurfaceDark)
+                            .border(1.dp, TextSecondary, TnShape.Pill)
+                            .clickable { onAction(TimerAction.ToggleTagMenu) }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = if (!state.isTagMenuExpanded) "+ ${state.availableTags.size - 4}" else "Show Less",
+                            color = TextSecondary,
+                            fontSize = TnType.Caption,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        }
+
+    }
+}
+
+/** The ring's size while a session runs. */
+val COMPACT_RING_SIZE = 160.dp
+
+/** The running session's title, folder and tags, in a sheet opened from the summary line. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SessionDetailsSheet(state: TimerState, onAction: (TimerAction) -> Unit, onDismiss: () -> Unit) {
+    val focusManager = LocalFocusManager.current
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceDark) {
+        Column(modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
+            Text("Session details", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(16.dp))
+            SessionControls(state = state, onAction = onAction, focusManager = focusManager)
+            Button(
+                onClick = { focusManager.clearFocus(); onDismiss() },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = DefaultAccentColor, contentColor = TnTheme.colors.onAccent)
+            ) { Text("Done") }
+        }
     }
 }
