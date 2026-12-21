@@ -167,28 +167,27 @@ fun TimerScreen(
         // The clock and what belongs under it. Shared by the ring layout and the plain layout used for large text.
         val clockColumn: @Composable (Modifier) -> Unit = { clockModifier ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    // Idle: "Ready". Running: the session clock. On a break: the break, large.
-                    text = when {
-                        isIdle -> "Ready"
-                        state.isPaused -> state.currentPauseTime
-                        else -> state.displayTime
-                    },
-                    fontSize = 48.sp,
-                    fontWeight = FontWeight.Light,
-                    fontFamily = if (isIdle) null else TnTheme.mono,
-                    color = when {
-                        isIdle -> TextSecondary
-                        state.isPaused -> TnTheme.colors.pause
-                        else -> TextPrimary
-                    },
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    // one line always: with a large system font the clock shrinks instead of wrapping
-                    maxLines = 1,
-                    softWrap = false,
-                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 48.sp),
-                    modifier = clockModifier
-                )
+                if (isIdle) {
+                    Text(
+                        text = "Ready",
+                        fontSize = 48.sp,
+                        fontWeight = FontWeight.Light,
+                        color = TextSecondary,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 48.sp),
+                        modifier = clockModifier
+                    )
+                } else {
+                    // Running: the session clock. On a break: the break, large. The digits roll as they change.
+                    RollingClock(
+                        text = if (state.isPaused) state.currentPauseTime else state.displayTime,
+                        color = if (state.isPaused) TnTheme.colors.pause else TextPrimary,
+                        fontFamily = TnTheme.mono,
+                        modifier = clockModifier
+                    )
+                }
                 // On a break the session clock stays visible, smaller (it is frozen while paused)
                 Text(
                     text = "SESSION ${state.displayTime}",
