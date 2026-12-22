@@ -75,6 +75,7 @@ fun HistoryTopBar(
     onGraphClick: () -> Unit,
     onInsightsClick: () -> Unit,
     onTrashClick: () -> Unit,
+    onLogPastClick: () -> Unit,
     sortLabel: String,
     onSortClick: () -> Unit,
     density: HistoryDensity,
@@ -115,6 +116,7 @@ fun HistoryTopBar(
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = SurfaceDark) {
                 DropdownMenuItem(text = { Text("Insights", color = TextPrimary) }, onClick = { menuOpen = false; onInsightsClick() })
                 DropdownMenuItem(text = { Text("Graph", color = TextPrimary) }, onClick = { menuOpen = false; onGraphClick() })
+                DropdownMenuItem(text = { Text("Log past time", color = TextPrimary) }, onClick = { menuOpen = false; onLogPastClick() })
                 DropdownMenuItem(text = { Text("Recently deleted", color = TextPrimary) }, onClick = { menuOpen = false; onTrashClick() })
                 DropdownMenuItem(text = { Text("Sort: $sortLabel", color = TextPrimary) }, onClick = { menuOpen = false; onSortClick() })
                 DropdownMenuItem(

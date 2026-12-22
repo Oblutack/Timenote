@@ -131,6 +131,7 @@ fun HistoryScreen(
     val allTags by viewModel.tags.collectAsState(initial = emptyList())
 
     var isSortSheetOpen by remember { mutableStateOf(false) }
+    var isLogPastOpen by remember { mutableStateOf(false) }
     var isTagFilterSheetOpen by remember { mutableStateOf(false) }
     var isDateSheetOpen by remember { mutableStateOf(false) }
     var isFolderSheetOpen by remember { mutableStateOf(false) }
@@ -251,6 +252,7 @@ fun HistoryScreen(
             onGraphClick = onGraphClick,
             onInsightsClick = onInsightsClick,
             onTrashClick = onTrashClick,
+            onLogPastClick = { isLogPastOpen = true },
             sortLabel = sortOption.displayName.split(" ").first(),
             onSortClick = { isSortSheetOpen = true },
             density = density,
@@ -528,6 +530,8 @@ fun HistoryScreen(
             }
         )
     }
+
+    if (isLogPastOpen) PastSessionSheet(onDismiss = { isLogPastOpen = false })
 
     if (isSortSheetOpen) {
         SortSheet(
