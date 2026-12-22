@@ -280,6 +280,7 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                         onTrashClick = { navController.navigate("trash") },
                         onSettingsClick = { navController.navigate("settings") },
                         onGraphClick = { navController.navigate("graph") },
+                        onInsightsClick = { navController.navigate("insights") },
                         onStartSessionClick = {
                             navController.navigate("timer") {
                                 navController.graph.startDestinationRoute?.let { startRoute -> popUpTo(startRoute) { saveState = true } }
@@ -294,6 +295,13 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                         }
                     )
                     }
+                }
+
+                composable("insights") {
+                    com.oblutack.timenote.feature_insights.presentation.InsightsScreen(
+                        onBackClick = { navController.popBackStack() },
+                        onTimenoteClick = { id -> navController.navigate("details/$id") }
+                    )
                 }
 
                 composable("graph") {

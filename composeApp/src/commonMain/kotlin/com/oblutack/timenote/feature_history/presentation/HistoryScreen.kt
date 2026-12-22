@@ -105,6 +105,7 @@ fun HistoryScreen(
     onTrashClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onGraphClick: () -> Unit,
+    onInsightsClick: () -> Unit = {},
     onStartSessionClick: () -> Unit,
     onContinueClick: (String) -> Unit = {},
     viewModel: HistoryViewModel = historyViewModel()
@@ -238,6 +239,7 @@ fun HistoryScreen(
             },
             onSettingsClick = onSettingsClick,
             onGraphClick = onGraphClick,
+            onInsightsClick = onInsightsClick,
             onTrashClick = onTrashClick,
             sortLabel = sortOption.displayName.split(" ").first(),
             onSortClick = { isSortSheetOpen = true },
