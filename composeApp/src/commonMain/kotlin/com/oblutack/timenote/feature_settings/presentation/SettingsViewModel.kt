@@ -50,6 +50,13 @@ class SettingsViewModel(private val settingsRepository: SettingsRepository) : Vi
     val breakSuggestions = settingsRepository.breakSuggestionsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
+    val streakRules = settingsRepository.streakRulesFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), com.oblutack.timenote.core.StreakRules())
+
+    fun setStreakMinMinutes(minutes: Int) { viewModelScope.launch { settingsRepository.setStreakMinMinutes(minutes) } }
+
+    fun toggleStreakRestDay(isoDay: Int) { viewModelScope.launch { settingsRepository.toggleStreakRestDay(isoDay) } }
+
     val appLock = settingsRepository.appLockFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 

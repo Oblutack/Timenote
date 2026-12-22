@@ -7,6 +7,7 @@ import com.oblutack.timenote.ui.theme.TnType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import kotlinx.datetime.isoDayNumber
 import androidx.compose.foundation.combinedClickable
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.*
@@ -312,6 +313,13 @@ fun SettingsScreen(
             )
         }
         }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        StreakRulesCard(
+            rules = viewModel.streakRules.collectAsState().value,
+            onMinMinutes = viewModel::setStreakMinMinutes,
+            onToggleRestDay = viewModel::toggleStreakRestDay
+        )
 
         Spacer(modifier = Modifier.height(32.dp))
 
@@ -723,5 +731,48 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+}
+
+
+private val STREAK_MINUTE_CHOICES = listOf(0 to "Any session", 15 to "15 min", 30 to "30 min", 60 to "1 hour")
+private val WEEKDAY_NAMES = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+/** How a streak is counted: the least work per day, and the days off that do not break it. */
+@Composable
+private fun StreakRulesCard(rules: com.oblutack.timenote.core.StreakRules, onMinMinutes: (Int) -> Unit, onToggleRestDay: (Int) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().clip(TnShape.Card).background(SurfaceDark).padding(16.dp)) {
+        Text("Streaks", color = TextPrimary, fontSize = TnType.BodyLarge)
+        Spacer(modifier = Modifier.height(4.dp))
+        Text("A day counts when you worked at least this much:", color = TextSecondary, fontSize = TnType.Caption)
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            STREAK_MINUTE_CHOICES.forEach { (minutes, label) ->
+                StreakChip(label, selected = rules.minMinutes == minutes) { onMinMinutes(minutes) }
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Text("Days off that do not break a streak:", color = TextSecondary, fontSize = TnType.Caption)
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            WEEKDAY_NAMES.forEachIndexed { index, name ->
+                val iso = index + 1
+                StreakChip(name, selected = rules.restDays.any { it.isoDayNumber == iso }, modifier = Modifier.weight(1f)) { onToggleRestDay(iso) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StreakChip(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .clip(TnShape.Pill)
+            .background(if (selected) DefaultAccentColor else TnTheme.colors.surfaceRaised)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 8.dp)
+    ) {
+        Text(label, color = if (selected) TnTheme.colors.onAccent else TextPrimary, fontSize = TnType.Caption, maxLines = 1, softWrap = false)
     }
 }

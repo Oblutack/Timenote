@@ -1,6 +1,7 @@
 package com.oblutack.timenote.feature_insights.domain
 
-import com.oblutack.timenote.core.calculateStreaks
+import com.oblutack.timenote.core.StreakRules
+import com.oblutack.timenote.core.streaksWithRules
 import com.oblutack.timenote.core.humanDuration
 import com.oblutack.timenote.feature_history.domain.ProjectFolder
 import com.oblutack.timenote.feature_history.domain.Timenote
@@ -37,7 +38,7 @@ internal fun reachedStep(value: Long, steps: List<Int>): Int? = steps.lastOrNull
  * What the person has reached so far: the longest session, the best streak, hours in total and per folder, and the number
  * of sessions. Each family shows only its highest step, so the list stays short.
  */
-fun milestones(sessions: List<Timenote>, folders: List<ProjectFolder>, today: LocalDate, zone: TimeZone): List<Milestone> {
+fun milestones(sessions: List<Timenote>, folders: List<ProjectFolder>, today: LocalDate, zone: TimeZone, rules: StreakRules = StreakRules()): List<Milestone> {
     val live = sessions.filter { !it.isDeleted && it.activeSeconds > 0 }
     if (live.isEmpty()) return emptyList()
     val result = mutableListOf<Milestone>()
@@ -45,7 +46,7 @@ fun milestones(sessions: List<Timenote>, folders: List<ProjectFolder>, today: Lo
     live.maxByOrNull { it.activeSeconds }?.takeIf { it.activeSeconds >= 3600 }?.let {
         result += Milestone("Longest session: ${humanDuration(it.activeSeconds)}", it.title.ifBlank { "Untitled Session" })
     }
-    val best = calculateStreaks(live.map { sessionDay(it, zone) }.toSet(), today).second
+    val best = streaksWithRules(live.groupBy { sessionDay(it, zone) }.mapValues { (_, list) -> list.sumOf { it.activeSeconds } }, rules, today).second
     reachedStep(best.toLong(), STREAK_STEPS)?.let { result += Milestone("$it-day streak", "Your best run is $best days") }
 
     val totalHours = live.sumOf { it.activeSeconds.toLong() } / 3600

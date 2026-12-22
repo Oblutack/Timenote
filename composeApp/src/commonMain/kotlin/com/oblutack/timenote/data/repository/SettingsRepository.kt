@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import com.oblutack.timenote.core.newId
+import com.oblutack.timenote.core.StreakRules
+import com.oblutack.timenote.core.restDaysFromNumbers
 import com.oblutack.timenote.sync.SyncCheckpoint
 import androidx.datastore.preferences.core.longPreferencesKey
 import com.oblutack.timenote.sync.SyncPrefs
@@ -24,6 +26,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     private val SESSION_ON_LOCK_SCREEN = booleanPreferencesKey("session_on_lock_screen")
     private val BREAK_COACH = booleanPreferencesKey("break_coach")
     private val APP_LOCK = booleanPreferencesKey("app_lock")
+    private val STREAK_MIN_MINUTES = intPreferencesKey("streak_min_minutes")
+    private val STREAK_REST_DAYS = stringSetPreferencesKey("streak_rest_days")
     private val BREAK_SUGGESTIONS = booleanPreferencesKey("break_suggestions")
     private val SILENCE_DURING_SESSIONS = booleanPreferencesKey("silence_during_sessions")
     private val DND_SET_BY_SESSION = booleanPreferencesKey("dnd_set_by_session")
@@ -281,6 +285,26 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     /** App lock: the app asks for the phone's fingerprint, face or screen lock to open (off by default). */
     val appLockFlow: Flow<Boolean>
         get() = dataStore.data.catch { emit(emptyPreferences()) }.map { it[APP_LOCK] ?: false }
+
+    /** Streak rules: the least work that makes a day count (0 = any session) and the weekdays that never break a streak. */
+    val streakRulesFlow: Flow<StreakRules>
+        get() = dataStore.data.catch { emit(emptyPreferences()) }.map { prefs ->
+            StreakRules(
+                minMinutes = prefs[STREAK_MIN_MINUTES] ?: 0,
+                restDays = restDaysFromNumbers(prefs[STREAK_REST_DAYS].orEmpty().mapNotNull { it.toIntOrNull() })
+            )
+        }
+
+    suspend fun setStreakMinMinutes(minutes: Int) { dataStore.edit { it[STREAK_MIN_MINUTES] = minutes } }
+
+    /** Turns one weekday (ISO number, 1 = Monday) into or out of a rest day. */
+    suspend fun toggleStreakRestDay(isoDay: Int) {
+        dataStore.edit { prefs ->
+            val current = prefs[STREAK_REST_DAYS].orEmpty()
+            val key = isoDay.toString()
+            prefs[STREAK_REST_DAYS] = if (key in current) current - key else current + key
+        }
+    }
 
     suspend fun setAppLock(enabled: Boolean) { dataStore.edit { it[APP_LOCK] = enabled } }
 

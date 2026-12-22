@@ -45,6 +45,7 @@ import com.oblutack.timenote.sync.FetchResult
 import com.oblutack.timenote.drive.RemoteException
 import com.oblutack.timenote.core.audioFileName
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 enum class SortOption(val displayName: String) {
@@ -100,13 +101,14 @@ class HistoryViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     // --- STREAK TRACKING ---
-    val streaks: StateFlow<Pair<Int, Int>> = heatmapData.map { data ->
-        val activeDates = data.filter { it.value > 0 }.keys
-            .map { LocalDate.parse(it) }
-            .toSet()
+    val streaks: StateFlow<Pair<Int, Int>> = combine(
+        heatmapData,
+        settings?.streakRulesFlow ?: flowOf(com.oblutack.timenote.core.StreakRules())
+    ) { data, rules ->
+        val perDay = data.mapKeys { LocalDate.parse(it.key) }
         val today = Instant.fromEpochMilliseconds(now())
             .toLocalDateTime(TimeZone.currentSystemDefault()).date
-        com.oblutack.timenote.core.calculateStreaks(activeDates, today)
+        com.oblutack.timenote.core.streaksWithRules(perDay, rules, today)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Pair(0, 0))
 
     val folders = sessionRepository.folders

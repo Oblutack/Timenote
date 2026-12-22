@@ -45,7 +45,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oblutack.timenote.di.LocalAppContainer
-import com.oblutack.timenote.core.calculateStreaks
+import com.oblutack.timenote.core.StreakRules
+import com.oblutack.timenote.core.streaksWithRules
 import com.oblutack.timenote.core.humanDuration
 import com.oblutack.timenote.feature_insights.domain.ShareRow
 import com.oblutack.timenote.feature_insights.domain.WeeklyReview
@@ -95,9 +96,10 @@ fun InsightsScreen(onBackClick: () -> Unit, onTimenoteClick: (String) -> Unit) {
         sessions.filter { !it.isDeleted }.minOfOrNull { sessionDay(it, zone) }?.let { weekStartOf(it) }
     }
     val canGoEarlier = oldestWeek != null && oldestWeek < weekStart
-    val streaks = remember(sessions) {
-        val days = sessions.filter { !it.isDeleted && it.activeSeconds > 0 }.map { sessionDay(it, zone) }.toSet()
-        calculateStreaks(days, today)
+    val rules by LocalAppContainer.current.settingsRepository.streakRulesFlow.collectAsState(StreakRules())
+    val streaks = remember(sessions, rules) {
+        val perDay = sessions.filter { !it.isDeleted }.groupBy { sessionDay(it, zone) }.mapValues { (_, list) -> list.sumOf { it.activeSeconds } }
+        streaksWithRules(perDay, rules, today)
     }
 
     Column(modifier = Modifier.fillMaxSize().background(TnTheme.colors.background)) {
@@ -131,7 +133,7 @@ fun InsightsScreen(onBackClick: () -> Unit, onTimenoteClick: (String) -> Unit) {
 
         if (tab == 3) {
             Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                TrendsContent(sessions, folders, today, zone, onTimenoteClick)
+                TrendsContent(sessions, folders, today, zone, rules, onTimenoteClick)
                 Spacer(modifier = Modifier.height(32.dp))
             }
             return@Column

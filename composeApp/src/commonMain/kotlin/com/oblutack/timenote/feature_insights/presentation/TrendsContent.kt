@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.oblutack.timenote.core.StreakRules
 import com.oblutack.timenote.core.humanDuration
 import com.oblutack.timenote.feature_history.domain.ProjectFolder
 import com.oblutack.timenote.feature_history.domain.Timenote
@@ -36,9 +37,9 @@ import kotlinx.datetime.TimeZone
 
 /** The Trends tab of Insights: what happened on this day before, what has been reached, and what goes with good sessions. */
 @Composable
-fun TrendsContent(sessions: List<Timenote>, folders: List<ProjectFolder>, today: LocalDate, zone: TimeZone, onTimenoteClick: (String) -> Unit) {
+fun TrendsContent(sessions: List<Timenote>, folders: List<ProjectFolder>, today: LocalDate, zone: TimeZone, rules: StreakRules, onTimenoteClick: (String) -> Unit) {
     val memories = remember(sessions, today) { onThisDay(sessions, today, zone) }
-    val reached = remember(sessions, folders, today) { milestones(sessions, folders, today, zone) }
+    val reached = remember(sessions, folders, today, rules) { milestones(sessions, folders, today, zone, rules) }
     val trends = remember(sessions) { ratingTrends(sessions, zone) }
 
     if (memories.isNotEmpty()) {
