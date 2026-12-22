@@ -103,3 +103,14 @@ class QuickNoteWidgetProvider : AppWidgetProvider() {
         }
     }
 }
+
+/** The 1x1 Quick note widget: just the + button, opening the same small editor as the 2x1 one. */
+class QuickNoteSmallWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        val views = RemoteViews(context.packageName, R.layout.widget_quick_note_small)
+        val intent = Intent(context, QuickNoteActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+        val pending = PendingIntent.getActivity(context, 30, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        views.setOnClickPendingIntent(R.id.quick_root, pending)
+        appWidgetIds.forEach { appWidgetManager.updateAppWidget(it, views) }
+    }
+}
