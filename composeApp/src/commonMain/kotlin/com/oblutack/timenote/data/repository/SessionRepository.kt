@@ -173,7 +173,8 @@ class SessionRepository(
             dao.insertTimenote(timenote.toEntity(updatedAt = time))
             val fields = FieldNames.NOTE_ALL +
                 timenote.tags.map { FieldNames.tag(it.id) } +
-                timenote.voiceNotes.map { FieldNames.voice(it) }
+                timenote.voiceNotes.map { FieldNames.voice(it) } +
+                timenote.timelineEvents.filter { it.highlighted }.map { FieldNames.highlight(it.id) }
             stamp(SyncKind.NOTE, timenote.id, time, fields)
         }
     }
@@ -317,6 +318,19 @@ class SessionRepository(
             val time = now()
             dao.updateTimenoteVoiceNotes(timenoteId, Json.encodeToString(note.voiceNotes - ref), time)
             stamp(SyncKind.NOTE, timenoteId, time, listOf(FieldNames.voice(ref)), present = false)
+        }
+    }
+
+    /** Stars or un-stars a waypoint of a session (a key moment). Works after the session ended; syncs as its own set. */
+    fun setWaypointHighlighted(timenoteId: String, eventId: String, highlighted: Boolean) {
+        write {
+            val note = getTimenoteById(timenoteId) ?: return@write
+            val event = note.timelineEvents.firstOrNull { it.id == eventId } ?: return@write
+            if (event.highlighted == highlighted) return@write
+            val time = now()
+            val events = note.timelineEvents.map { if (it.id == eventId) it.copy(highlighted = highlighted) else it }
+            dao.updateTimenoteTimelineEventsAt(timenoteId, Json.encodeToString(events), time)
+            stamp(SyncKind.NOTE, timenoteId, time, listOf(FieldNames.highlight(eventId)), present = highlighted)
         }
     }
 

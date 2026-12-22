@@ -78,6 +78,8 @@ class FakeTimenoteDao : TimenoteDao {
         updateNote(id) { it.copy(voiceNotesJson = voiceNotesJson, updatedAt = updatedAt) }
     override suspend fun updateTimenoteTimelineEvents(id: String, timelineEventsJson: String) =
         updateNote(id) { it.copy(timelineEventsJson = timelineEventsJson) }
+    override suspend fun updateTimenoteTimelineEventsAt(id: String, timelineEventsJson: String, updatedAt: Long) =
+        updateNote(id) { it.copy(timelineEventsJson = timelineEventsJson, updatedAt = updatedAt) }
     override suspend fun getAllTimenotesOnce(): List<TimenoteEntity> = notes.value
     override suspend fun orphanTimenote(id: String, updatedAt: Long) =
         updateNote(id) { it.copy(parentTimenoteId = null, parentWaypointId = null, updatedAt = updatedAt) }

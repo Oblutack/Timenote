@@ -142,4 +142,14 @@ class SyncMergeTest {
         assertEquals("Focus", mergedTag.fields.name.value)
         assertEquals(77L, mergedTag.fields.deletedAt.value)
     }
+
+    @Test fun starsFromTwoDevicesAreUnitedAndTheNewestChoiceWinsPerWaypoint() {
+        val phone = note().copy(highlights = mapOf("e1" to on(20, "phone"), "e2" to on(10, "phone")))
+        val tablet = note().copy(highlights = mapOf("e2" to on(30, "tablet", present = false), "e3" to on(15, "tablet")))
+        val merged = mergeNotes(phone, tablet)
+        assertTrue(merged.highlights.getValue("e1").present)
+        assertFalse(merged.highlights.getValue("e2").present, "the later un-star wins")
+        assertTrue(merged.highlights.getValue("e3").present)
+        assertEquals(mergeNotes(phone, tablet).highlights, mergeNotes(tablet, phone).highlights)
+    }
 }

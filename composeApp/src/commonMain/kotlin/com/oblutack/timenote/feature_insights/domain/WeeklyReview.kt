@@ -32,6 +32,16 @@ data class LongSession(val id: String, val title: String, val seconds: Int)
 /** A note marked Idea or Blocker, with the session it came from. */
 data class MarkedNote(val sessionId: String, val sessionTitle: String, val label: NoteLabel, val text: String)
 
+/** A waypoint starred as a key moment, with the session it came from. */
+data class StarredMoment(val sessionId: String, val sessionTitle: String, val text: String, val timestamp: String, val savedAt: Long)
+
+/** The starred waypoints of [sessions], newest session first and in order within a session; at most [limit] when given. */
+fun starredMoments(sessions: List<Timenote>, limit: Int = Int.MAX_VALUE): List<StarredMoment> =
+    sessions.filter { !it.isDeleted }.sortedByDescending { it.createdAt }.flatMap { s ->
+        s.timelineEvents.filter { it.highlighted && it.type == EventType.NOTE }
+            .map { StarredMoment(s.id, s.title.ifBlank { "Untitled session" }, it.title, it.timestamp, s.createdAt) }
+    }.take(limit)
+
 data class WeeklyReview(
     val weekStart: LocalDate,
     val sessionCount: Int,
@@ -49,7 +59,9 @@ data class WeeklyReview(
     /** Sessions rated 4 or 5, and sessions with any rating. */
     val highlyRated: Int,
     val rated: Int,
-    val markedNotes: List<MarkedNote>
+    val markedNotes: List<MarkedNote>,
+    /** The key moments (starred waypoints) of the week. */
+    val starred: List<StarredMoment> = emptyList()
 ) {
     val daysWorked: Int get() = perDay.count { it > 0 }
     val isEmpty: Boolean get() = sessionCount == 0
@@ -118,7 +130,8 @@ fun weeklyReview(sessions: List<Timenote>, folders: List<ProjectFolder>, weekSta
         longest = longest,
         highlyRated = ratings.count { it >= 4 },
         rated = ratings.size,
-        markedNotes = marked.take(NOTES_SHOWN)
+        markedNotes = marked.take(NOTES_SHOWN),
+        starred = starredMoments(inWeek, NOTES_SHOWN)
     ).let { r -> r.copy(byTag = r.byTag.sortedByDescending { it.seconds }) }
 }
 

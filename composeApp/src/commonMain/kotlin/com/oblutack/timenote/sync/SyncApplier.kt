@@ -139,7 +139,8 @@ fun SyncNote.clampedTo(limit: Long): SyncNote = copy(
         energy = fields.energy.clamp(limit)
     ),
     tags = tags.mapValues { it.value.clamp(limit) },
-    voiceNotes = voiceNotes.mapValues { it.value.clamp(limit) }
+    voiceNotes = voiceNotes.mapValues { it.value.clamp(limit) },
+    highlights = highlights.mapValues { it.value.clamp(limit) }
 )
 
 fun SyncFolder.clampedTo(limit: Long): SyncFolder = copy(

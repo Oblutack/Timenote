@@ -43,6 +43,7 @@ fun humanDuration(totalSeconds: Int): String {
     val hours = minutes / 60
     val rest = minutes % 60
     return when {
+        totalSeconds in 1..59 -> "<1 min"   // a short session is not "0 min"
         hours == 0 -> "$minutes min"
         rest == 0 -> "$hours h"
         else -> "$hours h $rest min"

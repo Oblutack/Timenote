@@ -74,6 +74,12 @@ fun TimenoteEntity.toSync(versions: List<FieldVersionEntity>, deviceId: String):
     stamps.removed("voice:").map { audioFileName(it.first) to it.second }.filter { it.first !in voiceNotes }
         .sortedBy { it.first }.forEach { (name, v) -> voiceNotes[name] = SyncSetEntry(false, v.updatedAt, v.deviceId) }
 
+    val highlights = LinkedHashMap<String, SyncSetEntry>()
+    domain.timelineEvents.filter { it.highlighted }.forEach { highlights[it.id] = stamps.entry(FieldNames.highlight(it.id), present = true) }
+    stamps.removed("highlight:").filter { it.first !in highlights }.sortedBy { it.first }.forEach { (id, v) ->
+        highlights[id] = SyncSetEntry(false, v.updatedAt, v.deviceId)
+    }
+
     return SyncNote(
         id = id,
         createdAt = createdAt,
@@ -94,6 +100,7 @@ fun TimenoteEntity.toSync(versions: List<FieldVersionEntity>, deviceId: String):
         ),
         tags = tags,
         voiceNotes = voiceNotes,
+        highlights = highlights,
         session = SyncSession(
             activeSeconds = activeSeconds,
             pauseSeconds = pauseSeconds,
@@ -128,7 +135,8 @@ fun SyncNote.toEntity(tagLookup: (String) -> TimenoteFolder?): Pair<TimenoteEnti
             isLastItem = index == session.events.lastIndex,
             color = e.color?.let(::parseRgbHex),
             audioPath = e.audio,
-            label = e.label?.let { name -> NoteLabel.entries.firstOrNull { it.name == name } }
+            label = e.label?.let { name -> NoteLabel.entries.firstOrNull { it.name == name } },
+            highlighted = highlights[e.id]?.present == true
         )
     }
     val deletedAt = fields.deletedAt.value
@@ -151,6 +159,7 @@ fun SyncNote.toEntity(tagLookup: (String) -> TimenoteFolder?): Pair<TimenoteEnti
         fields.energy.let { add(FieldNames.ENERGY, it.t, it.d) }
         tags.forEach { (tagId, e) -> add(FieldNames.tag(tagId), e.t, e.d, e.present) }
         voiceNotes.forEach { (name, e) -> add(FieldNames.voice(name), e.t, e.d, e.present) }
+        highlights.forEach { (eventId, e) -> add(FieldNames.highlight(eventId), e.t, e.d, e.present) }
     }
     val updatedAt = maxOf(createdAt, versions.maxOf { it.updatedAt })
 

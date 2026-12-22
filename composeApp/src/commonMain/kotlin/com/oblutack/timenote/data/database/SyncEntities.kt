@@ -111,6 +111,9 @@ object FieldNames {
     /** Membership of a voice memo (by file name) in a note. */
     fun voice(ref: String) = "voice:$ref"
 
+    /** Whether a waypoint of a note (by its id) is starred. */
+    fun highlight(eventId: String) = "highlight:$eventId"
+
     val NOTE_ALL = listOf(TITLE, DESCRIPTION, FOLDER_ID, IS_PINNED, DELETED_AT, PARENT_ID, PARENT_WAYPOINT_ID, CONTINUES_ID, INTENTION, INTENTION_OUTCOME, RATING, REFLECTION, ENERGY)
     val FOLDER_ALL = listOf(NAME, DESCRIPTION, COLOR, IS_PINNED, DELETED_AT)
     val TAG_ALL = listOf(NAME, DESCRIPTION, COLOR, DELETED_AT)

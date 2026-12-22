@@ -29,7 +29,7 @@ fun carryUnknownFields(outgoing: String, cloudCopy: String?): String {
     return SyncJson.encodeToString(JsonObject.serializer(), merged)
 }
 
-private val MEMBERSHIP_MAPS = setOf("tags", "voiceNotes")
+private val MEMBERSHIP_MAPS = setOf("tags", "voiceNotes", "highlights")
 
 private fun parseObject(text: String): JsonObject? =
     runCatching { SyncJson.parseToJsonElement(text) }.getOrNull() as? JsonObject

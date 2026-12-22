@@ -46,7 +46,8 @@ class ForgottenTimerTest {
     }
 
     @Test fun durationsInWords() {
-        assertEquals("0 min", humanDuration(20))
+        assertEquals("<1 min", humanDuration(20))
+        assertEquals("0 min", humanDuration(0))
         assertEquals("45 min", humanDuration(45 * 60))
         assertEquals("3 h", humanDuration(3 * 3600))
         assertEquals("5 h 12 min", humanDuration(5 * 3600 + 12 * 60 + 30))

@@ -28,7 +28,9 @@ data class TimelineEvent(
     @Serializable(with = ColorSerializer::class) val color: Color? = null,
     val audioPath: String? = null,
     /** An optional quick label (Idea, Blocker, Done, Question); separate from the colour. */
-    val label: NoteLabel? = null
+    val label: NoteLabel? = null,
+    /** Starred as a key moment (I12). Synced as a set of its own, so it can change after the session ended. */
+    val highlighted: Boolean = false
 )
 
 /** The note that says where a branch came from: part of the structure, not something to edit. */

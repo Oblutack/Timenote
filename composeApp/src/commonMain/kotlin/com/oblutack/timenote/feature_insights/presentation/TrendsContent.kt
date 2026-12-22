@@ -30,6 +30,7 @@ import com.oblutack.timenote.feature_insights.domain.milestones
 import com.oblutack.timenote.feature_insights.domain.onThisDay
 import com.oblutack.timenote.feature_insights.domain.energyTrends
 import com.oblutack.timenote.feature_insights.domain.ratingTrends
+import com.oblutack.timenote.feature_insights.domain.starredMoments
 import com.oblutack.timenote.ui.theme.DefaultAccentColor
 import com.oblutack.timenote.ui.theme.SurfaceDark
 import com.oblutack.timenote.ui.theme.TextPrimary
@@ -46,6 +47,12 @@ fun TrendsContent(sessions: List<Timenote>, folders: List<ProjectFolder>, today:
     val reached = remember(sessions, folders, today, rules) { milestones(sessions, folders, today, zone, rules) }
     val trends = remember(sessions) { ratingTrends(sessions, zone) }
     val energy = remember(sessions) { energyTrends(sessions, zone) }
+    val starred = remember(sessions) { starredMoments(sessions, 15) }
+
+    if (starred.isNotEmpty() && shown(ShownItem.InsightsStarred)) {
+        StarredCard("Key moments", starred, onTimenoteClick)
+        Spacer(modifier = Modifier.height(12.dp))
+    }
 
     if (memories.isNotEmpty() && shown(ShownItem.InsightsOnThisDay)) {
         TrendCard("On this day") {

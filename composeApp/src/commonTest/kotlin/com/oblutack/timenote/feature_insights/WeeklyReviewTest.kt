@@ -173,4 +173,15 @@ class WeeklyReviewTest {
         assertEquals("9:00 \u2013 10:00", hourRange(9))
         assertEquals("23:00 \u2013 0:00", hourRange(23))
     }
+
+    @Test fun starredWaypointsOfTheWeekAreListedAndOnlyNotesCount() {
+        val events = listOf(
+            TimelineEvent("1", "The big idea", "00:05:00", EventType.NOTE, highlighted = true),
+            TimelineEvent("2", "Plain note", "00:06:00", EventType.NOTE),
+            TimelineEvent("3", "Session Ended", "00:08:00", EventType.END, highlighted = true)
+        )
+        val r = weeklyReview(listOf(session("a", 12, events = events), session("b", 13, events = events, deleted = true)), emptyList(), monday, zone)
+        assertEquals(listOf("The big idea"), r.starred.map { it.text })
+        assertEquals("a", r.starred.single().sessionId)
+    }
 }

@@ -139,13 +139,13 @@ class SyncCarryOverTest {
         a.repo.saveTimenote(testNote("n1", title = "v1"))
         a.sync(); b.sync()
         val extra = buildJsonObject { put("stars", 5) }
-        cloud.addFieldsToNote("n1", "highlights" to extra)
+        cloud.addFieldsToNote("n1", "moodBoard" to extra)
 
         clock.tick(); a.repo.updateTimenoteTitle("n1", "from a"); a.sync()
         clock.tick(); b.sync(); b.repo.updateTimenoteTitle("n1", "from b"); b.sync()
         a.sync()
 
-        assertEquals(extra, cloudNote(cloud, "n1")["highlights"])
+        assertEquals(extra, cloudNote(cloud, "n1")["moodBoard"])
         assertEquals(a.view(), b.view())
     }
 

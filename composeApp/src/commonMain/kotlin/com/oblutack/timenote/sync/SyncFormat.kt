@@ -92,6 +92,10 @@ data class SyncNote(
     val fields: SyncNoteFields,
     val tags: Map<String, SyncSetEntry>,         // tag id -> membership
     val voiceNotes: Map<String, SyncSetEntry>,   // file name -> membership
+    /** Starred waypoints: event id -> starred or not. Only written when there is one, so older files stay as they were. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val highlights: Map<String, SyncSetEntry> = emptyMap(),
     val session: SyncSession
 )
 

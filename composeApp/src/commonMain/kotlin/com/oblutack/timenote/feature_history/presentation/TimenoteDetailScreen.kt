@@ -819,6 +819,7 @@ fun TimenoteDetailScreen(
                                 useMonochrome = useMonochromeNodes,
                                 playingAudioPath = playingAudioPath,
                                 onPlayAudioClick = { viewModel.playAudio(it) },
+                                onToggleHighlight = { sessionRepository.setWaypointHighlighted(timenote.id, event.id, !event.highlighted) },
                                 onBranchClick = {
                                     scope.launch { settingsRepository.markTipSeen(com.oblutack.timenote.feature_welcome.TipIds.BRANCH) }
                                     onBranchClick(timenote.id, event.id)

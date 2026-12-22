@@ -53,6 +53,7 @@ import com.oblutack.timenote.core.StreakRules
 import com.oblutack.timenote.core.streaksWithRules
 import com.oblutack.timenote.core.humanDuration
 import com.oblutack.timenote.feature_insights.domain.ShareRow
+import com.oblutack.timenote.feature_insights.domain.StarredMoment
 import com.oblutack.timenote.feature_insights.domain.WeeklyReview
 import com.oblutack.timenote.feature_insights.domain.comparedToBefore
 import com.oblutack.timenote.feature_insights.domain.hourRange
@@ -225,6 +226,10 @@ fun InsightsScreen(onBackClick: () -> Unit, onTimenoteClick: (String) -> Unit) {
                     Spacer(modifier = Modifier.height(12.dp))
                 }
                 if (shown(ShownItem.InsightsHighlights)) HighlightsCard(review, streaks, onTimenoteClick)
+                if (review.starred.isNotEmpty() && shown(ShownItem.InsightsStarred)) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    StarredCard("Key moments", review.starred, onTimenoteClick)
+                }
                 if (review.markedNotes.isNotEmpty() && shown(ShownItem.InsightsMarked)) {
                     Spacer(modifier = Modifier.height(12.dp))
                     MarkedNotesCard(review, onTimenoteClick)
@@ -381,6 +386,20 @@ private fun HighlightsCard(review: WeeklyReview, streaks: Pair<Int, Int>, onTime
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Rated 4 or 5", color = TextSecondary, fontSize = TnType.Body, modifier = Modifier.weight(1f))
                 Text("${review.highlyRated} of ${review.rated} rated", color = TextPrimary, fontSize = TnType.Body)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun StarredCard(title: String, moments: List<StarredMoment>, onTimenoteClick: (String) -> Unit) {
+    Card {
+        SectionLabel(title)
+        moments.forEachIndexed { index, moment ->
+            if (index > 0) Spacer(modifier = Modifier.height(12.dp))
+            Column(modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onTimenoteClick(moment.sessionId) }) {
+                Text("\u2605 ${moment.sessionTitle} \u00B7 ${moment.timestamp}", color = TextSecondary, fontSize = TnType.Caption, maxLines = 1)
+                Text(moment.text, color = TextPrimary, fontSize = TnType.Body, maxLines = 3)
             }
         }
     }

@@ -16,6 +16,7 @@ import com.oblutack.timenote.testutil.testNote
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SyncMapperTest {
@@ -236,5 +237,27 @@ class SyncMapperTest {
             .toSync(emptyList(), "d")
         val broken = sync.copy(fields = sync.fields.copy(color = SyncField("not-a-colour", 1, "d")))
         assertEquals(Color.Gray.value.toLong(), broken.toEntity().first.colorLong)
+    }
+
+    @Test fun aStarredWaypointTravelsThroughTheSyncFileAndAnUnstarIsATombstone() {
+        val note = fullNote().let { n -> n.copy(timelineEvents = n.timelineEvents.map { if (it.id == "e2") it.copy(highlighted = true) else it }) }
+        val versions = listOf(
+            FieldVersionEntity(SyncKind.NOTE, "n1", FieldNames.highlight("e2"), 9_000, "phone", present = true),
+            FieldVersionEntity(SyncKind.NOTE, "n1", FieldNames.highlight("e9"), 9_500, "tablet", present = false)
+        )
+        val sync = stamped(note).toSync(versions, "dev")
+        assertEquals(true, sync.highlights.getValue("e2").present)
+        assertEquals(9_000L, sync.highlights.getValue("e2").t)
+        assertEquals(false, sync.highlights.getValue("e9").present)
+
+        val (back, restored) = sync.toEntity(lookup)
+        assertEquals(stamped(note), back, "the star comes back on the same waypoint")
+        assertTrue(restored.any { it.field == FieldNames.highlight("e2") && it.present })
+        assertTrue(restored.any { it.field == FieldNames.highlight("e9") && !it.present })
+    }
+
+    @Test fun aNoteWithoutStarsWritesNoHighlightsAtAll() {
+        val text = SyncJson.encodeToString(SyncNote.serializer(), stamped(fullNote()).toSync(emptyList(), "dev"))
+        assertFalse(text.contains("highlights"), "older files and older apps are unaffected")
     }
 }

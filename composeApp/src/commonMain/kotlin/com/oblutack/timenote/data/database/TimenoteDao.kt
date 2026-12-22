@@ -56,6 +56,9 @@ interface TimenoteDao {
     @Query("UPDATE timenotes SET voiceNotesJson = :voiceNotesJson, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateTimenoteVoiceNotes(id: String, voiceNotesJson: String, updatedAt: Long)
 
+    @Query("UPDATE timenotes SET timelineEventsJson = :timelineEventsJson, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateTimenoteTimelineEventsAt(id: String, timelineEventsJson: String, updatedAt: Long)
+
     // Only used by the one-off voice memo migration, which rewrites references without a user edit,
     // so it deliberately leaves updatedAt alone.
     @Query("UPDATE timenotes SET timelineEventsJson = :timelineEventsJson WHERE id = :id")

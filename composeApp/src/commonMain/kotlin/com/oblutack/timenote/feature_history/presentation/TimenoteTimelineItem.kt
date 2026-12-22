@@ -14,6 +14,9 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import com.oblutack.timenote.ui.theme.Palette
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +49,7 @@ fun TimenoteTimelineItem(
     playingAudioPath: String?,
     onPlayAudioClick: (String) -> Unit,
     onBranchClick: () -> Unit,
+    onToggleHighlight: (() -> Unit)? = null,
     childNotes: List<Timenote> = emptyList(),
     onChildClick: (String) -> Unit = {},
     playback: VoicePlaybackState = VoicePlaybackState(),
@@ -190,6 +194,15 @@ fun TimenoteTimelineItem(
             }
         }
 
+        if (event.type == EventType.NOTE && onToggleHighlight != null) {
+            IconButton(onClick = onToggleHighlight) {
+                Icon(
+                    imageVector = if (event.highlighted) Icons.Default.Star else Icons.Default.StarBorder,
+                    contentDescription = if (event.highlighted) "Remove from key moments" else "Mark as a key moment",
+                    tint = if (event.highlighted) Palette.Sand else TextSecondary
+                )
+            }
+        }
         if (event.type == EventType.NOTE) {
             IconButton(onClick = onBranchClick) {
                 Icon(

@@ -58,6 +58,7 @@ fun mergeNotes(a: SyncNote, b: SyncNote): SyncNote {
         ),
         tags = mergeSet(a.tags, b.tags),
         voiceNotes = mergeSet(a.voiceNotes, b.voiceNotes),
+        highlights = mergeSet(a.highlights, b.highlights),
         session = mergeSession(a.session, b.session)
     )
 }
