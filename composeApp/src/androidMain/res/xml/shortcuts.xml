@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Long-press on the icon: start a session. "Continue ..." is added by the app (it names the last session). -->
+    <shortcut
+        android:shortcutId="start_session"
+        android:enabled="true"
+        android:icon="@drawable/ic_notification"
+        android:shortcutShortLabel="@string/shortcut_start_short"
+        android:shortcutLongLabel="@string/shortcut_start_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.oblutack.timenote"
+            android:targetClass="com.oblutack.timenote.MainActivity">
+            <extra android:name="open_route" android:value="start_session" />
+        </intent>
+    </shortcut>
+</shortcuts>

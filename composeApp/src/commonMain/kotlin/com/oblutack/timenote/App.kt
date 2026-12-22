@@ -15,6 +15,7 @@ import com.oblutack.timenote.ui.theme.TextPrimary
 import com.oblutack.timenote.ui.theme.TextSecondary
 import com.oblutack.timenote.core.STILL_WORKING_ROUTE
 import com.oblutack.timenote.core.START_SESSION_ROUTE
+import com.oblutack.timenote.core.continuedSessionId
 import com.oblutack.timenote.ui.theme.TimenoteTheme
 import com.oblutack.timenote.ui.theme.TnTheme
 import androidx.compose.foundation.background
@@ -111,12 +112,20 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
         val startFromTile = {
             if (!timerState.isRunning && !timerState.isPaused) permissions.notifications { timerViewModel.onAction(TimerAction.Start) }
         }
+        val continueFromShortcut = { id: String ->
+            if (!timerState.isRunning && !timerState.isPaused) permissions.notifications { timerViewModel.onAction(TimerAction.StartContinuation(id)) }
+        }
         // A screen the app was asked to open (a tapped notification)
         LaunchedEffect(launchRoute) {
             if (launchRoute == STILL_WORKING_ROUTE) {
                 // The "still working?" reminder: show the timer and ask
                 navController.navigate("timer") { launchSingleTop = true }
                 timerViewModel.onAction(TimerAction.AskStillWorking)
+                onLaunchRouteHandled()
+            } else if (continuedSessionId(launchRoute) != null) {
+                // The launcher shortcut "Continue: ...": the timer, continuing that session (only when nothing runs)
+                navController.navigate("timer") { launchSingleTop = true }
+                continueFromShortcut(continuedSessionId(launchRoute)!!)
                 onLaunchRouteHandled()
             } else if (launchRoute == START_SESSION_ROUTE) {
                 // The Quick Settings tile: show the timer and start (a session already running is left alone)

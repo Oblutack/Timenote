@@ -23,3 +23,26 @@ class QuickTileTest {
         assertEquals(TileView(TileMode.ON_BREAK, "On a break"), tileView(running = true, paused = true, title = null))
     }
 }
+
+class ContinueShortcutTest {
+    @Test fun theRouteCarriesTheSessionId() {
+        assertEquals("abc-123", continuedSessionId(continueSessionRoute("abc-123")))
+    }
+
+    @Test fun otherRoutesAreNotContinueRoutes() {
+        assertEquals(null, continuedSessionId(null))
+        assertEquals(null, continuedSessionId("settings"))
+        assertEquals(null, continuedSessionId(START_SESSION_ROUTE))
+        assertEquals(null, continuedSessionId("continue_session:"))
+    }
+
+    @Test fun shortTitlesKeepTheirWholeLabel() {
+        assertEquals("Continue: Thesis", continueShortcutLabel("  Thesis "))
+    }
+
+    @Test fun longTitlesAreCut() {
+        val label = continueShortcutLabel("A very long session title that goes on")
+        assertEquals(25, label.length)
+        assertEquals("…", label.takeLast(1))
+    }
+}

@@ -19,6 +19,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import com.oblutack.timenote.feature_timer.domain.continueChips
 import com.oblutack.timenote.core.DirectoryAudioFiles
 import java.io.File
 import com.oblutack.timenote.backup.AndroidBackupRunner
@@ -118,6 +121,14 @@ class TimenoteApplication : Application() {
                 platformSummary = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}"
             )
         )
+
+        // Long-press on the icon: "Continue: <the session you worked on last>" follows the history
+        appScope.launch {
+            sessionRepository.timenotes
+                .map { continueChips(it, limit = 1).firstOrNull() }
+                .distinctUntilChanged()
+                .collect { chip -> LauncherShortcuts.setContinue(this@TimenoteApplication, chip) }
+        }
 
         // The first run of this version picks the theme: people who already use the app keep their dark look, a new
         // installation follows the phone. (An installation that was never updated is a new one.)
