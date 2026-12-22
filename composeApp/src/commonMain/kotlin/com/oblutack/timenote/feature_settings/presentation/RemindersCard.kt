@@ -49,7 +49,7 @@ fun RemindersCard(settings: ReminderSettings, onChange: ((ReminderSettings) -> R
     fun turnOn(change: (ReminderSettings) -> ReminderSettings) = asker.notifications { onChange(change) }
 
     Column(modifier = Modifier.fillMaxWidth().clip(TnShape.Card).background(SurfaceDark).padding(16.dp)) {
-        Text("All off until you switch them on. At most one a day.", color = TextSecondary, fontSize = TnType.Caption)
+        Text("All off until you switch them on. At most one a day, except Next up.", color = TextSecondary, fontSize = TnType.Caption)
 
         Spacer(modifier = Modifier.height(16.dp))
         ReminderSwitch(
@@ -77,6 +77,15 @@ fun RemindersCard(settings: ReminderSettings, onChange: ((ReminderSettings) -> R
             onChecked = { on -> if (on) turnOn { it.copy(shutdownOn = true) } else onChange { it.copy(shutdownOn = false) } }
         )
         if (settings.shutdownOn) TimeStepper("Remind me at", settings.shutdownMinute) { m -> onChange { it.copy(shutdownMinute = m) } }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        ReminderSwitch(
+            title = "Next up",
+            hint = "A nudge for the session you planned on the Day page the evening before, with a Start button. Silent if nothing is planned or you already worked today.",
+            checked = settings.nextUpOn,
+            onChecked = { on -> if (on) turnOn { it.copy(nextUpOn = true) } else onChange { it.copy(nextUpOn = false) } }
+        )
+        if (settings.nextUpOn) TimeStepper("Remind me at", settings.nextUpMinute) { m -> onChange { it.copy(nextUpMinute = m) } }
 
         Spacer(modifier = Modifier.height(16.dp))
         ReminderSwitch(

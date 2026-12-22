@@ -16,6 +16,7 @@ import com.oblutack.timenote.ui.theme.TextSecondary
 import com.oblutack.timenote.core.STILL_WORKING_ROUTE
 import com.oblutack.timenote.core.START_SESSION_ROUTE
 import com.oblutack.timenote.core.startedFolderId
+import com.oblutack.timenote.core.startedPlanDay
 import com.oblutack.timenote.core.startedTemplateId
 import kotlinx.coroutines.flow.first
 import com.oblutack.timenote.core.continuedSessionId
@@ -133,6 +134,7 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
         val permissions = com.oblutack.timenote.core.LocalPermissionAsker.current
         val container = LocalAppContainer.current
         val timerState by timerViewModel.state.collectAsState()
+        val planScope = rememberCoroutineScope()
         val startFromTile = {
             if (!timerState.isRunning && !timerState.isPaused) permissions.notifications { timerViewModel.onAction(TimerAction.Start) }
         }
@@ -170,6 +172,23 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                 if (!timerState.isRunning && !timerState.isPaused) permissions.notifications {
                     timerViewModel.onAction(TimerAction.PrepareInFolder(id))
                     timerViewModel.onAction(TimerAction.Start)
+                }
+                onLaunchRouteHandled()
+            } else if (startedPlanDay(launchRoute) != null) {
+                // "Next up" reminder: the timer, filled in from the planned session and started (a running session is left alone)
+                val day = startedPlanDay(launchRoute)!!
+                navController.navigate("timer") { launchSingleTop = true }
+                if (!timerState.isRunning && !timerState.isPaused) {
+                    val page = container.dayPageRepository.page(day).first()
+                    val title = page.planTitle
+                    if (title != null) permissions.notifications {
+                        timerViewModel.onAction(TimerAction.ApplyTemplate(com.oblutack.timenote.feature_timer.domain.SessionTemplate(
+                            id = "next-up", name = title, title = title, folderId = page.planFolderId,
+                            tagIds = emptyList(), focusMinutes = null, checklist = "", createdAt = 0L
+                        )))
+                        timerViewModel.onAction(TimerAction.Start)
+                        planScope.launch { container.dayPageRepository.clearPlan(day) }
+                    }
                 }
                 onLaunchRouteHandled()
             } else if (launchRoute == START_SESSION_ROUTE) {

@@ -23,14 +23,16 @@ data class ReminderSettings(
     val weeklyMinute: Int = 18 * 60,
     val shutdownOn: Boolean = false,
     val shutdownMinute: Int = 21 * 60,
+    val nextUpOn: Boolean = false,
+    val nextUpMinute: Int = 9 * 60,
     val quietOn: Boolean = false,
     val quietStartMinute: Int = 22 * 60,
     val quietEndMinute: Int = 8 * 60
 ) {
-    val anyOn: Boolean get() = streakOn || weeklyOn || shutdownOn
+    val anyOn: Boolean get() = streakOn || weeklyOn || shutdownOn || nextUpOn
 }
 
-enum class ReminderKind { STREAK, WEEKLY, SHUTDOWN }
+enum class ReminderKind { STREAK, WEEKLY, SHUTDOWN, NEXT_UP }
 
 /** A reminder that is due at [atMillis]. */
 data class ReminderDue(val kind: ReminderKind, val atMillis: Long)
@@ -70,7 +72,8 @@ fun nextReminder(settings: ReminderSettings, nowMillis: Long, zone: TimeZone): R
     return listOfNotNull(
         if (settings.streakOn) firstOf(ReminderKind.STREAK, settings.streakMinute) else null,
         if (settings.weeklyOn) firstOf(ReminderKind.WEEKLY, settings.weeklyMinute) else null,
-        if (settings.shutdownOn) firstOf(ReminderKind.SHUTDOWN, settings.shutdownMinute) else null
+        if (settings.shutdownOn) firstOf(ReminderKind.SHUTDOWN, settings.shutdownMinute) else null,
+        if (settings.nextUpOn) firstOf(ReminderKind.NEXT_UP, settings.nextUpMinute) else null
     ).minByOrNull { it.atMillis }
 }
 
@@ -112,4 +115,22 @@ fun weeklyReminderText(spans: List<WorkedSpan>, today: LocalDate, zone: TimeZone
     if (inWeek.isEmpty()) return null
     val minutes = inWeek.sumOf { it.activeSeconds } / 60
     return "Your week is ready: ${amount(minutes)} in ${inWeek.size} ${if (inWeek.size == 1) "session" else "sessions"}. Open Insights for the review."
+}
+
+private const val START_PLAN_PREFIX = "start_plan:"
+
+/** What the app is asked to open when Start is tapped on the "Next up" reminder: the timer, started with the session planned for [day] (days since 1970). */
+fun startPlanRoute(day: Int): String = START_PLAN_PREFIX + day
+
+/** The day inside a start-plan route, or null when [route] is something else. */
+fun startedPlanDay(route: String?): Int? = route?.takeIf { it.startsWith(START_PLAN_PREFIX) }?.removePrefix(START_PLAN_PREFIX)?.toIntOrNull()
+
+/**
+ * The text of the "Next up" reminder: the session planned for today. Null when nothing is planned, or when work was already
+ * recorded today (the plan is then no longer "next").
+ */
+fun nextUpReminderText(planTitle: String?, workedToday: Boolean): String? {
+    val title = planTitle?.trim().orEmpty()
+    if (title.isEmpty() || workedToday) return null
+    return title
 }

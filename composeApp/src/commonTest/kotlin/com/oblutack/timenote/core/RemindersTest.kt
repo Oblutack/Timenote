@@ -70,4 +70,25 @@ class RemindersTest {
         assertNull(weeklyReminderText(emptyList(), LocalDate(2026, 11, 29), zone))
         assertEquals("Your week is ready: 20 min in 1 session. Open Insights for the review.", weeklyReminderText(listOf(WorkedSpan(at(2026, 11, 24), 20 * 60)), LocalDate(2026, 11, 29), zone))
     }
+
+    @Test fun nextUpIsDueAtItsTimeAndCountsAsOn() {
+        val s = ReminderSettings(nextUpOn = true, nextUpMinute = 9 * 60)
+        assertTrue(s.anyOn)
+        assertEquals(ReminderDue(ReminderKind.NEXT_UP, at(2026, 11, 25, 9)), nextReminder(s, at(2026, 11, 25, 7), zone))
+        assertEquals(ReminderDue(ReminderKind.NEXT_UP, at(2026, 11, 26, 9)), nextReminder(s, at(2026, 11, 25, 10), zone))
+    }
+
+    @Test fun nextUpTextIsThePlanUnlessThereIsNoneOrWorkWasDone() {
+        assertEquals("Chapter 3 draft", nextUpReminderText("  Chapter 3 draft ", workedToday = false))
+        assertNull(nextUpReminderText(null, workedToday = false))
+        assertNull(nextUpReminderText("   ", workedToday = false))
+        assertNull(nextUpReminderText("Chapter 3 draft", workedToday = true))
+    }
+
+    @Test fun theStartPlanRouteRoundTripsAndIgnoresOtherRoutes() {
+        assertEquals(20_450, startedPlanDay(startPlanRoute(20_450)))
+        assertNull(startedPlanDay("timer"))
+        assertNull(startedPlanDay("start_plan:abc"))
+        assertNull(startedPlanDay(null))
+    }
 }

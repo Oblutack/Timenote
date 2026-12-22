@@ -14,18 +14,27 @@ import kotlinx.datetime.toLocalDateTime
  */
 class ReminderCheck(
     private val dao: TimenoteDao,
-    private val settings: SettingsRepository
+    private val settings: SettingsRepository,
+    private val dayPages: com.oblutack.timenote.data.repository.DayPageRepository? = null
 ) {
     suspend fun textIfDue(kind: ReminderKind, plannedAt: Long, now: Long, zone: TimeZone): String? {
         val s = settings.reminderSettingsFlow.first()
-        val on = when (kind) { ReminderKind.STREAK -> s.streakOn; ReminderKind.WEEKLY -> s.weeklyOn; ReminderKind.SHUTDOWN -> s.shutdownOn }
+        val on = when (kind) {
+            ReminderKind.STREAK -> s.streakOn; ReminderKind.WEEKLY -> s.weeklyOn; ReminderKind.SHUTDOWN -> s.shutdownOn; ReminderKind.NEXT_UP -> s.nextUpOn
+        }
         if (!on || now - plannedAt > REMINDER_MAX_LATE_MILLIS) return null
         val local = Instant.fromEpochMilliseconds(now).toLocalDateTime(zone)
         if (inQuietHours(local.hour * 60 + local.minute, s)) return null
-        if (settings.lastReminderDayFlow.first() == local.date.toEpochDays().toLong()) return null
+        // "Next up" is something the person planned themselves: it is not held back by another reminder today, and does not hold the others back
+        if (kind != ReminderKind.NEXT_UP && settings.lastReminderDayFlow.first() == local.date.toEpochDays().toLong()) return null
 
         val notes = dao.getAllTimenotesOnce().filter { !it.isDeleted && it.createdAt > 0 }
         return when (kind) {
+            ReminderKind.NEXT_UP -> {
+                val day = local.date.toEpochDays().toInt()
+                val worked = notes.any { Instant.fromEpochMilliseconds(it.createdAt).toLocalDateTime(zone).date == local.date }
+                nextUpReminderText(dayPages?.page(day)?.first()?.planTitle, worked)
+            }
             ReminderKind.STREAK -> {
                 val perDay = notes.groupBy { Instant.fromEpochMilliseconds(it.createdAt).toLocalDateTime(zone).date }
                     .mapValues { (_, day) -> day.sumOf { it.activeSeconds } }

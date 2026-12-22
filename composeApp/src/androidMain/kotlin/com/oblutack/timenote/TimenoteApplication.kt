@@ -124,7 +124,7 @@ class TimenoteApplication : Application() {
             syncManager = syncManager,
             audioFetcher = audioSync,
             backupReminderCheck = BackupReminderCheck(dao, settingsRepository),
-            reminderCheck = com.oblutack.timenote.core.ReminderCheck(dao, settingsRepository),
+            reminderCheck = com.oblutack.timenote.core.ReminderCheck(dao, settingsRepository, DayPageRepository(database.dayPageDao())),
             appInfo = AppInfo(
                 versionName = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty(),
                 platformSummary = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}"

@@ -21,6 +21,9 @@ import com.oblutack.timenote.core.ReminderKind
 import com.oblutack.timenote.core.ReminderSettings
 import com.oblutack.timenote.core.logError
 import com.oblutack.timenote.core.nextReminder
+import com.oblutack.timenote.core.startPlanRoute
+import kotlinx.datetime.Instant
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.TimeZone
 import java.util.concurrent.TimeUnit
@@ -69,8 +72,8 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 val zone = TimeZone.currentSystemDefault()
                 val text = check.textIfDue(kind, inputData.getLong(KEY_AT, now), now, zone)
                 if (text != null && canNotify()) {
-                    show(kind, text)
-                    check.markSent(now, zone)
+                    show(kind, text, now, zone)
+                    if (kind != ReminderKind.NEXT_UP) check.markSent(now, zone) // "Next up" does not use up the day's one reminder
                 }
             }
         } catch (e: Exception) {
@@ -92,7 +95,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         return NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()
     }
 
-    private fun show(kind: ReminderKind, text: String) {
+    private fun show(kind: ReminderKind, text: String, now: Long, zone: TimeZone) {
         val context = applicationContext
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             // Its own channel, so all reminders can be muted in the system settings without touching the timer notification
@@ -103,13 +106,14 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             ReminderKind.STREAK -> "Keep your streak" to "timer"
             ReminderKind.WEEKLY -> "Your weekly review" to "insights"
             ReminderKind.SHUTDOWN -> "Wrap up your day" to "day"
+            ReminderKind.NEXT_UP -> "Next up" to "timer"
         }
         val open = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_OPEN_ROUTE, route)
         }
         val pending = PendingIntent.getActivity(context, 20 + kind.ordinal, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)
@@ -117,7 +121,16 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             .setContentIntent(pending)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .build()
+        if (kind == ReminderKind.NEXT_UP) {
+            // Start opens the app on the timer and starts the planned session (a running one is left alone)
+            val day = Instant.fromEpochMilliseconds(now).toLocalDateTime(zone).date.toEpochDays().toInt()
+            val start = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra(EXTRA_OPEN_ROUTE, startPlanRoute(day))
+            }
+            builder.addAction(0, "Start", PendingIntent.getActivity(context, 30, start, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        }
+        val notification = builder.build()
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
     }
 }
