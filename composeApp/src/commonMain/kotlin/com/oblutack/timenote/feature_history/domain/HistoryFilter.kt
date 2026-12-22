@@ -90,9 +90,13 @@ fun filterSessions(
     query: String,
     today: LocalDate,
     zone: TimeZone,
-    fallbackMillis: Long
+    fallbackMillis: Long,
+    /** Folder id to name, for the `folder:` operator. */
+    folderNames: Map<String, String> = emptyMap()
 ): List<Timenote> {
-    val parentIds = if (filter.hasBranches) all.mapNotNull { it.parentTimenoteId }.toSet() else emptySet()
+    val search = parseSearch(query)
+    val needsParents = filter.hasBranches || search.clauses.any { it.operator == "has" && it.value == "branches" }
+    val parentIds = if (needsParents) all.mapNotNull { it.parentTimenoteId }.toSet() else emptySet()
     return all.filter { session ->
         val date = Instant.fromEpochMilliseconds(if (session.createdAt > 0L) session.createdAt else fallbackMillis).toLocalDateTime(zone).date
         matchesDate(filter.date, date, today) &&
@@ -104,6 +108,10 @@ fun filterSessions(
             (!filter.pinnedOnly || session.isPinned) &&
             (filter.minRating == 0 || (session.rating ?: 0) >= filter.minRating) &&
             (filter.outcome == null || session.intentionOutcome == filter.outcome) &&
-            (query.isBlank() || matchesQuery(session, query))
+            (search.words.isBlank() || matchesQuery(session, search.words)) &&
+            search.clauses.all { clause ->
+                if (clause.operator == "has" && clause.value == "branches") (session.id in parentIds) != clause.negated
+                else clauseMatches(clause, session, folderNames, today, zone, fallbackMillis)
+            }
     }
 }

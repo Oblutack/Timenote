@@ -1,4 +1,7 @@
 package com.oblutack.timenote.feature_history.presentation
+import com.oblutack.timenote.feature_history.domain.SavedSearch
+import com.oblutack.timenote.feature_history.domain.searchSuggestions
+import com.oblutack.timenote.feature_history.domain.HistoryFilter
 import com.oblutack.timenote.core.ShownItem
 import com.oblutack.timenote.core.shown
 
@@ -132,6 +135,8 @@ fun HistoryScreen(
 
     var isSortSheetOpen by remember { mutableStateOf(false) }
     var isLogPastOpen by remember { mutableStateOf(false) }
+    var isSaveSearchOpen by remember { mutableStateOf(false) }
+    val savedSearches by settingsRepository.savedSearchesFlow.collectAsState(initial = emptyList())
     var isTagFilterSheetOpen by remember { mutableStateOf(false) }
     var isDateSheetOpen by remember { mutableStateOf(false) }
     var isFolderSheetOpen by remember { mutableStateOf(false) }
@@ -151,8 +156,14 @@ fun HistoryScreen(
             day to (com.oblutack.timenote.feature_insights.domain.dailyGoalsMet(goals, recentSessions, day, TimeZone.currentSystemDefault()) == true)
         }
     }
-    val filtered = remember(recentSessions, filter, searchQuery, today) {
-        filterSessions(recentSessions, filter, searchQuery, today, TimeZone.currentSystemDefault(), getCurrentTimeMillis())
+    val folderNames = remember(folders) { folders.associate { it.id to it.name } }
+    val filtered = remember(recentSessions, filter, searchQuery, today, folderNames) {
+        filterSessions(recentSessions, filter, searchQuery, today, TimeZone.currentSystemDefault(), getCurrentTimeMillis(), folderNames)
+    }
+    // the words to mark in the results: the search text without the operators
+    val highlightWords = remember(searchQuery) { com.oblutack.timenote.feature_history.domain.parseSearch(searchQuery).words }
+    val suggestions = remember(searchQuery, allTags, folders) {
+        searchSuggestions(searchQuery, allTags.map { it.name }, folders.filter { !it.isDeleted }.map { it.name })
     }
 
     val finalDisplaySessions = remember(filtered, sortOption) {
@@ -266,6 +277,12 @@ fun HistoryScreen(
         if (selectedTab == 0) {
             Column(modifier = Modifier.fillMaxSize()) {
                 HistorySearchField(query = searchQuery, onQueryChange = { viewModel.updateSearchQuery(it) })
+                SearchHelperRow(
+                    suggestions = suggestions,
+                    canSave = searchQuery.isNotBlank() && savedSearches.none { it.query == searchQuery.trim() },
+                    onSuggestion = { viewModel.updateSearchQuery(it.newQuery) },
+                    onSave = { isSaveSearchOpen = true }
+                )
                 Spacer(modifier = Modifier.height(10.dp))
                 HistoryFilterChips(
                     filter = filter,
@@ -409,7 +426,7 @@ fun HistoryScreen(
                             },
                             selecting = selecting,
                             selected = session.id in rawSelection,
-                            query = searchQuery
+                            query = highlightWords
                         )
                     }
                     if (dayGroups.isNotEmpty()) {
@@ -459,6 +476,19 @@ fun HistoryScreen(
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
+
+                SmartFoldersRow(
+                    searches = savedSearches,
+                    countOf = { search ->
+                        filterSessions(recentSessions, HistoryFilter(), search.query, today, TimeZone.currentSystemDefault(), getCurrentTimeMillis(), folderNames).size
+                    },
+                    onOpen = { search ->
+                        viewModel.clearAllFilters()
+                        viewModel.updateSearchQuery(search.query)
+                        onTabSelected(0)
+                    },
+                    onRemove = { search -> coroutineScope.launch { settingsRepository.deleteSearch(search.id) } }
+                )
 
                 val sortedFolders = folders.sortedByDescending { it.isPinned }
 
@@ -532,6 +562,18 @@ fun HistoryScreen(
     }
 
     if (isLogPastOpen) PastSessionSheet(onDismiss = { isLogPastOpen = false })
+
+    if (isSaveSearchOpen) {
+        SaveSearchDialog(
+            query = searchQuery.trim(),
+            existingCount = savedSearches.size,
+            onSave = { name ->
+                coroutineScope.launch { settingsRepository.saveSearch(SavedSearch(com.oblutack.timenote.core.newId(), name, searchQuery.trim())) }
+                isSaveSearchOpen = false
+            },
+            onDismiss = { isSaveSearchOpen = false }
+        )
+    }
 
     if (isSortSheetOpen) {
         SortSheet(

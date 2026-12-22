@@ -1,5 +1,10 @@
 package com.oblutack.timenote.feature_history.presentation
 
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import com.oblutack.timenote.ui.components.TnDropdownMenu
+import com.oblutack.timenote.ui.components.TnMenuDivider
+import com.oblutack.timenote.ui.components.TnMenuItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,8 +25,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -113,14 +116,15 @@ fun HistoryTopBar(
             IconButton(onClick = { menuOpen = true }) {
                 Icon(Icons.Default.MoreVert, contentDescription = "More", tint = TextSecondary)
             }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = SurfaceDark) {
-                DropdownMenuItem(text = { Text("Insights", color = TextPrimary) }, onClick = { menuOpen = false; onInsightsClick() })
-                DropdownMenuItem(text = { Text("Graph", color = TextPrimary) }, onClick = { menuOpen = false; onGraphClick() })
-                DropdownMenuItem(text = { Text("Log past time", color = TextPrimary) }, onClick = { menuOpen = false; onLogPastClick() })
-                DropdownMenuItem(text = { Text("Recently deleted", color = TextPrimary) }, onClick = { menuOpen = false; onTrashClick() })
-                DropdownMenuItem(text = { Text("Sort: $sortLabel", color = TextPrimary) }, onClick = { menuOpen = false; onSortClick() })
-                DropdownMenuItem(
-                    text = { Text(if (density == HistoryDensity.Compact) "Show large cards" else "Show compact rows", color = TextPrimary) },
+            TnDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                TnMenuItem("Insights", onClick = { menuOpen = false; onInsightsClick() })
+                TnMenuItem("Graph", onClick = { menuOpen = false; onGraphClick() })
+                TnMenuItem("Log past time", onClick = { menuOpen = false; onLogPastClick() })
+                TnMenuItem("Recently deleted", onClick = { menuOpen = false; onTrashClick() })
+                TnMenuDivider()
+                TnMenuItem("Sort: $sortLabel", onClick = { menuOpen = false; onSortClick() })
+                TnMenuItem(
+                    if (density == HistoryDensity.Compact) "Show large cards" else "Show compact rows",
                     onClick = { menuOpen = false; onToggleDensity() }
                 )
             }
@@ -131,9 +135,12 @@ fun HistoryTopBar(
 /** The search field, always visible; the cross takes the words away. */
 @Composable
 fun HistorySearchField(query: String, onQueryChange: (String) -> Unit) {
+    // Kept with its cursor: when the text is replaced from outside (a suggestion chip, a saved search) the cursor goes to the end
+    var field by remember { mutableStateOf(TextFieldValue(query)) }
+    if (field.text != query) field = TextFieldValue(query, TextRange(query.length))
     OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
+        value = field,
+        onValueChange = { field = it; onQueryChange(it.text) },
         placeholder = { Text("Search sessions, notes, tags...", color = TextSecondary) },
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = TextSecondary) },
         trailingIcon = {

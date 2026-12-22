@@ -12,6 +12,10 @@ import kotlinx.coroutines.flow.first
 import com.oblutack.timenote.core.newId
 import com.oblutack.timenote.core.StreakRules
 import com.oblutack.timenote.core.ShownItem
+import com.oblutack.timenote.feature_history.domain.MAX_SAVED_SEARCHES
+import com.oblutack.timenote.feature_history.domain.SavedSearch
+import com.oblutack.timenote.feature_history.domain.decodeSavedSearches
+import com.oblutack.timenote.feature_history.domain.encodeSavedSearches
 import com.oblutack.timenote.core.hiddenItemsFromKeys
 import com.oblutack.timenote.core.restDaysFromNumbers
 import com.oblutack.timenote.sync.SyncCheckpoint
@@ -29,6 +33,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     private val BREAK_COACH = booleanPreferencesKey("break_coach")
     private val APP_LOCK = booleanPreferencesKey("app_lock")
     private val HIDDEN_ITEMS = stringSetPreferencesKey("hidden_items")
+    private val SAVED_SEARCHES = stringPreferencesKey("saved_searches")
     private val STREAK_MIN_MINUTES = intPreferencesKey("streak_min_minutes")
     private val STREAK_REST_DAYS = stringSetPreferencesKey("streak_rest_days")
     private val BREAK_SUGGESTIONS = booleanPreferencesKey("break_suggestions")
@@ -321,6 +326,24 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     }
 
     suspend fun showAllItems() { dataStore.edit { it.remove(HIDDEN_ITEMS) } }
+
+    /** Searches kept under a name ("smart folders"). They live on this phone only: not in sync and not in backups. */
+    val savedSearchesFlow: Flow<List<SavedSearch>>
+        get() = dataStore.data.catch { emit(emptyPreferences()) }.map { decodeSavedSearches(it[SAVED_SEARCHES]) }
+
+    /** Adds the search, or replaces the one with the same id; at most [MAX_SAVED_SEARCHES]. */
+    suspend fun saveSearch(search: SavedSearch) {
+        dataStore.edit { prefs ->
+            val current = decodeSavedSearches(prefs[SAVED_SEARCHES])
+            val next = if (current.any { it.id == search.id }) current.map { if (it.id == search.id) search else it }
+            else if (current.size < MAX_SAVED_SEARCHES) current + search else current
+            prefs[SAVED_SEARCHES] = encodeSavedSearches(next)
+        }
+    }
+
+    suspend fun deleteSearch(id: String) {
+        dataStore.edit { prefs -> prefs[SAVED_SEARCHES] = encodeSavedSearches(decodeSavedSearches(prefs[SAVED_SEARCHES]).filter { it.id != id }) }
+    }
 
     suspend fun setAppLock(enabled: Boolean) { dataStore.edit { it[APP_LOCK] = enabled } }
 
