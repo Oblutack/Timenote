@@ -66,6 +66,11 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import com.oblutack.timenote.feature_timer.domain.buildSessionStrip
+import com.oblutack.timenote.feature_timer.domain.stripMarkers
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.ui.draw.blur
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
@@ -122,7 +127,21 @@ fun TimenoteDetailScreen(
         if (isEditingTitle) titleFocusRequester.requestFocus()
     }
     // A short timeline is open from the start; a long one stays folded until asked for
+    // Tapping a note's dot on the strip opens the timeline and scrolls to that entry, lit for a moment
+    val waypointRequesters = remember(timenoteId) { mutableMapOf<String, BringIntoViewRequester>() }
+    var highlightedWaypoint by remember(timenoteId) { mutableStateOf<String?>(null) }
     var isTimelineExpanded by remember(timenoteId) { mutableStateOf((timenote?.timelineEvents?.size ?: 0) <= SHORT_TIMELINE_ENTRIES) }
+    val jumpToWaypoint: (String) -> Unit = { id ->
+        isNotesOnlyView = false
+        isTimelineExpanded = true
+        scope.launch {
+            delay(350) // the timeline opens first, then there is something to scroll to
+            try { waypointRequesters[id]?.bringIntoView() } catch (e: Exception) { /* not on screen yet: the tap simply opens the timeline */ }
+            highlightedWaypoint = id
+            delay(1_600)
+            if (highlightedWaypoint == id) highlightedWaypoint = null
+        }
+    }
     var isMenuOpen by remember { mutableStateOf(false) }
     val sharer = com.oblutack.timenote.core.LocalTextSharer.current
     val sessionPendingDelete by viewModel.sessionPendingDelete.collectAsState()
@@ -388,27 +407,19 @@ fun TimenoteDetailScreen(
         val workColor = timenote.tags.identityColor(TnTheme.colors.untagged)
         val pauseColor = TnTheme.colors.pause
 
-        // --- 1. The Progress Bar ---
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(8.dp)
-                .clip(TnShape.Pill)
-        ) {
-            // Work Segment
-            Box(
-                modifier = Modifier
-                    .weight(workRatio.coerceAtLeast(0.01f))
-                    .fillMaxHeight()
-                    .background(workColor)
-            )
-            // Pause Segment
-            Box(
-                modifier = Modifier
-                    .weight(pauseRatio.coerceAtLeast(0.01f))
-                    .fillMaxHeight()
-                    .background(pauseColor) // <-- Make sure this uses pauseColor!
-            )
+        // --- 1. The session in time: work, breaks and notes in the order they happened (I5) ---
+        val strip = remember(timenote.timelineEvents, timenote.activeSeconds, timenote.pauseSeconds) {
+            buildSessionStrip(timenote.timelineEvents, (timenote.activeSeconds + timenote.pauseSeconds).toLong(), roundToMinute = false)
+        }
+        val markers = remember(timenote.timelineEvents) { stripMarkers(timenote.timelineEvents) }
+        if (strip.segments.isNotEmpty()) {
+            SessionStripBar(strip, markers, workColor, pauseColor, onMarkerClick = jumpToWaypoint)
+        } else {
+            // a session too short to cut: the two totals side by side, as before
+            Row(modifier = Modifier.fillMaxWidth().height(8.dp).clip(TnShape.Pill)) {
+                Box(modifier = Modifier.weight(workRatio.coerceAtLeast(0.01f)).fillMaxHeight().background(workColor))
+                Box(modifier = Modifier.weight(pauseRatio.coerceAtLeast(0.01f)).fillMaxHeight().background(pauseColor))
+            }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -757,6 +768,12 @@ fun TimenoteDetailScreen(
                             )
                         }
                         timenote.timelineEvents.forEachIndexed { index, event ->
+                            Box(
+                                modifier = Modifier
+                                    .bringIntoViewRequester(waypointRequesters.getOrPut(event.id) { BringIntoViewRequester() })
+                                    .clip(TnShape.Small)
+                                    .background(if (event.id == highlightedWaypoint) DefaultAccentColor.copy(alpha = 0.14f) else Color.Transparent)
+                            ) {
                             TimenoteTimelineItem(
                                 event = event,
                                 isLastItem = index == timenote.timelineEvents.size - 1,
@@ -770,6 +787,7 @@ fun TimenoteDetailScreen(
                                 childNotes = childTimenotes,
                                 onChildClick = onTimenoteClick
                             )
+                            }
                         }
                     }
                 } else {

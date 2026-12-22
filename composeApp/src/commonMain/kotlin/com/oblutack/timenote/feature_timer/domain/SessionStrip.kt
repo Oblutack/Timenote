@@ -14,9 +14,10 @@ data class SessionStrip(val segments: List<StripSegment>, val noteAtSeconds: Lis
     val totalSeconds: Int get() = segments.sumOf { it.seconds }
 }
 
+/** The first line says how the strip is cut; [roundToMinute] is for the notification, a saved session shows every second. */
 /** Reads the stretches off the timeline: start, pause and resume entries cut the session; "now" closes the last stretch. */
-fun buildSessionStrip(events: List<TimelineEvent>, elapsedSeconds: Long): SessionStrip {
-    val total = (elapsedSeconds / 60 * 60).toInt().coerceAtLeast(0)
+fun buildSessionStrip(events: List<TimelineEvent>, elapsedSeconds: Long, roundToMinute: Boolean = true): SessionStrip {
+    val total = (if (roundToMinute) elapsedSeconds / 60 * 60 else elapsedSeconds).toInt().coerceAtLeast(0)
     val cuts = mutableListOf<Pair<Int, StripKind>>() // the moment a stretch of this kind began
     cuts += 0 to StripKind.WORK
     events.forEach { e ->
@@ -52,3 +53,12 @@ private fun fitTo(segments: List<StripSegment>, total: Int): List<StripSegment> 
     val adjusted = last.seconds + (total - sum)
     return if (adjusted > 0) segments.dropLast(1) + last.copy(seconds = adjusted) else segments.dropLast(1)
 }
+
+/** A note on the strip: where it sits in time and which timeline entry it is, so a tap can jump to it. */
+data class StripMarker(val eventId: String, val atSeconds: Int, val isVoice: Boolean)
+
+/** Every written note and voice memo that has a readable time, oldest first. */
+fun stripMarkers(events: List<TimelineEvent>): List<StripMarker> =
+    events.filter { it.type == EventType.NOTE }
+        .mapNotNull { e -> parseDurationSeconds(e.timestamp)?.let { StripMarker(e.id, it, e.audioPath != null) } }
+        .sortedBy { it.atSeconds }
