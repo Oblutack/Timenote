@@ -8,4 +8,9 @@
     <color name="widget_on_accent">#FFFFFF</color>
     <color name="widget_pause">#A56A00</color>
     <color name="widget_chip">#E9EBEF</color>
+    <color name="widget_heat_0">#E6E8EC</color>
+    <color name="widget_heat_1">#B9D4F0</color>
+    <color name="widget_heat_2">#7DB1E6</color>
+    <color name="widget_heat_3">#3F8AD3</color>
+    <color name="widget_heat_4">#1A6FC4</color>
 </resources>

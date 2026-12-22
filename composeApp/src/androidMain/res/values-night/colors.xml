@@ -7,4 +7,9 @@
     <color name="widget_on_accent">#121212</color>
     <color name="widget_pause">#E3B04B</color>
     <color name="widget_chip">#2C2C2C</color>
+    <color name="widget_heat_0">#2C2C2C</color>
+    <color name="widget_heat_1">#1F4A75</color>
+    <color name="widget_heat_2">#2B6CA8</color>
+    <color name="widget_heat_3">#3C8DD8</color>
+    <color name="widget_heat_4">#7CC0FF</color>
 </resources>

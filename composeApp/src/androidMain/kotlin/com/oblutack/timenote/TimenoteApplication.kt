@@ -155,6 +155,7 @@ class TimenoteApplication : Application() {
                 TodayWidgetData.rules = rules
                 TodayWidgetData.loaded = true
                 TodayWidgetProvider.refreshAll(this@TimenoteApplication)
+                WeekWidgetProvider.refreshAll(this@TimenoteApplication)
             }
         }
 

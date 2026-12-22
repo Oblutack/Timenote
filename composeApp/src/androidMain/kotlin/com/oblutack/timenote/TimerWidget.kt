@@ -32,6 +32,7 @@ class TimerWidgetProvider : AppWidgetProvider() {
         /** Redraws every Session widget on the home screens (nothing happens when there is none). */
         fun refreshAll(context: Context) {
             TodayWidgetProvider.refreshAll(context)
+            WeekWidgetProvider.refreshAll(context)
             QuickNoteWidgetProvider.refreshAll(context)
             try {
                 val manager = AppWidgetManager.getInstance(context)
