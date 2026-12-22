@@ -81,6 +81,9 @@ import androidx.compose.ui.unit.dp
 import com.oblutack.timenote.core.humanDuration
 import com.oblutack.timenote.di.LocalAppContainer
 import com.oblutack.timenote.feature_history.domain.Family
+import com.oblutack.timenote.feature_history.domain.ProjectFolder
+import com.oblutack.timenote.feature_history.domain.TIMELINE_DAY_WIDTH
+import com.oblutack.timenote.feature_history.domain.layoutTimeline
 import com.oblutack.timenote.feature_history.domain.GraphFilter
 import com.oblutack.timenote.feature_history.domain.GraphView
 import com.oblutack.timenote.feature_history.domain.MAP_MAX_SCALE
@@ -166,7 +169,7 @@ fun GraphScreen(
         }
 
         Row(modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(TnShape.Pill).background(SurfaceDark).padding(4.dp)) {
-            listOf(GraphView.Families to "Families", GraphView.Map to "Map").forEach { (v, label) ->
+            listOf(GraphView.Families to "Families", GraphView.Map to "Map", GraphView.Timeline to "Timeline").forEach { (v, label) ->
                 Box(
                     modifier = Modifier.weight(1f).height(40.dp).clip(TnShape.Pill)
                         .background(if (view == v) TnTheme.colors.surfaceRaised else Color.Transparent)
@@ -212,7 +215,7 @@ fun GraphScreen(
                 )
             } else {
                 GraphMap(
-                    families = shown, selectedId = selectedId,
+                    families = shown, folders = folders, timeline = view == GraphView.Timeline, selectedId = selectedId,
                     onTapNode = { id -> selectedId = id; cardId = id }
                 )
             }
@@ -226,7 +229,7 @@ fun GraphScreen(
             note = card, family = family, otherViewLabel = if (view == GraphView.Map) "Show in Families" else "Show on the Map",
             onOpen = { cardId = null; onTimenoteClick(card.id) },
             onContinue = { cardId = null; onContinueClick(card.id) },
-            onOtherView = { cardId = null; selectedId = card.id; showView(if (view == GraphView.Map) GraphView.Families else GraphView.Map) },
+            onOtherView = { cardId = null; selectedId = card.id; showView(if (view == GraphView.Map) GraphView.Families else GraphView.Map) }, // from Families or Timeline: the Map
             onDismiss = { cardId = null }
         )
     }
@@ -367,21 +370,39 @@ private fun dayOf(millis: Long): Int = (millis / 86_400_000L).toInt()
 // ---------------------------------------------------------------------------------------------------------------------
 
 @Composable
-private fun GraphMap(families: List<Family>, selectedId: String?, onTapNode: (String) -> Unit) {
-    val layout = remember(families) { layoutMap(families) }
+private fun GraphMap(families: List<Family>, folders: List<ProjectFolder>, timeline: Boolean, selectedId: String?, onTapNode: (String) -> Unit) {
+    val zone = remember { kotlinx.datetime.TimeZone.currentSystemDefault() }
+    // the timeline is the same canvas with another layout: dates along the axis, one lane per folder
+    val timelineLayout = remember(families, folders, timeline) { if (timeline) layoutTimeline(families, folders, zone) else null }
+    val layout = remember(families, timelineLayout) { timelineLayout?.map ?: layoutMap(families) }
     val byId = remember(families) { families.flatMap { it.members }.associate { it.note.id to it.note } }
     val links = remember(families) { mentionLinks(byId.values.toList()).filter { layout.node(it.fromId) != null && layout.node(it.toId) != null } }
     val textMeasurer = rememberTextMeasurer()
 
     var size by remember { mutableStateOf(IntSize.Zero) }
     var mapView by remember { mutableStateOf(MapView(1f, 0f, 0f)) }
-    val fit = remember(layout, size) { fitMap(layout, size.width.toFloat(), size.height.toFloat()) }
+    val fit = remember(layout, size) {
+        val whole = fitMap(layout, size.width.toFloat(), size.height.toFloat())
+        // the timeline's lanes start under the dates instead of floating in the middle of an empty screen
+        val top = timelineLayout?.lanes?.firstOrNull()?.top
+        if (top != null && layout.nodes.isNotEmpty()) whole.copy(panY = 64f - top * whole.scale) else whole
+    }
 
     // Fits the whole map on open and whenever the set of sessions changes; with a selection the map opens centred on it
     LaunchedEffect(layout, size) {
         if (size != IntSize.Zero) {
             val sel = selectedId?.let { layout.node(it) }
-            mapView = if (sel != null) centerOnNode(sel, maxOf(fit.scale, 0.6f).coerceAtMost(1f), size.width.toFloat(), size.height.toFloat()) else fit
+            // a long timeline opens at its newest end, where the recent work is, not as an unreadable strip of the whole history
+            val newest = if (timelineLayout != null) layout.nodes.maxByOrNull { it.x } else null
+            mapView = when {
+                sel != null -> centerOnNode(sel, maxOf(fit.scale, 0.6f).coerceAtMost(1f), size.width.toFloat(), size.height.toFloat())
+                newest != null && fit.scale < 0.5f -> {
+                    // the lanes start under the dates and the newest session sits towards the right edge, where the recent days are
+                    val first = timelineLayout?.lanes?.firstOrNull()?.top ?: 0f
+                    MapView(0.5f, size.width * 0.78f - newest.x * 0.5f, 64f - first * 0.5f)
+                }
+                else -> fit
+            }
         }
     }
 
@@ -444,7 +465,26 @@ private fun GraphMap(families: List<Family>, selectedId: String?, onTapNode: (St
                 translate(v.panX, v.panY)
                 scale(v.scale, v.scale, Offset.Zero)
             }) {
-                // 1. Dot grid: only the dots in view, and fewer of them when zoomed out
+                // 1. Timeline: a faint band behind every other lane, and a line at the start of each week
+                if (timelineLayout != null) {
+                    val left = -v.panX / v.scale
+                    val right = (w - v.panX) / v.scale
+                    timelineLayout.lanes.forEachIndexed { i, lane ->
+                        if (i % 2 == 0) drawRect(color = gridColor.copy(alpha = 0.06f), topLeft = Offset(left, lane.top), size = androidx.compose.ui.geometry.Size(right - left, lane.bottom - lane.top))
+                    }
+                    val top = timelineLayout.lanes.first().top
+                    val bottom = timelineLayout.lanes.last().bottom
+                    for (day in timelineLayout.firstDay..timelineLayout.lastDay) {
+                        val date = kotlinx.datetime.LocalDate.fromEpochDays(day)
+                        val x = timelineLayout.dayX(day) - TIMELINE_DAY_WIDTH / 2f
+                        val monthStart = date.dayOfMonth == 1
+                        if (x < left - TIMELINE_DAY_WIDTH || x > right + TIMELINE_DAY_WIDTH) continue
+                        if (monthStart || date.dayOfWeek == kotlinx.datetime.DayOfWeek.MONDAY) {
+                            drawLine(color = gridColor.copy(alpha = if (monthStart) 0.35f else 0.14f), start = Offset(x, top), end = Offset(x, bottom), strokeWidth = if (monthStart) 4f else 2f)
+                        }
+                    }
+                }
+                // 1b. Dot grid: only the dots in view, and fewer of them when zoomed out
                 var spacing = 100f
                 while (spacing * v.scale < 40f) spacing *= 2f
                 val left = -v.panX / v.scale
@@ -452,7 +492,7 @@ private fun GraphMap(families: List<Family>, selectedId: String?, onTapNode: (St
                 val right = (w - v.panX) / v.scale
                 val bottom = (h - v.panY) / v.scale
                 var gx = floor(left / spacing) * spacing
-                while (gx <= right) {
+                while (timelineLayout == null && gx <= right) {
                     var gy = floor(top / spacing) * spacing
                     while (gy <= bottom) {
                         drawCircle(color = gridColor.copy(alpha = 0.1f), radius = 2f / v.scale.coerceAtMost(1f), center = Offset(gx, gy))
@@ -506,6 +546,39 @@ private fun GraphMap(families: List<Family>, selectedId: String?, onTapNode: (St
                         )
                         drawText(textLayoutResult = layoutText, topLeft = Offset(n.x - layoutText.size.width / 2f, n.y + 35f))
                     }
+                }
+            }
+            // 5. Timeline labels stay at the edges while the picture moves: the dates along the top, the folder names on the left
+            if (timelineLayout != null) {
+                val monthNames = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+                val labelStyle = TextStyle(color = labelColor, fontSize = TnType.Caption, fontWeight = FontWeight.Bold)
+                val mutedStyle = TextStyle(color = gridColor, fontSize = TnType.Caption)
+                timelineLayout.lanes.forEach { lane ->
+                    val y = lane.top * v.scale + v.panY + 8f
+                    if (y > h || lane.bottom * v.scale + v.panY < 0f) return@forEach
+                    val t = textMeasurer.measure(
+                        text = lane.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        constraints = androidx.compose.ui.unit.Constraints(maxWidth = (w * 0.45f).toInt().coerceAtLeast(1)), style = labelStyle
+                    )
+                    val ty = y.coerceIn(56f, (lane.bottom * v.scale + v.panY - t.size.height - 8f).coerceAtLeast(56f))
+                    drawRect(color = backgroundColor.copy(alpha = 0.78f), topLeft = Offset(4f, ty - 3f), size = androidx.compose.ui.geometry.Size(t.size.width + 16f, t.size.height + 6f))
+                    drawText(textLayoutResult = t, topLeft = Offset(12f, ty))
+                }
+                // one date label about every 90 pixels, on whole days
+                val pixelsPerDay = TIMELINE_DAY_WIDTH * v.scale
+                val step = kotlin.math.ceil(90f / pixelsPerDay).toInt().coerceAtLeast(1)
+                drawRect(color = backgroundColor.copy(alpha = 0.85f), topLeft = Offset.Zero, size = androidx.compose.ui.geometry.Size(w, 44f))
+                val firstVisible = floor((-v.panX / v.scale) / TIMELINE_DAY_WIDTH).toInt() + timelineLayout.firstDay
+                val lastVisible = floor(((w - v.panX) / v.scale) / TIMELINE_DAY_WIDTH).toInt() + timelineLayout.firstDay
+                var day = firstVisible - (firstVisible - timelineLayout.firstDay).mod(step)
+                while (day <= lastVisible) {
+                    if (day in timelineLayout.firstDay..timelineLayout.lastDay) {
+                        val date = kotlinx.datetime.LocalDate.fromEpochDays(day)
+                        val text = if (date.dayOfMonth == 1 || day == timelineLayout.firstDay) "${monthNames[date.monthNumber - 1]} ${date.year}" else "${date.dayOfMonth} ${monthNames[date.monthNumber - 1]}"
+                        val t = textMeasurer.measure(text = text, maxLines = 1, style = if (date.dayOfMonth == 1) labelStyle else mutedStyle)
+                        drawText(textLayoutResult = t, topLeft = Offset(timelineLayout.dayX(day) * v.scale + v.panX - t.size.width / 2f, 10f))
+                    }
+                    day += step
                 }
             }
         }

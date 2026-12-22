@@ -1,8 +1,11 @@
 package com.oblutack.timenote.feature_history.domain
 
+import com.oblutack.timenote.feature_insights.domain.sessionDay
+import kotlinx.datetime.TimeZone
+
 /** The two views of the graph screen. The last one chosen is remembered. */
 enum class GraphView(val key: String) {
-    Families("families"), Map("map");
+    Families("families"), Map("map"), Timeline("timeline");
 
     companion object {
         fun fromKey(key: String?): GraphView = entries.firstOrNull { it.key == key } ?: Families
@@ -219,4 +222,56 @@ fun visibleNodeIds(layout: MapLayout, view: MapView, viewW: Float, viewH: Float,
         if (sx >= -p && sx <= viewW + p && sy >= -p && sy <= viewH + p) out.add(it.id)
     }
     return out
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The timeline
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Width of one day on the timeline, and the height one session takes when several share a lane and a day. */
+const val TIMELINE_DAY_WIDTH = 260f
+const val TIMELINE_ROW_HEIGHT = 150f
+private const val TIMELINE_LANE_PAD = 90f
+
+/** One horizontal lane of the timeline: a folder (null = sessions without a folder) and the band it takes, from [top] to [bottom]. */
+data class TimelineLane(val folderId: String?, val label: String, val top: Float, val bottom: Float)
+
+/**
+ * The timeline: the same sessions as the map, with the date along the horizontal axis (one [TIMELINE_DAY_WIDTH] per day, the first
+ * session's day is x = 0) and one lane per folder, folders by name and "No folder" last. Sessions of one folder on the same day sit
+ * in rows under each other. [firstDay] is the epoch day at x = 0.
+ */
+data class TimelineLayout(val map: MapLayout, val lanes: List<TimelineLane>, val firstDay: Int, val lastDay: Int) {
+    fun dayX(epochDay: Int): Float = (epochDay - firstDay) * TIMELINE_DAY_WIDTH
+}
+
+fun layoutTimeline(families: List<Family>, folders: List<ProjectFolder>, zone: TimeZone): TimelineLayout {
+    val notes = families.flatMap { f -> f.members.map { it.note } }.distinctBy { it.id }
+    if (notes.isEmpty()) return TimelineLayout(MapLayout(emptyList(), 0f, 0f, 0f, 0f), emptyList(), 0, 0)
+    val nameOf = folders.associate { it.id to it.name }
+    fun laneKey(n: Timenote): String? = n.folderId?.takeIf { it in nameOf }
+    val keys = notes.map { laneKey(it) }.distinct().sortedWith(compareBy({ it == null }, { nameOf[it]?.lowercase() ?: "" }))
+    val days = notes.associate { it.id to sessionDay(it, zone).toEpochDays() }
+    val firstDay = days.values.min()
+    val lastDay = days.values.max()
+
+    val nodes = ArrayList<MapNode>()
+    val lanes = ArrayList<TimelineLane>()
+    var top = 0f
+    keys.forEach { key ->
+        val inLane = notes.filter { laneKey(it) == key }.sortedBy { it.createdAt }
+        // the position of a session among those of its lane and day
+        val rowOf = HashMap<String, Int>()
+        val perDay = HashMap<Int, Int>()
+        inLane.forEach { n -> val d = days.getValue(n.id); val r = perDay.getOrElse(d) { 0 }; rowOf[n.id] = r; perDay[d] = r + 1 }
+        val rows = perDay.values.max()
+        val bottom = top + TIMELINE_LANE_PAD * 2 + (rows - 1) * TIMELINE_ROW_HEIGHT
+        inLane.forEach { n ->
+            nodes.add(MapNode(n.id, (days.getValue(n.id) - firstDay) * TIMELINE_DAY_WIDTH, top + TIMELINE_LANE_PAD + rowOf.getValue(n.id) * TIMELINE_ROW_HEIGHT))
+        }
+        lanes.add(TimelineLane(key, key?.let { nameOf[it] } ?: "No folder", top, bottom))
+        top = bottom
+    }
+    val map = MapLayout(nodes, nodes.minOf { it.x }, nodes.minOf { it.y }, nodes.maxOf { it.x }, nodes.maxOf { it.y })
+    return TimelineLayout(map, lanes, firstDay, lastDay)
 }
