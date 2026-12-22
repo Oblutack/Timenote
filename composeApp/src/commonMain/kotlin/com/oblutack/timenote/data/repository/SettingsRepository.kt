@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.first
 import com.oblutack.timenote.core.newId
 import com.oblutack.timenote.core.StreakRules
 import com.oblutack.timenote.core.ShownItem
+import com.oblutack.timenote.core.MINUTES_PER_DAY
+import com.oblutack.timenote.core.ReminderSettings
 import com.oblutack.timenote.feature_history.domain.MAX_SAVED_SEARCHES
 import com.oblutack.timenote.feature_history.domain.SavedSearch
 import com.oblutack.timenote.feature_history.domain.decodeSavedSearches
@@ -34,6 +36,14 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     private val APP_LOCK = booleanPreferencesKey("app_lock")
     private val HIDDEN_ITEMS = stringSetPreferencesKey("hidden_items")
     private val SAVED_SEARCHES = stringPreferencesKey("saved_searches")
+    private val REMINDER_STREAK_ON = booleanPreferencesKey("reminder_streak_on")
+    private val REMINDER_STREAK_MINUTE = intPreferencesKey("reminder_streak_minute")
+    private val REMINDER_WEEKLY_ON = booleanPreferencesKey("reminder_weekly_on")
+    private val REMINDER_WEEKLY_MINUTE = intPreferencesKey("reminder_weekly_minute")
+    private val QUIET_ON = booleanPreferencesKey("quiet_hours_on")
+    private val QUIET_START = intPreferencesKey("quiet_hours_start")
+    private val QUIET_END = intPreferencesKey("quiet_hours_end")
+    private val LAST_REMINDER_DAY = longPreferencesKey("last_reminder_day")
     private val STREAK_MIN_MINUTES = intPreferencesKey("streak_min_minutes")
     private val STREAK_REST_DAYS = stringSetPreferencesKey("streak_rest_days")
     private val BREAK_SUGGESTIONS = booleanPreferencesKey("break_suggestions")
@@ -326,6 +336,42 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     }
 
     suspend fun showAllItems() { dataStore.edit { it.remove(HIDDEN_ITEMS) } }
+
+    // --- REMINDERS (all off until switched on) ---
+    private fun androidx.datastore.preferences.core.Preferences.reminders(): ReminderSettings {
+        val d = ReminderSettings()
+        return ReminderSettings(
+            streakOn = this[REMINDER_STREAK_ON] ?: d.streakOn,
+            streakMinute = (this[REMINDER_STREAK_MINUTE] ?: d.streakMinute).coerceIn(0, MINUTES_PER_DAY - 1),
+            weeklyOn = this[REMINDER_WEEKLY_ON] ?: d.weeklyOn,
+            weeklyMinute = (this[REMINDER_WEEKLY_MINUTE] ?: d.weeklyMinute).coerceIn(0, MINUTES_PER_DAY - 1),
+            quietOn = this[QUIET_ON] ?: d.quietOn,
+            quietStartMinute = (this[QUIET_START] ?: d.quietStartMinute).coerceIn(0, MINUTES_PER_DAY - 1),
+            quietEndMinute = (this[QUIET_END] ?: d.quietEndMinute).coerceIn(0, MINUTES_PER_DAY - 1)
+        )
+    }
+
+    val reminderSettingsFlow: Flow<ReminderSettings>
+        get() = dataStore.data.catch { emit(emptyPreferences()) }.map { it.reminders() }
+
+    suspend fun updateReminders(change: (ReminderSettings) -> ReminderSettings) {
+        dataStore.edit { p ->
+            val n = change(p.reminders())
+            p[REMINDER_STREAK_ON] = n.streakOn
+            p[REMINDER_STREAK_MINUTE] = n.streakMinute.coerceIn(0, MINUTES_PER_DAY - 1)
+            p[REMINDER_WEEKLY_ON] = n.weeklyOn
+            p[REMINDER_WEEKLY_MINUTE] = n.weeklyMinute.coerceIn(0, MINUTES_PER_DAY - 1)
+            p[QUIET_ON] = n.quietOn
+            p[QUIET_START] = n.quietStartMinute.coerceIn(0, MINUTES_PER_DAY - 1)
+            p[QUIET_END] = n.quietEndMinute.coerceIn(0, MINUTES_PER_DAY - 1)
+        }
+    }
+
+    /** The day (as days since 1970) a reminder was last sent, so there is at most one a day. */
+    val lastReminderDayFlow: Flow<Long?>
+        get() = dataStore.data.catch { emit(emptyPreferences()) }.map { it[LAST_REMINDER_DAY] }
+
+    suspend fun setLastReminderDay(day: Long) { dataStore.edit { it[LAST_REMINDER_DAY] = day } }
 
     /** Searches kept under a name ("smart folders"). They live on this phone only: not in sync and not in backups. */
     val savedSearchesFlow: Flow<List<SavedSearch>>

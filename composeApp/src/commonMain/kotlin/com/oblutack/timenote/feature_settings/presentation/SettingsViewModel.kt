@@ -53,6 +53,13 @@ class SettingsViewModel(private val settingsRepository: SettingsRepository) : Vi
     val streakRules = settingsRepository.streakRulesFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), com.oblutack.timenote.core.StreakRules())
 
+    val reminders = settingsRepository.reminderSettingsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), com.oblutack.timenote.core.ReminderSettings())
+
+    fun updateReminders(change: (com.oblutack.timenote.core.ReminderSettings) -> com.oblutack.timenote.core.ReminderSettings) {
+        viewModelScope.launch { settingsRepository.updateReminders(change) }
+    }
+
     fun setStreakMinMinutes(minutes: Int) { viewModelScope.launch { settingsRepository.setStreakMinMinutes(minutes) } }
 
     fun toggleStreakRestDay(isoDay: Int) { viewModelScope.launch { settingsRepository.toggleStreakRestDay(isoDay) } }

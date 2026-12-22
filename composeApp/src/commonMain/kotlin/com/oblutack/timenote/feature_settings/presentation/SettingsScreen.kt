@@ -340,6 +340,13 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(32.dp))
 
+        // --- REMINDERS ---
+        Text("REMINDERS", color = TextSecondary, fontSize = TnType.Caption, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.height(16.dp))
+        RemindersCard(settings = viewModel.reminders.collectAsState().value, onChange = viewModel::updateReminders)
+
+        Spacer(modifier = Modifier.height(32.dp))
+
         // --- TIMER (only where the phone has Do Not Disturb to control) ---
         LocalAppContainer.current.doNotDisturb?.let { dnd ->
             val silence by viewModel.silenceDuringSessions.collectAsState()

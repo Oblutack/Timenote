@@ -46,6 +46,8 @@ class AppContainer(
     val audioFetcher: AudioFetcher? = null,
     /** Decides when the system notification about backing up is due (Android's daily background check uses it). */
     val backupReminderCheck: BackupReminderCheck? = null,
+    /** Decides whether a due reminder (streak, weekly review) is sent; null where there are no reminders. */
+    val reminderCheck: com.oblutack.timenote.core.ReminderCheck? = null,
     /** App and system version, for the About section and bug reports. */
     val appInfo: AppInfo = AppInfo(),
     /** The phone's Do Not Disturb (null where the platform has none). */

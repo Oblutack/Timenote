@@ -118,6 +118,7 @@ class TimenoteApplication : Application() {
             syncManager = syncManager,
             audioFetcher = audioSync,
             backupReminderCheck = BackupReminderCheck(dao, settingsRepository),
+            reminderCheck = com.oblutack.timenote.core.ReminderCheck(dao, settingsRepository),
             appInfo = AppInfo(
                 versionName = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty(),
                 platformSummary = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}"
@@ -145,6 +146,11 @@ class TimenoteApplication : Application() {
 
         // A quiet daily check for the backup reminder notification (only people without cloud sync ever get one)
         BackupReminderScheduler.schedule(this)
+
+        // Reminders (all off until switched on): the chain of work follows the settings, and starts again with every app start
+        appScope.launch {
+            settingsRepository.reminderSettingsFlow.distinctUntilChanged().collect { ReminderScheduler.reschedule(this@TimenoteApplication, it) }
+        }
 
         // Move memos recorded by older versions out of the OS-clearable cache directory
         appScope.launch(Dispatchers.IO) {
