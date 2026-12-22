@@ -153,6 +153,19 @@ class SessionRepository(
         _undoOffers.tryEmit(offer)
     }
 
+    /** Adds what an import made: its folders and tags first, then its sessions, in one ordered write. Nothing existing is touched. */
+    fun importSessions(folders: List<ProjectFolder>, tags: List<TimenoteFolder>, timenotes: List<Timenote>) {
+        write {
+            val time = now()
+            folders.forEach { dao.insertFolder(it.toEntity(updatedAt = time)); stamp(SyncKind.FOLDER, it.id, time, FieldNames.FOLDER_ALL) }
+            tags.forEach { dao.insertTag(it.toEntity(updatedAt = time)); stamp(SyncKind.TAG, it.id, time, FieldNames.TAG_ALL) }
+            timenotes.forEach { note ->
+                dao.insertTimenote(note.toEntity(updatedAt = time))
+                stamp(SyncKind.NOTE, note.id, time, FieldNames.NOTE_ALL + note.tags.map { FieldNames.tag(it.id) })
+            }
+        }
+    }
+
     fun saveTimenote(timenote: Timenote) {
         write {
             val time = now()

@@ -76,6 +76,7 @@ fun SettingsScreen(
 
     var isColorPickerOpen by remember { mutableStateOf(false) }
     var isExportSheetOpen by remember { mutableStateOf(false) }
+    var isImportSheetOpen by remember { mutableStateOf(false) }
     var colorToRemove by remember { mutableStateOf<Long?>(null) }
     val pickerStartColor = Palette.Blue
     var tempPickedColor by remember { mutableStateOf(pickerStartColor) }
@@ -450,6 +451,21 @@ fun SettingsScreen(
                 Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(BackgroundDark))
 
                 Row(
+                    modifier = Modifier.fillMaxWidth().clickable { isImportSheetOpen = true }.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, tint = TextPrimary)
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Column {
+                        Text("Import sessions", color = TextPrimary, fontSize = TnType.BodyLarge)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text("Bring in sessions from Toggl, Clockify or a Timenote export (CSV). They are added to what you have; nothing is changed.", color = TextSecondary, fontSize = TnType.Caption)
+                    }
+                }
+
+                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(BackgroundDark))
+
+                Row(
                     modifier = Modifier.fillMaxWidth().clickable { backupLauncher.import() }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -593,6 +609,7 @@ fun SettingsScreen(
     }
 
     if (isExportSheetOpen) ExportSheet(onDismiss = { isExportSheetOpen = false })
+    if (isImportSheetOpen) ImportSheet(onDismiss = { isImportSheetOpen = false })
 
     // --- THE COLOR WHEEL BOTTOM SHEET ---
     if (isColorPickerOpen) {

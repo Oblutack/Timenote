@@ -57,9 +57,22 @@ fun buildPastSession(
     zone: TimeZone,
     newEventId: () -> String
 ): Timenote {
+    return buildSessionOfLength(id, title, folderId, tags, draft.workMinutes * 60, draft.breakMinutes * 60, draft.endMillis(zone), newEventId)
+}
+
+/** The same with the lengths in seconds and the end as a moment: for sessions that come from a file rather than a sheet. */
+fun buildSessionOfLength(
+    id: String,
+    title: String,
+    folderId: String?,
+    tags: List<TimenoteFolder>,
+    workSeconds: Int,
+    breakSeconds: Int,
+    endMillis: Long,
+    newEventId: () -> String,
+    rating: Int? = null
+): Timenote {
     val name = title.trim().ifBlank { "Untitled Session" }
-    val workSeconds = draft.workMinutes * 60
-    val breakSeconds = draft.breakMinutes * 60
     val total = workSeconds + breakSeconds
     val half = workSeconds / 2
     fun event(text: String, type: EventType, at: Int) = TimelineEvent(newEventId(), text, formatDuration(at), type)
@@ -80,7 +93,8 @@ fun buildPastSession(
         duration = formatDuration(total),
         activeSeconds = workSeconds,
         pauseSeconds = breakSeconds,
-        createdAt = draft.endMillis(zone),
+        createdAt = endMillis,
+        rating = rating,
         tags = tags,
         timelineEvents = timeline
     )
