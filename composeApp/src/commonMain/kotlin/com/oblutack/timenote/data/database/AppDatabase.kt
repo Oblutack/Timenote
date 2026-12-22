@@ -10,18 +10,20 @@ import androidx.room.RoomDatabaseConstructor
 
 // Bump this together with adding a MIGRATION_n_m below and listing it in ALL_MIGRATIONS.
 // MigrationsTest fails if the chain from version 2 to DATABASE_VERSION has a gap.
-const val DATABASE_VERSION = 10
+const val DATABASE_VERSION = 11
 
 @Database(
     entities = [
         TimenoteEntity::class, TagEntity::class, FolderEntity::class,
-        FieldVersionEntity::class, SyncStateEntity::class, PendingRemoteDeleteEntity::class, NoteConflictEntity::class
+        FieldVersionEntity::class, SyncStateEntity::class, PendingRemoteDeleteEntity::class, NoteConflictEntity::class,
+        GoalEntity::class
     ],
     version = DATABASE_VERSION
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun timenoteDao(): TimenoteDao
+    abstract fun goalDao(): GoalDao
 }
 
 @Suppress("NO_ACTUAL_FOR_EXPECT")
@@ -123,6 +125,16 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
     }
 }
 
+/** Version 11: time goals, kept on this device. One new table; nothing existing is touched. */
+val MIGRATION_10_11 = object : Migration(10, 11) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `goals` (`id` TEXT NOT NULL, `kind` TEXT NOT NULL, `targetId` TEXT, `period` TEXT NOT NULL, " +
+                "`targetMinutes` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+        )
+    }
+}
+
 /** Every migration, registered in one place so a new one can't be forgotten in MainActivity. */
 val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_2_3,
@@ -133,4 +145,5 @@ val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_7_8,
     MIGRATION_8_9,
     MIGRATION_9_10,
+    MIGRATION_10_11,
 )

@@ -348,6 +348,15 @@ fun TimerScreen(
             )
         }
 
+        // Time goals the work in hand counts for: thin bars with the running session included
+        if (shown(ShownItem.TimerGoals) && !typingANote) {
+            com.oblutack.timenote.feature_insights.presentation.TimerGoalLines(
+                folderId = state.selectedFolder?.id,
+                tagIds = state.selectedCategories.map { it.id },
+                runningSeconds = if (state.isRunning) state.activeSeconds.toInt() else 0
+            )
+        }
+
         Spacer(modifier = Modifier.height(if (state.isRunning) 12.dp else 16.dp))
 
         // Idle: the title, folder and tags in place. Running: one line (tap to change them), so the timeline has room.

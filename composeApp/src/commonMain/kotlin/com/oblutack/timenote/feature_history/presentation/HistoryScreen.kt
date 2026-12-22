@@ -141,6 +141,15 @@ fun HistoryScreen(
     // A day picked on the strip of the last 14 days
     val selectedDate = (filter.date as? DateFilter.Day)?.date
     val showStrip = shown(ShownItem.HistoryStrip)
+    val goals by LocalAppContainer.current.goalRepository.goals.collectAsState(emptyList())
+    val showGoalMarks = shown(ShownItem.HistoryGoalMarks)
+    val goalMarks = remember(goals, recentSessions, today, showGoalMarks) {
+        if (!showGoalMarks || goals.none { it.period == com.oblutack.timenote.feature_insights.domain.GoalPeriod.DAILY }) emptyMap()
+        else (0 until 14).associate { back ->
+            val day = today.minus(kotlinx.datetime.DatePeriod(days = back))
+            day to (com.oblutack.timenote.feature_insights.domain.dailyGoalsMet(goals, recentSessions, day, TimeZone.currentSystemDefault()) == true)
+        }
+    }
     val filtered = remember(recentSessions, filter, searchQuery, today) {
         filterSessions(recentSessions, filter, searchQuery, today, TimeZone.currentSystemDefault(), getCurrentTimeMillis())
     }
@@ -345,6 +354,7 @@ fun HistoryScreen(
                                         today = today,
                                         selectedDate = selectedDate,
                                         currentStreak = streaks.first,
+                                        goalMet = goalMarks,
                                         onDayClick = { clicked ->
                                             viewModel.setDateFilter(if (selectedDate == clicked) DateFilter.Any else DateFilter.Day(clicked))
                                         },

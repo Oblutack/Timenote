@@ -1,4 +1,5 @@
 package com.oblutack.timenote.feature_insights.presentation
+import kotlinx.coroutines.launch
 import com.oblutack.timenote.core.ShownItem
 import com.oblutack.timenote.core.shown
 
@@ -81,6 +82,10 @@ fun InsightsScreen(onBackClick: () -> Unit, onTimenoteClick: (String) -> Unit) {
     val repository = LocalAppContainer.current.sessionRepository
     val sessions by repository.timenotes.collectAsState()
     val folders by repository.folders.collectAsState()
+    val tags by repository.tags.collectAsState()
+    val goalRepository = LocalAppContainer.current.goalRepository
+    val goals by goalRepository.goals.collectAsState(emptyList())
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val zone = TimeZone.currentSystemDefault()
     val today = remember { Instant.fromEpochMilliseconds(getCurrentTimeMillis()).toLocalDateTime(zone).date }
     val thisWeek = weekStartOf(today)
@@ -191,6 +196,14 @@ fun InsightsScreen(onBackClick: () -> Unit, onTimenoteClick: (String) -> Unit) {
                 onLater = { weeksBack-- }
             )
             Spacer(modifier = Modifier.height(12.dp))
+            if (shown(ShownItem.InsightsGoals)) {
+                GoalsCard(
+                    goals = goals, sessions = sessions, folders = folders, tags = tags, today = today, zone = zone,
+                    onSave = { goal -> scope.launch { goalRepository.save(goal) } },
+                    onDelete = { id -> scope.launch { goalRepository.delete(id) } }
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            }
             if (review.isEmpty) {
                 EmptyWeek()
             } else {

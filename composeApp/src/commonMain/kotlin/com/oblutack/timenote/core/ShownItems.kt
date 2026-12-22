@@ -16,6 +16,7 @@ enum class ShownGroup(val title: String) {
  * shown until it is hidden.
  */
 enum class ShownItem(val key: String, val group: ShownGroup, val label: String, val hint: String? = null) {
+    InsightsGoals("insights_goals", ShownGroup.Insights, "Goals", "Week tab"),
     InsightsTotals("insights_totals", ShownGroup.Insights, "Time worked", "The week's total and its day bars"),
     InsightsByFolder("insights_by_folder", ShownGroup.Insights, "By folder"),
     InsightsByTag("insights_by_tag", ShownGroup.Insights, "By tag"),
@@ -27,6 +28,7 @@ enum class ShownItem(val key: String, val group: ShownGroup, val label: String, 
     InsightsRatingTrends("insights_rating_trends", ShownGroup.Insights, "What goes with good sessions", "Trends tab"),
 
     HistoryStrip("history_strip", ShownGroup.History, "Last 14 days strip"),
+    HistoryGoalMarks("history_goal_marks", ShownGroup.History, "Goal marks on the strip", "A dot on days that reached your daily goals"),
     HistoryDayTotals("history_day_totals", ShownGroup.History, "Day totals", "The time and colour bar in each day's header"),
     HistoryRowTime("history_row_time", ShownGroup.History, "Time of day on a row"),
     HistoryRowFolder("history_row_folder", ShownGroup.History, "Folder on a row"),
@@ -37,6 +39,7 @@ enum class ShownItem(val key: String, val group: ShownGroup, val label: String, 
     HistoryCardPreview("history_card_preview", ShownGroup.History, "Description preview", "On the large cards"),
     HistoryCardTags("history_card_tags", ShownGroup.History, "Tags", "On the large cards"),
 
+    TimerGoals("timer_goals", ShownGroup.Timer, "Goal progress", "Thin bars under the clock"),
     TimerQuickButtons("timer_quick_buttons", ShownGroup.Timer, "Note, Interrupted and Voice buttons"),
     TimerNoteBar("timer_note_bar", ShownGroup.Timer, "Quick note bar", "While a session runs"),
     TimerTimeline("timer_timeline", ShownGroup.Timer, "Timeline"),

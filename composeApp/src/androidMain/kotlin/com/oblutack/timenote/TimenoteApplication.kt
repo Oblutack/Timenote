@@ -10,6 +10,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
 import com.oblutack.timenote.data.database.ALL_MIGRATIONS
 import com.oblutack.timenote.data.database.AppDatabase
+import com.oblutack.timenote.data.repository.GoalRepository
 import com.oblutack.timenote.data.database.DATABASE_VERSION
 import com.oblutack.timenote.data.database.instantiateDatabase
 import com.oblutack.timenote.data.repository.SessionRepository
@@ -93,6 +94,7 @@ class TimenoteApplication : Application() {
         container = AppContainer(
             sessionRepository = sessionRepository,
             settingsRepository = settingsRepository,
+            goalRepository = GoalRepository(database.goalDao()),
             timerServiceManager = AndroidTimerServiceManager(this),
             doNotDisturb = AndroidDoNotDisturb(this),
             audioRecorder = AndroidAudioRecorder(this),
