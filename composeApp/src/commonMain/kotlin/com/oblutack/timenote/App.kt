@@ -319,12 +319,19 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                     )
                 }
 
-                composable("graph") {
-                    val historyViewModel: HistoryViewModel = historyViewModel()
+                composable(
+                    "graph?focus={focus}",
+                    arguments = listOf(androidx.navigation.navArgument("focus") { type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null })
+                ) { backStackEntry ->
                     GraphScreen(
                         onBackClick = { navController.popBackStack() },
                         onTimenoteClick = { id -> navController.navigate("details/$id") },
-                        viewModel = historyViewModel // <-- NEW
+                        onContinueClick = { id ->
+                            navController.navigate("timer?continueId=$id&token=${getCurrentTimeMillis()}") {
+                                popUpTo("timer") { inclusive = true }
+                            }
+                        },
+                        focusId = backStackEntry.arguments?.getString("focus")
                     )
                 }
 
@@ -343,6 +350,7 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                                     popUpTo("timer") { inclusive = true }
                                 }
                             },
+                            onShowOnGraph = { sessionId -> navController.navigate("graph?focus=$sessionId") },
                             onBranchClick = { parentId, waypointId ->
                                 navController.navigate("timer?parentId=$parentId&waypointId=$waypointId&token=${getCurrentTimeMillis()}") {
                                     popUpTo("timer") { inclusive = true }

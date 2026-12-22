@@ -1,455 +1,573 @@
 package com.oblutack.timenote.feature_history.presentation
 
-import androidx.compose.material.icons.filled.AccountTree
-import com.oblutack.timenote.ui.components.EmptyState
-import com.oblutack.timenote.feature_history.domain.identityColor
-import com.oblutack.timenote.ui.theme.TnShape
-import com.oblutack.timenote.ui.theme.TnTheme
-import com.oblutack.timenote.ui.theme.TnType
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.oblutack.timenote.core.humanDuration
+import com.oblutack.timenote.di.LocalAppContainer
+import com.oblutack.timenote.feature_history.domain.Family
+import com.oblutack.timenote.feature_history.domain.GraphFilter
+import com.oblutack.timenote.feature_history.domain.GraphView
+import com.oblutack.timenote.feature_history.domain.MAP_MAX_SCALE
+import com.oblutack.timenote.feature_history.domain.MAP_MIN_SCALE
+import com.oblutack.timenote.feature_history.domain.MapView
+import com.oblutack.timenote.feature_history.domain.centerOnNode
+import com.oblutack.timenote.feature_history.domain.dayNumberLabel
+import com.oblutack.timenote.feature_history.domain.doubleTapZoom
+import com.oblutack.timenote.feature_history.domain.familiesMatching
+import com.oblutack.timenote.feature_history.domain.fitMap
+import com.oblutack.timenote.feature_history.domain.identityColor
+import com.oblutack.timenote.feature_history.domain.layoutMap
+import com.oblutack.timenote.feature_history.domain.mentionLinks
+import com.oblutack.timenote.feature_history.domain.visibleFamilies
+import com.oblutack.timenote.feature_history.domain.visibleNodeIds
+import com.oblutack.timenote.feature_history.domain.Timenote
+import com.oblutack.timenote.ui.components.EmptyState
+import com.oblutack.timenote.ui.components.TnDropdownMenu
+import com.oblutack.timenote.ui.components.TnMenuItem
 import com.oblutack.timenote.ui.theme.BackgroundDark
 import com.oblutack.timenote.ui.theme.DefaultAccentColor
 import com.oblutack.timenote.ui.theme.SurfaceDark
 import com.oblutack.timenote.ui.theme.TextPrimary
 import com.oblutack.timenote.ui.theme.TextSecondary
-import com.oblutack.timenote.feature_history.domain.Timenote
+import com.oblutack.timenote.ui.theme.TnShape
+import com.oblutack.timenote.ui.theme.TnTheme
+import com.oblutack.timenote.ui.theme.TnType
+import kotlinx.coroutines.launch
+import kotlin.math.floor
+import kotlin.math.pow
 import kotlin.math.sqrt
-import androidx.compose.ui.draw.blur
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.ui.graphics.PathEffect
-import com.oblutack.timenote.di.historyViewModel
-import com.oblutack.timenote.di.LocalAppContainer
 
-
-// Holds the calculated X,Y positions for the Canvas to draw
-data class GraphNode(
-    val note: Timenote,
-    val x: Float,
-    val y: Float
-)
-
+/**
+ * The graph: every session that is connected to another (a branch, or a mention) as Families (a list of trees) or on the Map.
+ * One filter bar and one selection are shared by both views; [focusId] starts with that session selected.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GraphScreen(
     onBackClick: () -> Unit,
     onTimenoteClick: (String) -> Unit,
-    viewModel: HistoryViewModel = historyViewModel()
+    onContinueClick: (String) -> Unit,
+    focusId: String? = null
 ) {
-    val sessionRepository = LocalAppContainer.current.sessionRepository
-    val settingsRepository = LocalAppContainer.current.settingsRepository
-    val timenotes by sessionRepository.timenotes.collectAsState()
-    val selectedGraphNodeId by viewModel.selectedGraphNodeId.collectAsState()
+    val container = LocalAppContainer.current
+    val repository = container.sessionRepository
+    val settings = container.settingsRepository
+    val sessions by repository.timenotes.collectAsState()
+    val folders by repository.folders.collectAsState()
+    val tags by repository.tags.collectAsState()
+    val scope = rememberCoroutineScope()
 
-    // Interactive Canvas State (Pan & Zoom)
-    var scale by remember { mutableStateOf(1f) }
-    var pan by remember { mutableStateOf(Offset(200f, 200f)) }
-    val textMeasurer = rememberTextMeasurer()
+    val savedView by settings.graphViewFlow.collectAsState(initial = GraphView.Families)
+    var chosenView by remember { mutableStateOf<GraphView?>(null) }
+    val view = chosenView ?: savedView
+    fun showView(v: GraphView) { chosenView = v; scope.launch { settings.setGraphView(v) } }
 
-    val infiniteTransition = androidx.compose.animation.core.rememberInfiniteTransition(label = "NodePulse")
+    var folderId by rememberSaveable { mutableStateOf<String?>(null) }
+    var tagId by rememberSaveable { mutableStateOf<String?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var showSingles by rememberSaveable { mutableStateOf(false) }
+    val filter = GraphFilter(folderId, tagId, query, showSingles)
 
-    val glowRadius by infiniteTransition.animateFloat(
-        initialValue = 40f,
-        targetValue = 55f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            animation = androidx.compose.animation.core.tween(1500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "RadiusPulse"
-    )
+    var selectedId by rememberSaveable { mutableStateOf(focusId) }
+    var cardId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val glowAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.1f,
-        targetValue = 0.3f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            animation = androidx.compose.animation.core.tween(1500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "AlphaPulse"
-    )
+    val families = remember(sessions, folderId, tagId, query) { familiesMatching(sessions, GraphFilter(folderId, tagId, query)) }
+    val shown = remember(families, showSingles) { visibleFamilies(families, filter) }
+    val singleCount = families.count { !it.isConnected }
+    val anySessions = remember(sessions) { sessions.any { !it.isDeleted && it.deletedAt == null } }
 
-    val enableBlur by settingsRepository.enableBackgroundBlurFlow.collectAsState(initial = true)
-
-    val blurRadius by androidx.compose.animation.core.animateDpAsState(
-        targetValue = if (enableBlur && selectedGraphNodeId != null) 16.dp else 0.dp,
-        animationSpec = androidx.compose.animation.core.tween(durationMillis = 300, easing = FastOutSlowInEasing),
-        label = "GraphBlur"
-    )
-
-    // --- PARTICLE FLOW ANIMATION ---
-    // A constant, looping value from 0.0 to 1.0
-    val particleProgress by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            animation = androidx.compose.animation.core.tween(3000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ParticleProgress"
-    )
-
-    // --- THE UPGRADED AUTO-LAYOUT ALGORITHM ---
-    val nodes = remember(timenotes) {
-        val calculatedNodes = mutableListOf<GraphNode>()
-        val childrenMap = timenotes.groupBy { it.parentTimenoteId }
-        val roots = timenotes.filter { it.parentTimenoteId == null || timenotes.none { parent -> parent.id == it.parentTimenoteId } }
-
-        var currentY = 400f
-
-        // FIX: Returns Float so the parent can calculate the exact mathematical center of its children!
-        fun placeNode(note: Timenote, depth: Int): Float {
-            val x = 300f + (depth * 500f)
-
-            val children = childrenMap[note.id] ?: emptyList()
-            val y = if (children.isNotEmpty()) {
-                val childYs = children.map { placeNode(it, depth + 1) }
-                childYs.average().toFloat() // Centers the parent!
-            } else {
-                val myY = currentY
-                currentY += 250f
-                myY
-            }
-
-            calculatedNodes.add(GraphNode(note, x, y))
-            return y
-        }
-
-        roots.forEach { root -> placeNode(root, 0) }
-        calculatedNodes
+    // Opened for one session that is not connected to anything: singles must be shown for it to be on the graph
+    LaunchedEffect(focusId, families) {
+        if (focusId != null && families.none { it.isConnected && it.contains(focusId) } && families.any { it.contains(focusId) }) showSingles = true
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(BackgroundDark).blur(radius = blurRadius)) {
-        // --- TOP BAR ---
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBackClick) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = TextPrimary)
-            }
+    Column(modifier = Modifier.fillMaxSize().background(BackgroundDark)) {
+        Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBackClick) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = TextPrimary) }
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Timenote Graph", color = TextPrimary, fontSize = TnType.Title, fontWeight = FontWeight.Bold)
+            Text("Graph", color = TextPrimary, fontSize = TnType.Title, fontWeight = FontWeight.Bold)
         }
 
-        // --- THE CANVAS ---
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTransformGestures { centroid, panChange, zoomChange, _ ->
-                        val oldScale = scale
-                        scale = (scale * zoomChange).coerceIn(0.15f, 4f)
+        Row(modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(TnShape.Pill).background(SurfaceDark).padding(4.dp)) {
+            listOf(GraphView.Families to "Families", GraphView.Map to "Map").forEach { (v, label) ->
+                Box(
+                    modifier = Modifier.weight(1f).height(40.dp).clip(TnShape.Pill)
+                        .background(if (view == v) TnTheme.colors.surfaceRaised else Color.Transparent)
+                        .clickable(role = Role.Tab) { showView(v) },
+                    contentAlignment = Alignment.Center
+                ) { Text(label, color = if (view == v) TextPrimary else TextSecondary, fontWeight = FontWeight.Bold, fontSize = TnType.Body) }
+            }
+        }
 
-                        // THE FIX: True focal-point zoom math!
-                        val fractionalChange = scale / oldScale - 1
-                        pan = pan + panChange - (centroid - pan) * fractionalChange
-                    }
-                }
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = { tapOffset ->
-                            val canvasTapX = (tapOffset.x - pan.x) / scale
-                            val canvasTapY = (tapOffset.y - pan.y) / scale
+        GraphFilterBar(
+            folders = folders.map { it.id to it.name }, tags = tags.map { it.id to it.name },
+            folderId = folderId, tagId = tagId, searchOpen = searchOpen, query = query,
+            singleCount = singleCount, showSingles = showSingles,
+            onFolder = { folderId = it }, onTag = { tagId = it }, onSearchOpen = { searchOpen = it; if (!it) query = "" },
+            onQuery = { query = it }, onToggleSingles = { showSingles = !showSingles }
+        )
 
-                            nodes.forEach { node ->
-                                val dx = canvasTapX - node.x
-                                val dy = canvasTapY - node.y
-                                val distance = sqrt((dx * dx + dy * dy).toDouble())
-                                if (distance < 60f) {
-                                    viewModel.selectGraphNode(node.note.id)
-                                }
-                            }
-                        }
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            if (shown.isEmpty()) {
+                val narrowed = filter.isNarrowed
+                when {
+                    !anySessions -> EmptyState(
+                        modifier = Modifier.align(Alignment.Center), icon = Icons.Default.AccountTree, title = "Nothing to draw yet",
+                        hint = "Sessions that branch from each other or mention each other form families here."
+                    )
+                    narrowed && families.isEmpty() -> EmptyState(
+                        modifier = Modifier.align(Alignment.Center), icon = Icons.Default.Search, title = "No sessions match",
+                        hint = "Try other words, or a different folder or tag.", actionLabel = "Clear the filters",
+                        onAction = { folderId = null; tagId = null; query = ""; searchOpen = false }
+                    )
+                    else -> EmptyState(
+                        modifier = Modifier.align(Alignment.Center), icon = Icons.Default.AccountTree, title = "No connected sessions yet",
+                        hint = "Continue a session as a branch from its details, or mention one with @ in the text of another.",
+                        actionLabel = if (singleCount > 0) "Show the $singleCount single sessions" else null,
+                        onAction = { showSingles = true }
                     )
                 }
-        ) {
-            // Read once here: the canvas below draws outside composition
-            val gridColor = TextSecondary
-            val untaggedColor = TnTheme.colors.untagged
-            val branchColor = TnTheme.colors.branch
-            val backgroundColor = BackgroundDark
-            val labelColor = TextPrimary
-            if (nodes.isEmpty()) {
-                EmptyState(
-                    modifier = Modifier.align(Alignment.Center),
-                    icon = Icons.Default.AccountTree,
-                    title = "Nothing to draw yet",
-                    hint = "Every session becomes a dot, and a branch is joined to the session it started from."
+            } else if (view == GraphView.Families) {
+                FamiliesList(
+                    families = shown, selectedId = selectedId,
+                    onOpen = onTimenoteClick,
+                    onShowOnMap = { id -> selectedId = id; showView(GraphView.Map) }
+                )
+            } else {
+                GraphMap(
+                    families = shown, selectedId = selectedId,
+                    onTapNode = { id -> selectedId = id; cardId = id }
                 )
             }
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                withTransform({
-                    translate(pan.x, pan.y)
-                    scale(scale, scale, Offset.Zero)
-                }) {
-                    // 1. PREMIUM DOT GRID BACKGROUND
-                    val dotSpacing = 100f
-                    for (x in -2000..2000 step dotSpacing.toInt()) {
-                        for (y in -2000..2000 step dotSpacing.toInt()) {
-                            drawCircle(
-                                color = gridColor.copy(alpha = 0.1f),
-                                radius = 2f,
-                                center = Offset(x.toFloat(), y.toFloat())
-                            )
+        }
+    }
+
+    val card = cardId?.let { id -> sessions.find { it.id == id } }
+    if (card != null) {
+        val family = shown.firstOrNull { it.contains(card.id) } ?: families.firstOrNull { it.contains(card.id) }
+        GraphCard(
+            note = card, family = family, otherViewLabel = if (view == GraphView.Map) "Show in Families" else "Show on the Map",
+            onOpen = { cardId = null; onTimenoteClick(card.id) },
+            onContinue = { cardId = null; onContinueClick(card.id) },
+            onOtherView = { cardId = null; selectedId = card.id; showView(if (view == GraphView.Map) GraphView.Families else GraphView.Map) },
+            onDismiss = { cardId = null }
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Filter bar
+// ---------------------------------------------------------------------------------------------------------------------
+
+@Composable
+private fun GraphFilterBar(
+    folders: List<Pair<String, String>>, tags: List<Pair<String, String>>,
+    folderId: String?, tagId: String?, searchOpen: Boolean, query: String, singleCount: Int, showSingles: Boolean,
+    onFolder: (String?) -> Unit, onTag: (String?) -> Unit, onSearchOpen: (Boolean) -> Unit, onQuery: (String) -> Unit, onToggleSingles: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
+        ) {
+            PickChip("Folder", folders.firstOrNull { it.first == folderId }?.second, folders, onFolder)
+            PickChip("Tag", tags.firstOrNull { it.first == tagId }?.second, tags, onTag)
+            FilterChipBox(selected = searchOpen || query.isNotBlank(), onClick = { onSearchOpen(!searchOpen) }) {
+                Icon(if (searchOpen) Icons.Default.Close else Icons.Default.Search, contentDescription = if (searchOpen) "Close search" else "Search", tint = TextPrimary, modifier = Modifier.size(18.dp))
+            }
+            if (singleCount > 0) {
+                FilterChipBox(selected = showSingles, onClick = onToggleSingles) {
+                    Text(if (showSingles) "Single sessions \u00B7 $singleCount shown" else "Single sessions \u00B7 $singleCount hidden", color = TextPrimary, fontSize = TnType.Caption, fontWeight = FontWeight.Medium, maxLines = 1)
+                }
+            }
+        }
+        if (searchOpen) {
+            val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            OutlinedTextField(
+                value = query, onValueChange = { onQuery(it.take(60)) },
+                placeholder = { Text("Title or text", color = TextSecondary) },
+                singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), shape = TnShape.Medium,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = SurfaceDark, unfocusedContainerColor = SurfaceDark,
+                    focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent,
+                    focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary
+                ),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(focus)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PickChip(label: String, chosen: String?, options: List<Pair<String, String>>, onPick: (String?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        FilterChipBox(selected = chosen != null, onClick = { open = true }) {
+            Text(if (chosen != null) "$label: $chosen" else label, color = TextPrimary, fontSize = TnType.Caption, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = 2.dp))
+            Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(16.dp))
+        }
+        TnDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            TnMenuItem("All", onClick = { open = false; onPick(null) })
+            options.forEach { (id, name) -> TnMenuItem(name, onClick = { open = false; onPick(id) }) }
+        }
+    }
+}
+
+@Composable
+private fun FilterChipBox(selected: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.height(40.dp).clip(TnShape.Pill)
+            .background(if (selected) TnTheme.colors.surfaceRaised else SurfaceDark)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp)
+    ) { content() }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Families
+// ---------------------------------------------------------------------------------------------------------------------
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FamiliesList(families: List<Family>, selectedId: String?, onOpen: (String) -> Unit, onShowOnMap: (String) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(setOf<String>()) }
+    val listState = rememberLazyListState()
+    val selectedIndex = families.indexOfFirst { selectedId != null && it.contains(selectedId) }
+    // the family of the selected session is opened and brought into view
+    LaunchedEffect(selectedId, families.size) {
+        if (selectedIndex >= 0) {
+            expanded = expanded + families[selectedIndex].root.id
+            listState.scrollToItem(selectedIndex)
+        }
+    }
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        itemsIndexed(families, key = { _, f -> f.root.id }) { _, family ->
+            val isOpen = family.root.id in expanded
+            Column(modifier = Modifier.fillMaxWidth().clip(TnShape.Card).background(SurfaceDark)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                        .clickable(role = Role.Button, onClickLabel = if (family.size > 1) (if (isOpen) "Collapse" else "Expand") else "Open") {
+                            if (family.size > 1) expanded = if (isOpen) expanded - family.root.id else expanded + family.root.id else onOpen(family.root.id)
                         }
+                        .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(family.root.title.ifBlank { "Untitled Session" }, color = TextPrimary, fontSize = TnType.BodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val sessionsText = if (family.size == 1) "1 session" else "${family.size} sessions"
+                        Text("$sessionsText \u00B7 ${humanDuration(family.totalSeconds)} \u00B7 ${dayNumberLabel(dayOf(family.lastActivity))}", color = TextSecondary, fontSize = TnType.Caption, maxLines = 1)
                     }
-
-                    // 2. DRAW CONNECTIONS (Bézier Curves for Children)
-                    // 2. DRAW CONNECTIONS (Bézier Curves & Particles)
-                    nodes.forEach { node ->
-                        if (node.note.parentTimenoteId != null) {
-                            val parentNode = nodes.find { it.note.id == node.note.parentTimenoteId }
-                            if (parentNode != null) {
-                                // A. Draw the Static Line
-                                val path = Path().apply {
-                                    moveTo(parentNode.x, parentNode.y)
-                                    cubicTo(
-                                        x1 = parentNode.x + 200f, y1 = parentNode.y,
-                                        x2 = node.x - 200f, y2 = node.y,
-                                        x3 = node.x, y3 = node.y
-                                    )
-                                }
-                                drawPath(
-                                    path = path,
-                                    color = untaggedColor.copy(alpha = 0.3f),
-                                    style = Stroke(width = 4f)
-                                )
-
-                                // B. The Particle Flow Math!
-                                // We offset the start time based on the ID so they don't all flow in unison
-                                val offset = kotlin.math.abs(node.note.id.hashCode() % 1000) / 1000f
-                                val t = (particleProgress + offset) % 1f
-
-                                // Cubic Bézier Formula to find the exact X/Y coordinate at time 't'
-                                val u = 1f - t
-                                val tt = t * t
-                                val uu = u * u
-                                val uuu = uu * u
-                                val ttt = tt * t
-
-                                val p0x = parentNode.x; val p0y = parentNode.y
-                                val p1x = parentNode.x + 200f; val p1y = parentNode.y
-                                val p2x = node.x - 200f; val p2y = node.y
-                                val p3x = node.x; val p3y = node.y
-
-                                val particleX = (uuu * p0x) + (3 * uu * t * p1x) + (3 * u * tt * p2x) + (ttt * p3x)
-                                val particleY = (uuu * p0y) + (3 * uu * t * p1y) + (3 * u * tt * p2y) + (ttt * p3y)
-
-                                // C. Draw the Glowing Particle
-                                val particleColor = node.note.tags.identityColor(untaggedColor)
-
-                                // Outer Particle Glow
-                                drawCircle(
-                                    color = particleColor.copy(alpha = 0.5f),
-                                    radius = 8f,
-                                    center = Offset(particleX, particleY)
-                                )
-                                // Solid Particle Core
-                                drawCircle(
-                                    color = Color.White,
-                                    radius = 3f,
-                                    center = Offset(particleX, particleY)
-                                )
-                            }
+                    IconButton(onClick = { onShowOnMap(family.root.id) }) { Icon(Icons.Default.Map, contentDescription = "Show on the map", tint = TextSecondary) }
+                    if (family.size > 1) Icon(if (isOpen) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = null, tint = TextSecondary, modifier = Modifier.padding(end = 12.dp))
+                }
+                if (isOpen) {
+                    family.members.forEach { m ->
+                        val selected = m.note.id == selectedId
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                                .background(if (selected) TnTheme.colors.surfaceRaised else Color.Transparent)
+                                .combinedClickable(role = Role.Button, onLongClickLabel = "Show on the map", onLongClick = { onShowOnMap(m.note.id) }, onClick = { onOpen(m.note.id) })
+                                .padding(start = 16.dp + (minOf(m.depth, 6) * 16).dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
+                        ) {
+                            if (m.depth > 0) Text("\u21B3 ", color = TnTheme.colors.branch, fontSize = TnType.Body)
+                            Text(m.note.title.ifBlank { "Untitled Session" }, color = TextPrimary, fontSize = TnType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(humanDuration(m.note.activeSeconds), color = TextSecondary, fontSize = TnType.Caption, maxLines = 1)
                         }
-                    }
-
-                    // 3. DRAW MENTION LINKS (Dashed Purple Lines for Tags)
-                    // FIX: Moved inside `withTransform` so it pans/zooms with the graph!
-                    val mentionRegex = Regex("@\\[.*?\\]\\((.*?)\\)")
-                    nodes.forEach { node ->
-                        val mentions = mentionRegex.findAll(node.note.description).map { it.groupValues[1] }.toList()
-                        mentions.forEach { targetId ->
-                            val targetNode = nodes.find { it.note.id == targetId }
-                            if (targetNode != null) {
-                                val path = Path().apply {
-                                    moveTo(node.x, node.y)
-                                    lineTo(targetNode.x, targetNode.y)
-                                }
-                                drawPath(
-                                    path = path,
-                                    color = branchColor.copy(alpha = 0.5f),
-                                    style = Stroke(
-                                        width = 3f,
-                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(15f, 15f))
-                                    )
-                                )
-                            }
-                        }
-                    }
-
-                    // 4. DRAW NODES (Glowing Orbs + Titles)
-                    nodes.forEach { node ->
-                        val nodeColor = node.note.tags.identityColor(untaggedColor)
-
-                        drawCircle(color = nodeColor.copy(alpha = glowAlpha), radius = glowRadius, center = Offset(node.x, node.y))
-                        drawCircle(color = nodeColor, radius = 18f, center = Offset(node.x, node.y))
-                        drawCircle(color = backgroundColor, radius = 8f, center = Offset(node.x, node.y))
-
-                        val title = node.note.title.ifBlank { "Untitled" }
-                        val textLayoutResult = textMeasurer.measure(
-                            text = title,
-                            style = TextStyle(color = labelColor, fontSize = TnType.Body, fontWeight = FontWeight.Medium)
-                        )
-
-                        drawText(
-                            textLayoutResult = textLayoutResult,
-                            topLeft = Offset(
-                                x = node.x - (textLayoutResult.size.width / 2),
-                                y = node.y + 35f
-                            )
-                        )
                     }
                 }
             }
         }
     }
+}
 
-    if (selectedGraphNodeId != null) {
-        val note = timenotes.find { it.id == selectedGraphNodeId }
-        if (note != null) {
-            val childCount = sessionRepository.getDescendantIds(note.id).size
-            val familyTime = viewModel.calculateFamilyTime(note.id)
+private fun dayOf(millis: Long): Int = (millis / 86_400_000L).toInt()
 
-            ModalBottomSheet(
-                onDismissRequest = { viewModel.selectGraphNode(null) },
-                containerColor = SurfaceDark
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(24.dp)
-                ) {
-                    Text(
-                        text = note.title.ifBlank { "Untitled" },
-                        color = TextPrimary,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+// ---------------------------------------------------------------------------------------------------------------------
+// Map
+// ---------------------------------------------------------------------------------------------------------------------
 
-                    val firstTag = note.tags.firstOrNull()
-                    if (firstTag != null) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .background(firstTag.color.copy(alpha = 0.2f), shape = TnShape.Pill)
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Text(firstTag.name, color = firstTag.color, fontSize = TnType.Caption)
-                        }
+@Composable
+private fun GraphMap(families: List<Family>, selectedId: String?, onTapNode: (String) -> Unit) {
+    val layout = remember(families) { layoutMap(families) }
+    val byId = remember(families) { families.flatMap { it.members }.associate { it.note.id to it.note } }
+    val links = remember(families) { mentionLinks(byId.values.toList()).filter { layout.node(it.fromId) != null && layout.node(it.toId) != null } }
+    val textMeasurer = rememberTextMeasurer()
+
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    var mapView by remember { mutableStateOf(MapView(1f, 0f, 0f)) }
+    val fit = remember(layout, size) { fitMap(layout, size.width.toFloat(), size.height.toFloat()) }
+
+    // Fits the whole map on open and whenever the set of sessions changes; with a selection the map opens centred on it
+    LaunchedEffect(layout, size) {
+        if (size != IntSize.Zero) {
+            val sel = selectedId?.let { layout.node(it) }
+            mapView = if (sel != null) centerOnNode(sel, maxOf(fit.scale, 0.6f).coerceAtMost(1f), size.width.toFloat(), size.height.toFloat()) else fit
+        }
+    }
+
+    // The flowing dots along the branches move only while a finger is on the map
+    var touching by remember { mutableStateOf(false) }
+    var flow by remember { mutableStateOf(0f) }
+    LaunchedEffect(touching) {
+        while (touching) androidx.compose.runtime.withFrameNanos { t -> flow = ((t / 1_000_000L) % 3000L) / 3000f }
+    }
+
+    val gridColor = TextSecondary
+    val untaggedColor = TnTheme.colors.untagged
+    val branchColor = TnTheme.colors.branch
+    val backgroundColor = BackgroundDark
+    val labelColor = TextPrimary
+    val ringColor = DefaultAccentColor
+
+    Box(
+        modifier = Modifier.fillMaxSize().onSizeChanged { size = it }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    while (true) {
+                        val e = awaitPointerEventOrNull() ?: break
+                        touching = e.changes.any { it.pressed }
+                        if (!touching) break
                     }
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = SurfaceDark),
-                        border = BorderStroke(1.dp, TextSecondary.copy(alpha = 0.3f)),
-                        shape = TnShape.Medium,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(TnShape.Medium)
-                                .border(1.dp, TextSecondary.copy(alpha=0.3f), TnShape.Medium)
-                                .padding(16.dp)
-                        ) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-
-                                // ROW 1: Total Times
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Column {
-                                        Text("Focus time", color = TextSecondary, fontSize = TnType.Caption)
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(com.oblutack.timenote.core.formatDuration(note.activeSeconds), color = TextPrimary, fontFamily = TnTheme.mono, fontSize = TnType.Subtitle, fontWeight = FontWeight.Bold)
-                                    }
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        Text(
-                                            when (childCount) { 0 -> "With branches"; 1 -> "With 1 branch"; else -> "With $childCount branches" },
-                                            color = TextSecondary, fontSize = TnType.Caption
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(familyTime, color = TextPrimary, fontFamily = TnTheme.mono, fontSize = TnType.Subtitle, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(TextSecondary.copy(alpha = 0.15f)))
-                                Spacer(modifier = Modifier.height(16.dp))
-
-                                // ROW 2: Work vs Pause Breakdown
-                                val totalSeconds = note.activeSeconds + note.pauseSeconds
-                                val workRatio = if (totalSeconds > 0) note.activeSeconds.toFloat() / totalSeconds.toFloat() else 1f
-                                val workPercent = if (totalSeconds > 0) kotlin.math.round(workRatio * 100).toInt() else 100
-                                val pausePercent = if (totalSeconds > 0) 100 - workPercent else 0
-                                val tagColor = note.tags.identityColor(TnTheme.colors.untagged)
-
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(tagColor))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("$workPercent% Work", color = TextSecondary, fontSize = TnType.Caption)
-                                    }
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(TnTheme.colors.pause))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("$pausePercent% Pause", color = TextSecondary, fontSize = TnType.Caption)
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                // The actual Progress Bar
-                                Row(modifier = Modifier.fillMaxWidth().height(4.dp).clip(TnShape.Pill)) {
-                                    Box(modifier = Modifier.weight(workRatio.coerceAtLeast(0.01f)).fillMaxHeight().background(tagColor))
-                                    Box(modifier = Modifier.weight((1f - workRatio).coerceAtLeast(0.01f)).fillMaxHeight().background(TnTheme.colors.pause))
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    Button(
-                        onClick = {
-                            viewModel.selectGraphNode(null)
-                            onTimenoteClick(note.id)
-                        },
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = DefaultAccentColor)
-                    ) {
-                        Text("View Details", color = TnTheme.colors.onAccent, fontWeight = FontWeight.SemiBold)
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
+                    touching = false
                 }
             }
+            .pointerInput(Unit) {
+                detectTransformGestures { centroid, panChange, zoomChange, _ ->
+                    val old = mapView
+                    val newScale = (old.scale * zoomChange).coerceIn(MAP_MIN_SCALE, MAP_MAX_SCALE)
+                    val k = newScale / old.scale - 1f
+                    mapView = MapView(newScale, old.panX + panChange.x - (centroid.x - old.panX) * k, old.panY + panChange.y - (centroid.y - old.panY) * k)
+                }
+            }
+            .pointerInput(layout) {
+                detectTapGestures(
+                    onDoubleTap = { p -> mapView = doubleTapZoom(mapView, p.x, p.y, fit) },
+                    onTap = { p ->
+                        val v = mapView
+                        val wx = (p.x - v.panX) / v.scale
+                        val wy = (p.y - v.panY) / v.scale
+                        val reach = maxOf(70f, 36f / v.scale) // a finger needs a bigger target when zoomed out
+                        layout.nodes.minByOrNull { (it.x - wx) * (it.x - wx) + (it.y - wy) * (it.y - wy) }?.let { n ->
+                            val d = sqrt(((n.x - wx) * (n.x - wx) + (n.y - wy) * (n.y - wy)).toDouble())
+                            if (d < reach) onTapNode(n.id)
+                        }
+                    }
+                )
+            }
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val v = mapView
+            val w = this.size.width
+            val h = this.size.height
+            val visible = visibleNodeIds(layout, v, w, h)
+            withTransform({
+                translate(v.panX, v.panY)
+                scale(v.scale, v.scale, Offset.Zero)
+            }) {
+                // 1. Dot grid: only the dots in view, and fewer of them when zoomed out
+                var spacing = 100f
+                while (spacing * v.scale < 40f) spacing *= 2f
+                val left = -v.panX / v.scale
+                val top = -v.panY / v.scale
+                val right = (w - v.panX) / v.scale
+                val bottom = (h - v.panY) / v.scale
+                var gx = floor(left / spacing) * spacing
+                while (gx <= right) {
+                    var gy = floor(top / spacing) * spacing
+                    while (gy <= bottom) {
+                        drawCircle(color = gridColor.copy(alpha = 0.1f), radius = 2f / v.scale.coerceAtMost(1f), center = Offset(gx, gy))
+                        gy += spacing
+                    }
+                    gx += spacing
+                }
+
+                // 2. Branches: curves from a session to the ones branched from it
+                layout.nodes.forEach { n ->
+                    val note = byId[n.id] ?: return@forEach
+                    val parent = note.parentTimenoteId?.let { layout.node(it) } ?: return@forEach
+                    if (n.id !in visible && parent.id !in visible) return@forEach
+                    val path = Path().apply {
+                        moveTo(parent.x, parent.y)
+                        cubicTo(parent.x + 200f, parent.y, n.x - 200f, n.y, n.x, n.y)
+                    }
+                    drawPath(path = path, color = untaggedColor.copy(alpha = 0.3f), style = Stroke(width = 4f))
+                    if (touching && v.scale > 0.3f) {
+                        val t = (flow + kotlin.math.abs(n.id.hashCode() % 1000) / 1000f) % 1f
+                        val u = 1f - t
+                        val px = u * u * u * parent.x + 3 * u * u * t * (parent.x + 200f) + 3 * u * t * t * (n.x - 200f) + t * t * t * n.x
+                        val py = u * u * u * parent.y + 3 * u * u * t * parent.y + 3 * u * t * t * n.y + t * t * t * n.y
+                        drawCircle(color = note.tags.identityColor(untaggedColor).copy(alpha = 0.5f), radius = 8f, center = Offset(px, py))
+                        drawCircle(color = Color.White, radius = 3f, center = Offset(px, py))
+                    }
+                }
+
+                // 3. Mentions: dashed lines
+                links.forEach { l ->
+                    val a = layout.node(l.fromId) ?: return@forEach
+                    val b = layout.node(l.toId) ?: return@forEach
+                    if (a.id !in visible && b.id !in visible) return@forEach
+                    drawLine(color = branchColor.copy(alpha = 0.5f), start = Offset(a.x, a.y), end = Offset(b.x, b.y), strokeWidth = 3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(15f, 15f)))
+                }
+
+                // 4. Sessions in view
+                layout.nodes.forEach { n ->
+                    if (n.id !in visible) return@forEach
+                    val note = byId[n.id] ?: return@forEach
+                    val color = note.tags.identityColor(untaggedColor)
+                    drawCircle(color = color.copy(alpha = 0.18f), radius = 44f, center = Offset(n.x, n.y))
+                    drawCircle(color = color, radius = 18f, center = Offset(n.x, n.y))
+                    drawCircle(color = backgroundColor, radius = 8f, center = Offset(n.x, n.y))
+                    if (n.id == selectedId) drawCircle(color = ringColor, radius = 34f, center = Offset(n.x, n.y), style = Stroke(width = 5f))
+                    if (v.scale >= 0.35f) { // smaller than this the titles cannot be read anyway
+                        val layoutText = textMeasurer.measure(
+                            text = note.title.ifBlank { "Untitled" }, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            constraints = androidx.compose.ui.unit.Constraints(maxWidth = 360),
+                            style = TextStyle(color = labelColor, fontSize = TnType.Body, fontWeight = FontWeight.Medium)
+                        )
+                        drawText(textLayoutResult = layoutText, topLeft = Offset(n.x - layoutText.size.width / 2f, n.y + 35f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Waits for the next pointer event in the initial pass (so the map's own gestures are not disturbed); null when the scope ends. */
+private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.awaitPointerEventOrNull(): androidx.compose.ui.input.pointer.PointerEvent? =
+    awaitPointerEvent(PointerEventPass.Initial)
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The card shown when a session is tapped on the map
+// ---------------------------------------------------------------------------------------------------------------------
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GraphCard(
+    note: Timenote, family: Family?, otherViewLabel: String,
+    onOpen: () -> Unit, onContinue: () -> Unit, onOtherView: () -> Unit, onDismiss: () -> Unit
+) {
+    val under = family?.branchesUnder(note.id).orEmpty()
+    val withBranches = note.activeSeconds + under.sumOf { it.note.activeSeconds }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceDark) {
+        Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
+            Text(note.title.ifBlank { "Untitled" }, color = TextPrimary, fontSize = TnType.Title, fontWeight = FontWeight.Bold)
+            note.tags.firstOrNull()?.let { tag ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(modifier = Modifier.background(tag.color.copy(alpha = 0.2f), shape = TnShape.Pill).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    Text(tag.name, color = tag.color, fontSize = TnType.Caption)
+                }
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+            Column(modifier = Modifier.fillMaxWidth().clip(TnShape.Medium).background(TnTheme.colors.surfaceRaised).padding(16.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column {
+                        Text("Focus time", color = TextSecondary, fontSize = TnType.Caption)
+                        Text(com.oblutack.timenote.core.formatDuration(note.activeSeconds), color = TextPrimary, fontFamily = TnTheme.mono, fontSize = TnType.Subtitle, fontWeight = FontWeight.Bold)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(when (under.size) { 0 -> "With branches"; 1 -> "With 1 branch"; else -> "With ${under.size} branches" }, color = TextSecondary, fontSize = TnType.Caption)
+                        Text(com.oblutack.timenote.core.formatDuration(withBranches), color = TextPrimary, fontFamily = TnTheme.mono, fontSize = TnType.Subtitle, fontWeight = FontWeight.Bold)
+                    }
+                }
+                val total = note.activeSeconds + note.pauseSeconds
+                val workRatio = if (total > 0) note.activeSeconds.toFloat() / total else 1f
+                val tagColor = note.tags.identityColor(TnTheme.colors.untagged)
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(modifier = Modifier.fillMaxWidth().height(4.dp).clip(TnShape.Pill)) {
+                    Box(modifier = Modifier.weight(workRatio.coerceAtLeast(0.01f)).fillMaxHeight().background(tagColor))
+                    Box(modifier = Modifier.weight((1f - workRatio).coerceAtLeast(0.01f)).fillMaxHeight().background(TnTheme.colors.pause))
+                }
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+            Button(onClick = onOpen, modifier = Modifier.fillMaxWidth().height(50.dp), colors = ButtonDefaults.buttonColors(containerColor = DefaultAccentColor)) {
+                Text("Open", color = TnTheme.colors.onAccent, fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(onClick = onContinue, modifier = Modifier.fillMaxWidth().height(48.dp), border = BorderStroke(1.dp, TextSecondary.copy(alpha = 0.5f))) {
+                Text("Continue this session", color = TextPrimary)
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            androidx.compose.material3.TextButton(onClick = onOtherView, modifier = Modifier.fillMaxWidth()) { Text(otherViewLabel, color = TnTheme.colors.accent) }
         }
     }
 }

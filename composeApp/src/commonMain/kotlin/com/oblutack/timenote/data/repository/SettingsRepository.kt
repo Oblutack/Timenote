@@ -69,6 +69,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     private val THEME_MODE = stringPreferencesKey("theme_mode")
     private val DYNAMIC_COLORS = booleanPreferencesKey("dynamic_colors")
     private val HISTORY_DENSITY = stringPreferencesKey("history_density")
+    private val GRAPH_VIEW = stringPreferencesKey("graph_view")
     private val WELCOME_SEEN = booleanPreferencesKey("welcome_seen")
     private val SEEN_TIPS = stringPreferencesKey("seen_tips")
 
@@ -138,6 +139,15 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     val historyDensityFlow: Flow<HistoryDensity> = dataStore.data
         .catch { emit(emptyPreferences()) }
         .map { HistoryDensity.fromKey(it[HISTORY_DENSITY]) }
+
+    /** Which view of the graph was used last: Families (the first default) or Map. */
+    val graphViewFlow: Flow<com.oblutack.timenote.feature_history.domain.GraphView> = dataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map { com.oblutack.timenote.feature_history.domain.GraphView.fromKey(it[GRAPH_VIEW]) }
+
+    suspend fun setGraphView(view: com.oblutack.timenote.feature_history.domain.GraphView) {
+        dataStore.edit { it[GRAPH_VIEW] = view.key }
+    }
 
     suspend fun setHistoryDensity(density: HistoryDensity) {
         dataStore.edit { it[HISTORY_DENSITY] = density.key }

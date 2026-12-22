@@ -515,23 +515,4 @@ class HistoryViewModel(
     fun cancelDeleteSelected() {
         _bulkPendingDelete.value = null
     }
-
-    // --- GRAPH SCREEN STATE ---
-    private val _selectedGraphNodeId = MutableStateFlow<String?>(null)
-    val selectedGraphNodeId = _selectedGraphNodeId.asStateFlow()
-
-    fun selectGraphNode(id: String?) {
-        _selectedGraphNodeId.value = id
-    }
-
-    // Mathematically calculates the total time of a node + ALL descendants
-    fun calculateFamilyTime(nodeId: String): String {
-        val allNotes = sessions.value
-        val descendants = sessionRepository.getDescendantIds(nodeId)
-
-        // Find the parent + all children
-        val familyNodes = allNotes.filter { it.id == nodeId || descendants.contains(it.id) }
-
-        return com.oblutack.timenote.core.formatDuration(familyNodes.sumOf { it.activeSeconds })
-    }
 }

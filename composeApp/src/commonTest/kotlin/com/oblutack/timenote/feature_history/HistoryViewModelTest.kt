@@ -101,17 +101,6 @@ class HistoryViewModelTest {
 
     // --- statistics ---
 
-    @Test fun familyTimeSumsTheNodeAndAllDescendants() = runAppTest {
-        val env = HistoryEnv(this)
-        env.sessions.saveTimenote(testNote("root", activeSeconds = 3_600))
-        env.sessions.saveTimenote(testNote("child", "root", activeSeconds = 1_800))
-        env.sessions.saveTimenote(testNote("grandchild", "child", activeSeconds = 60))
-        env.sessions.saveTimenote(testNote("other", activeSeconds = 9_999))
-
-        assertEquals("01:31:00", env.vm.calculateFamilyTime("root"))
-        assertEquals("00:31:00", env.vm.calculateFamilyTime("child"))
-    }
-
     @Test fun heatmapTotalsActiveSecondsPerDay() = runAppTest {
         val env = HistoryEnv(this)
         backgroundScope.launch { env.vm.heatmapData.collect {} }

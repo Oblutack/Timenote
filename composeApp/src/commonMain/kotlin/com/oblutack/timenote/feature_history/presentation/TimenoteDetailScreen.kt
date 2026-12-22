@@ -109,7 +109,8 @@ fun TimenoteDetailScreen(
     viewModel: HistoryViewModel = historyViewModel(),
     onBranchClick: (parentId: String, waypointId: String) -> Unit = { _, _ -> },
     onTimenoteClick: (String) -> Unit = {},
-    onContinueClick: (String) -> Unit = {}
+    onContinueClick: (String) -> Unit = {},
+    onShowOnGraph: (String) -> Unit = {}
 ) {
     val sessionRepository = LocalAppContainer.current.sessionRepository
     val settingsRepository = LocalAppContainer.current.settingsRepository
@@ -345,6 +346,10 @@ fun TimenoteDetailScreen(
                     TnMenuItem("Duplicate", onClick = {
                         isMenuOpen = false
                         viewModel.duplicateTimenote(timenote.id)?.let(onTimenoteClick)
+                    })
+                    TnMenuItem("Show on graph", onClick = {
+                        isMenuOpen = false
+                        onShowOnGraph(timenote.id)
                     })
                     TnMenuItem("Adjust times", onClick = {
                         isMenuOpen = false
