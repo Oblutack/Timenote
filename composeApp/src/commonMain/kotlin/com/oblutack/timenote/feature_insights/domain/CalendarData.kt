@@ -1,0 +1,126 @@
+package com.oblutack.timenote.feature_insights.domain
+
+import androidx.compose.ui.graphics.Color
+import com.oblutack.timenote.feature_history.domain.Timenote
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+
+/** What the calendar shows is narrowed by one folder and/or one tag (null means all). */
+data class CalendarFilter(val folderId: String? = null, val tagId: String? = null) {
+    val isActive: Boolean get() = folderId != null || tagId != null
+}
+
+/** The live sessions that pass [filter]. */
+fun List<Timenote>.matching(filter: CalendarFilter): List<Timenote> = filter { s ->
+    !s.isDeleted &&
+        (filter.folderId == null || s.folderId == filter.folderId) &&
+        (filter.tagId == null || s.tags.any { it.id == filter.tagId })
+}
+
+/** Seconds of work per day (a session counts for the day it was saved, as everywhere in Insights). */
+fun dayTotals(sessions: List<Timenote>, zone: TimeZone): Map<LocalDate, Int> {
+    val totals = mutableMapOf<LocalDate, Int>()
+    sessions.forEach { if (it.activeSeconds > 0) totals.merge(sessionDay(it, zone), it.activeSeconds, Int::plus) }
+    return totals
+}
+
+/** One colour's share of a day, for the small bar in the month view; a null colour is work without a tag. */
+data class ColorPart(val color: Color?, val seconds: Int)
+
+/** Per day: the work split by the colour of each session's first tag, biggest part first. */
+fun dayColorParts(sessions: List<Timenote>, zone: TimeZone): Map<LocalDate, List<ColorPart>> =
+    sessions.filter { it.activeSeconds > 0 }.groupBy { sessionDay(it, zone) }.mapValues { (_, list) ->
+        list.groupBy { it.tags.firstOrNull()?.id }.map { (_, group) ->
+            ColorPart(group.first().tags.firstOrNull()?.color, group.sumOf { it.activeSeconds })
+        }.sortedByDescending { it.seconds }
+    }
+
+/** The sessions of one day, the latest first. */
+fun sessionsOnDay(sessions: List<Timenote>, day: LocalDate, zone: TimeZone): List<Timenote> =
+    sessions.filter { sessionDay(it, zone) == day }.sortedByDescending { it.createdAt }
+
+/**
+ * Where the shades change: the quartiles of the person's own days with work, so a light-working person still sees
+ * contrast. Three limits make four levels (1 to 4); level 0 is a day without work.
+ */
+fun intensityLimits(totals: Collection<Int>): List<Int> {
+    val values = totals.filter { it > 0 }.sorted()
+    if (values.isEmpty()) return listOf(1, 2, 3)
+    fun at(p: Double) = values[((values.size - 1) * p).toInt()]
+    return listOf(at(0.25), at(0.5), at(0.75))
+}
+
+/** 0 for no work, else 1 to 4 against the [limits] of [intensityLimits]. */
+fun intensityLevel(seconds: Int, limits: List<Int>): Int = when {
+    seconds <= 0 -> 0
+    seconds <= limits[0] -> 1
+    seconds <= limits[1] -> 2
+    seconds <= limits[2] -> 3
+    else -> 4
+}
+
+/** The weeks (Monday first, seven days each) from the week of [first] to the week of [last]. */
+fun weekColumns(first: LocalDate, last: LocalDate): List<List<LocalDate>> {
+    val weeks = mutableListOf<List<LocalDate>>()
+    var start = weekStartOf(first)
+    val end = weekStartOf(last)
+    while (start <= end) {
+        weeks += (0..6).map { start.plus(DatePeriod(days = it)) }
+        start = start.plus(DatePeriod(days = 7))
+    }
+    return weeks
+}
+
+/** How many weeks the year view shows at least: a full year. */
+const val YEAR_WEEKS = 53
+
+/** A calendar month as rows of seven (Monday first); days outside the month are null. */
+fun monthGrid(year: Int, month: Int): List<List<LocalDate?>> {
+    val first = LocalDate(year, month, 1)
+    val next = if (month == 12) LocalDate(year + 1, 1, 1) else LocalDate(year, month + 1, 1)
+    val days = next.toEpochDays() - first.toEpochDays()
+    val cells = MutableList<LocalDate?>(first.dayOfWeek.isoDayNumber - 1) { null }
+    for (i in 0 until days) cells += first.plus(DatePeriod(days = i))
+    while (cells.size % 7 != 0) cells += null
+    return cells.chunked(7)
+}
+
+/** A month's total work, the days it counts (the days of the month up to [today]) and the average per such day. */
+data class MonthSummary(val totalSeconds: Int, val daysCounted: Int, val averageSeconds: Int, val daysWorked: Int)
+
+fun monthSummary(totals: Map<LocalDate, Int>, year: Int, month: Int, today: LocalDate): MonthSummary {
+    val first = LocalDate(year, month, 1)
+    val next = if (month == 12) LocalDate(year + 1, 1, 1) else LocalDate(year, month + 1, 1)
+    val lastDay = next.minus(DatePeriod(days = 1))
+    val counted = when {
+        today < first -> 0
+        today > lastDay -> (next.toEpochDays() - first.toEpochDays())
+        else -> (today.toEpochDays() - first.toEpochDays() + 1)
+    }
+    val inMonth = totals.filterKeys { it in first..lastDay }
+    val total = inMonth.values.sum()
+    return MonthSummary(total, counted, if (counted > 0) total / counted else 0, inMonth.count { it.value > 0 })
+}
+
+/** The month before or after (year, month) as a pair. */
+fun shiftMonth(year: Int, month: Int, by: Int): Pair<Int, Int> {
+    val index = year * 12 + (month - 1) + by
+    return index.floorDiv(12) to index.mod(12) + 1
+}
+
+private val MONTHS = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+
+fun monthName(month: Int): String = MONTHS[month - 1]
+
+/** A short length for a small space: "<1m", "45m", "1.5h", "2h", "12h". */
+fun shortHours(seconds: Int): String {
+    val minutes = seconds.coerceAtLeast(0) / 60
+    if (seconds in 1..59) return "<1m"
+    if (minutes < 60) return "${minutes}m"
+    val tenths = (minutes * 10 + 30) / 60 // hours with one decimal, rounded
+    return if (minutes >= 600 || tenths % 10 == 0) "${(tenths + 5) / 10}h" else "${tenths / 10}.${tenths % 10}h"
+}

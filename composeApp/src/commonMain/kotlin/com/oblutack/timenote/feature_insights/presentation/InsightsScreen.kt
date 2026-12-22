@@ -30,6 +30,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import com.oblutack.timenote.feature_insights.domain.CalendarFilter
+import kotlinx.datetime.LocalDate
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -79,6 +82,12 @@ fun InsightsScreen(onBackClick: () -> Unit, onTimenoteClick: (String) -> Unit) {
     val today = remember { Instant.fromEpochMilliseconds(getCurrentTimeMillis()).toLocalDateTime(zone).date }
     val thisWeek = weekStartOf(today)
     var weeksBack by rememberSaveable { mutableIntStateOf(0) }
+    // 0 week review, 1 year, 2 month; the month shown (as year * 12 + month - 1), the picked day (epoch day) and the filter
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var monthIndex by rememberSaveable { mutableIntStateOf(today.year * 12 + today.monthNumber - 1) }
+    var pickedDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    var filterFolder by rememberSaveable { mutableStateOf<String?>(null) }
+    var filterTag by rememberSaveable { mutableStateOf<String?>(null) }
     val weekStart = thisWeek.minus(DatePeriod(days = 7 * weeksBack))
 
     val review = remember(sessions, folders, weekStart) { weeklyReview(sessions, folders, weekStart, zone) }
@@ -98,6 +107,49 @@ fun InsightsScreen(onBackClick: () -> Unit, onTimenoteClick: (String) -> Unit) {
             }
             Spacer(modifier = Modifier.width(8.dp))
             Text("Insights", color = TextPrimary, fontSize = TnType.Title, fontWeight = FontWeight.Bold)
+        }
+
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(TnShape.Pill).background(SurfaceDark).padding(4.dp)
+        ) {
+            listOf("Week", "Year", "Month").forEachIndexed { index, label ->
+                val selected = tab == index
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(TnShape.Pill)
+                        .background(if (selected) TnTheme.colors.surfaceRaised else Color.Transparent)
+                        .clickable { tab = index }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, color = if (selected) TextPrimary else TextSecondary, fontSize = TnType.Body, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+
+        if (tab != 0) {
+            Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                CalendarContent(
+                    sessions = sessions,
+                    folders = folders,
+                    today = today,
+                    zone = zone,
+                    yearView = tab == 1,
+                    monthYear = monthIndex.floorDiv(12),
+                    monthNumber = monthIndex.mod(12) + 1,
+                    onMonthChange = { y, m -> monthIndex = y * 12 + m - 1 },
+                    onOpenMonth = { y, m -> monthIndex = y * 12 + m - 1; tab = 2 },
+                    selectedDay = pickedDay?.let { LocalDate.fromEpochDays(it.toInt()) },
+                    onSelectDay = { pickedDay = it?.toEpochDays()?.toLong() },
+                    filter = CalendarFilter(filterFolder, filterTag),
+                    onFilterChange = { filterFolder = it.folderId; filterTag = it.tagId },
+                    onTimenoteClick = onTimenoteClick
+                )
+                Spacer(modifier = Modifier.height(32.dp))
+            }
+            return@Column
         }
 
         Column(
