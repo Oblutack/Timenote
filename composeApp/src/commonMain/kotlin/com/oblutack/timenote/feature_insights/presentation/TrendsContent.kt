@@ -28,6 +28,7 @@ import com.oblutack.timenote.feature_insights.domain.MIN_RATED_FOR_TRENDS
 import com.oblutack.timenote.feature_insights.domain.RatingBucket
 import com.oblutack.timenote.feature_insights.domain.milestones
 import com.oblutack.timenote.feature_insights.domain.onThisDay
+import com.oblutack.timenote.feature_insights.domain.energyTrends
 import com.oblutack.timenote.feature_insights.domain.ratingTrends
 import com.oblutack.timenote.ui.theme.DefaultAccentColor
 import com.oblutack.timenote.ui.theme.SurfaceDark
@@ -44,6 +45,7 @@ fun TrendsContent(sessions: List<Timenote>, folders: List<ProjectFolder>, today:
     val memories = remember(sessions, today) { onThisDay(sessions, today, zone) }
     val reached = remember(sessions, folders, today, rules) { milestones(sessions, folders, today, zone, rules) }
     val trends = remember(sessions) { ratingTrends(sessions, zone) }
+    val energy = remember(sessions) { energyTrends(sessions, zone) }
 
     if (memories.isNotEmpty() && shown(ShownItem.InsightsOnThisDay)) {
         TrendCard("On this day") {
@@ -75,6 +77,16 @@ fun TrendsContent(sessions: List<Timenote>, folders: List<ProjectFolder>, today:
     Spacer(modifier = Modifier.height(12.dp))
     }
 
+    // Only for people who note their energy: nothing to show (and no hint) before there are enough sessions with it
+    if (energy != null && shown(ShownItem.InsightsEnergy)) {
+        TrendCard("Energy") {
+            Text("From ${energy.count} sessions where you noted your energy. Average energy at the start, 1 to 5.", color = TextSecondary, fontSize = TnType.Caption)
+            BucketList("Time of day", energy.byTimeOfDay, unit = "\u26A1")
+            if (energy.ratingByEnergy.size >= 2) BucketList("How the session was rated", energy.ratingByEnergy)
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+    }
+
     if (shown(ShownItem.InsightsRatingTrends)) TrendCard("What goes with good sessions") {
         if (trends == null) {
             Text(
@@ -91,7 +103,7 @@ fun TrendsContent(sessions: List<Timenote>, folders: List<ProjectFolder>, today:
 }
 
 @Composable
-private fun BucketList(title: String, buckets: List<RatingBucket>) {
+private fun BucketList(title: String, buckets: List<RatingBucket>, unit: String = "\u2605") {
     if (buckets.isEmpty()) return
     Spacer(modifier = Modifier.height(16.dp))
     Text(title, color = TextSecondary, fontSize = TnType.Caption, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -100,7 +112,7 @@ private fun BucketList(title: String, buckets: List<RatingBucket>) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(b.label, color = if (index == 0) DefaultAccentColor else TextPrimary, fontSize = TnType.Body, fontWeight = if (index == 0) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f), maxLines = 1)
             val avg = (b.average * 10).toInt().let { "${it / 10}.${it % 10}" }
-            Text("$avg \u2605 \u00B7 ${b.count}", color = TextSecondary, fontSize = TnType.Body)
+            Text("$avg $unit \u00B7 ${b.count}", color = TextSecondary, fontSize = TnType.Body)
         }
     }
 }

@@ -34,7 +34,8 @@ fun Timenote.toEntity(updatedAt: Long): TimenoteEntity {
         intention = this.intention,
         intentionOutcome = this.intentionOutcome?.name,
         rating = this.rating,
-        reflection = this.reflection
+        reflection = this.reflection,
+        energy = this.energy
     )
 }
 
@@ -60,7 +61,8 @@ fun TimenoteEntity.toDomain(): Timenote {
         intention = this.intention,
         intentionOutcome = this.intentionOutcome?.let { name -> IntentionOutcome.entries.firstOrNull { it.name == name } },
         rating = this.rating,
-        reflection = this.reflection
+        reflection = this.reflection,
+        energy = this.energy
     )
 }
 

@@ -488,7 +488,7 @@ fun TimenoteDetailScreen(
 
         // What the person said about the session: intention and whether it happened, rating, reflection (tap to change)
         var reviewSheetOpen by remember { mutableStateOf(false) }
-        val hasReview = timenote.intention != null || timenote.rating != null || timenote.reflection != null
+        val hasReview = timenote.intention != null || timenote.rating != null || timenote.reflection != null || timenote.energy != null
         if (!shown(ShownItem.DetailReview)) {
             // hidden in Customize
         } else if (hasReview) {
@@ -511,8 +511,9 @@ fun TimenoteDetailScreen(
             }
         }
         if (reviewSheetOpen) {
-            ReviewSheet(timenote = timenote, onDismiss = { reviewSheetOpen = false }, onSave = { intention, outcome, rating, reflection ->
+            ReviewSheet(timenote = timenote, onDismiss = { reviewSheetOpen = false }, onSave = { intention, outcome, rating, reflection, energy ->
                 sessionRepository.updateTimenoteReview(timenote.id, intention, outcome, rating, reflection)
+                sessionRepository.updateTimenoteEnergy(timenote.id, energy)
                 reviewSheetOpen = false
             })
         }
@@ -1034,12 +1035,13 @@ fun TimenoteDetailScreen(
 private fun ReviewSheet(
     timenote: Timenote,
     onDismiss: () -> Unit,
-    onSave: (String?, IntentionOutcome?, Int?, String?) -> Unit
+    onSave: (String?, IntentionOutcome?, Int?, String?, Int?) -> Unit
 ) {
     var intention by remember { mutableStateOf(timenote.intention ?: "") }
     var outcome by remember { mutableStateOf(timenote.intentionOutcome) }
     var rating by remember { mutableStateOf(timenote.rating) }
     var reflection by remember { mutableStateOf(timenote.reflection ?: "") }
+    var energy by remember { mutableStateOf(timenote.energy) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceDark) {
         Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 32.dp).verticalScroll(rememberScrollState())) {
             Text("How it went", color = TextPrimary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -1056,9 +1058,13 @@ private fun ReviewSheet(
                 onReflection = { reflection = it },
                 fieldBackground = BackgroundDark
             )
+            Spacer(modifier = Modifier.height(16.dp))
+            Text("Energy at the start", color = TextSecondary, fontSize = TnType.Caption)
+            Spacer(modifier = Modifier.height(6.dp))
+            com.oblutack.timenote.ui.components.EnergyPicker(level = energy, onPick = { energy = if (energy == it) null else it })
             Spacer(modifier = Modifier.height(24.dp))
             androidx.compose.material3.Button(
-                onClick = { onSave(intention, outcome, rating, reflection) },
+                onClick = { onSave(intention, outcome, rating, reflection, energy) },
                 modifier = Modifier.fillMaxWidth(),
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = TnTheme.colors.accent, contentColor = TnTheme.colors.onAccent)
             ) { Text("Save") }

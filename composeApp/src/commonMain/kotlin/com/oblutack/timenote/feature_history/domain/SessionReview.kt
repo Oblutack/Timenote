@@ -11,6 +11,18 @@ enum class IntentionOutcome(val displayName: String) {
 /** The highest "How did it go?" rating. */
 const val MAX_RATING = 5
 
+/** The highest energy level: 1 drained to 5 great. */
+const val MAX_ENERGY = 5
+
+/** One word for an energy level, for screens and for screen readers. */
+fun energyWord(level: Int): String = when (level.coerceIn(1, MAX_ENERGY)) {
+    1 -> "Drained"
+    2 -> "Low"
+    3 -> "Okay"
+    4 -> "Good"
+    else -> "Great"
+}
+
 /** "★★★★☆" for a rating (out of range values are held to 0..[MAX_RATING]). */
 fun ratingStars(rating: Int): String {
     val r = rating.coerceIn(0, MAX_RATING)
@@ -26,5 +38,6 @@ fun reviewLines(note: Timenote): List<String> = buildList {
         add("Intention: $intention" + (note.intentionOutcome?.let { " \u2014 ${it.displayName}" } ?: ""))
     }
     note.rating?.let { add("Rating: ${ratingStars(it)}") }
+    note.energy?.let { add("Energy: ${energyWord(it)} ($it of $MAX_ENERGY)") }
     note.reflection.orNullIfBlank()?.let { add("Reflection: $it") }
 }

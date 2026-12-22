@@ -1750,6 +1750,46 @@ class TimerViewModelTest {
         }
     }
 
+    // --- energy (I11) ---
+
+    @Test fun theEnergyPickedBeforeStartingIsSavedWithTheSessionAndNotCarriedOver() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.SetEnergy(4))
+            vm.onAction(TimerAction.Start)
+            advance(5_000)
+            assertEquals(4, state.energy, "starting keeps it")
+            endAndSave()
+            assertEquals(4, sessions.timenotes.value.single().energy)
+            assertNull(state.energy, "the next session asks again")
+        }
+    }
+
+    @Test fun pickingTheChosenEnergyAgainClearsItAndAnOutOfRangeLevelIsIgnored() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.SetEnergy(2))
+            vm.onAction(TimerAction.SetEnergy(2))
+            assertNull(state.energy)
+            vm.onAction(TimerAction.SetEnergy(9))
+            assertNull(state.energy)
+            endAndSave()
+            assertNull(sessions.timenotes.value.single().energy, "no energy picked: none stored")
+        }
+    }
+
+    @Test fun theEnergySurvivesTheAppBeingKilledAndDiscardingDropsIt() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.SetEnergy(5))
+            vm.onAction(TimerAction.Start)
+            runCurrent()
+            val backup = settings.activeSessionBackupFlow.first()
+            assertTrue(backup != null && backup.contains("\"energy\":5"), backup)
+            advance(1_000)
+            vm.onAction(TimerAction.End)
+            vm.onAction(TimerAction.DiscardSession)
+            assertNull(state.energy)
+        }
+    }
+
     // --- break coach (C13) ---
 
     @Test fun aBreakAfterShortWorkIsFiveMinutesAndAsksForTheNoteAtItsEnd() = runAppTest {

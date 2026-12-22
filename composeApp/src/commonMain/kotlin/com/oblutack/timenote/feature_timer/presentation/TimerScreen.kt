@@ -371,6 +371,13 @@ fun TimerScreen(
             SessionSummaryRow(state = state, onClick = { showSessionSheet = true })
         }
 
+        // Idle, if asked for in Settings: how energetic the person feels, one optional tap before Start
+        val askEnergy by settingsRepository.askEnergyFlow.collectAsState(initial = false)
+        if (isIdle && askEnergy && !typingANote) {
+            Spacer(modifier = Modifier.height(12.dp))
+            com.oblutack.timenote.ui.components.EnergyPicker(level = state.energy, onPick = { viewModel.onAction(TimerAction.SetEnergy(it)) })
+        }
+
         Spacer(modifier = Modifier.height(12.dp))
 
         Row(

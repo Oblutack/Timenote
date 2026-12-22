@@ -5,6 +5,7 @@ import com.oblutack.timenote.data.database.FieldNames
 import com.oblutack.timenote.data.database.SyncKind
 import com.oblutack.timenote.data.repository.SessionRepository
 import com.oblutack.timenote.feature_history.domain.IntentionOutcome
+import com.oblutack.timenote.feature_history.domain.energyWord
 import com.oblutack.timenote.feature_history.domain.orNullIfBlank
 import com.oblutack.timenote.feature_history.domain.ratingStars
 import com.oblutack.timenote.feature_history.domain.reviewLines
@@ -99,5 +100,39 @@ class SessionReviewTest {
         repo.updateTimenoteReview("a", "", null, null, " ")
         val saved = repo.getTimenoteById("a")!!
         assertTrue(saved.intention == null && saved.intentionOutcome == null && saved.rating == null && saved.reflection == null)
+    }
+
+    // --- energy ---
+
+    @Test fun energyHasAWordAndShowsInTheReviewLines() {
+        assertEquals(listOf("Drained", "Low", "Okay", "Good", "Great"), (1..5).map { energyWord(it) })
+        assertEquals("Great", energyWord(9), "out of range is held to the ends")
+        assertEquals(listOf("Energy: Good (4 of 5)"), reviewLines(testNote("a").copy(energy = 4)))
+    }
+
+    @Test fun energyIsSetClearedAndStampedOnlyWhenItChanges() = runAppTest {
+        val dao = FakeTimenoteDao()
+        val repo = repo(dao)
+        repo.saveTimenote(testNote("a"))
+        clock = 20_000L
+        repo.updateTimenoteEnergy("a", 4)
+        assertEquals(4, repo.getTimenoteById("a")!!.energy)
+        assertEquals(20_000L, dao.version("a", FieldNames.ENERGY)!!.updatedAt)
+
+        clock = 30_000L
+        repo.updateTimenoteEnergy("a", 4)
+        assertEquals(20_000L, dao.version("a", FieldNames.ENERGY)!!.updatedAt, "the same level again changes nothing")
+
+        repo.updateTimenoteEnergy("a", 9)
+        assertNull(repo.getTimenoteById("a")!!.energy, "a level out of range clears it")
+        assertEquals(30_000L, dao.version("a", FieldNames.ENERGY)!!.updatedAt)
+    }
+
+    @Test fun aSavedSessionStampsItsEnergyLikeEveryOtherField() = runAppTest {
+        val dao = FakeTimenoteDao()
+        val repo = repo(dao)
+        repo.saveTimenote(testNote("a").copy(energy = 3))
+        assertEquals(3, repo.getTimenoteById("a")!!.energy)
+        assertEquals(10_000L, dao.version("a", FieldNames.ENERGY)!!.updatedAt)
     }
 }

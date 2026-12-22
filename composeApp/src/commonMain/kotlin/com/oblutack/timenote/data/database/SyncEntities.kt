@@ -101,6 +101,7 @@ object FieldNames {
     const val INTENTION_OUTCOME = "intentionOutcome"
     const val RATING = "rating"
     const val REFLECTION = "reflection"
+    const val ENERGY = "energy"
     const val NAME = "name"
     const val COLOR = "color"
 
@@ -110,7 +111,7 @@ object FieldNames {
     /** Membership of a voice memo (by file name) in a note. */
     fun voice(ref: String) = "voice:$ref"
 
-    val NOTE_ALL = listOf(TITLE, DESCRIPTION, FOLDER_ID, IS_PINNED, DELETED_AT, PARENT_ID, PARENT_WAYPOINT_ID, CONTINUES_ID, INTENTION, INTENTION_OUTCOME, RATING, REFLECTION)
+    val NOTE_ALL = listOf(TITLE, DESCRIPTION, FOLDER_ID, IS_PINNED, DELETED_AT, PARENT_ID, PARENT_WAYPOINT_ID, CONTINUES_ID, INTENTION, INTENTION_OUTCOME, RATING, REFLECTION, ENERGY)
     val FOLDER_ALL = listOf(NAME, DESCRIPTION, COLOR, IS_PINNED, DELETED_AT)
     val TAG_ALL = listOf(NAME, DESCRIPTION, COLOR, DELETED_AT)
 }

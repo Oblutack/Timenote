@@ -190,6 +190,18 @@ class SyncMapperTest {
         assertEquals("Slow start", back.reflection)
     }
 
+    @Test fun theEnergyOfASessionTravelsThroughTheSyncFileAndIsAbsentWhenUnset() {
+        val note = fullNote().copy(energy = 2)
+        val sync = stamped(note).toSync(emptyList(), "dev")
+        assertEquals(2, sync.fields.energy.value)
+        assertEquals(2, sync.toEntity(lookup).first.toDomain().energy)
+        val stampedUnset = stamped(fullNote()).toSync(emptyList(), "dev")
+        val unset = stampedUnset.copy(fields = stampedUnset.fields.copy(energy = com.oblutack.timenote.sync.SyncField(null, 0L, "")))
+        val text = com.oblutack.timenote.sync.SyncJson.encodeToString(unset)
+        assertTrue("energy" !in text, "a file written before energy existed has no energy in it, and reads as unset")
+        assertNull(com.oblutack.timenote.sync.SyncJson.decodeFromString<com.oblutack.timenote.sync.SyncNote>(text).fields.energy.value)
+    }
+
     @Test fun aSyncFileWithoutAReviewIsUnchangedAndStillReads() {
         val sync = stamped(fullNote()).toSync(emptyList(), "dev")
         val unset = sync.fields.copy(

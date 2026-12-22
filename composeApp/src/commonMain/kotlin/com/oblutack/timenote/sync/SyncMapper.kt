@@ -89,7 +89,8 @@ fun TimenoteEntity.toSync(versions: List<FieldVersionEntity>, deviceId: String):
             intention = stamps.field(FieldNames.INTENTION, intention),
             intentionOutcome = stamps.field(FieldNames.INTENTION_OUTCOME, intentionOutcome),
             rating = stamps.field(FieldNames.RATING, rating),
-            reflection = stamps.field(FieldNames.REFLECTION, reflection)
+            reflection = stamps.field(FieldNames.REFLECTION, reflection),
+            energy = stamps.field(FieldNames.ENERGY, energy)
         ),
         tags = tags,
         voiceNotes = voiceNotes,
@@ -147,6 +148,7 @@ fun SyncNote.toEntity(tagLookup: (String) -> TimenoteFolder?): Pair<TimenoteEnti
         fields.intentionOutcome.let { add(FieldNames.INTENTION_OUTCOME, it.t, it.d) }
         fields.rating.let { add(FieldNames.RATING, it.t, it.d) }
         fields.reflection.let { add(FieldNames.REFLECTION, it.t, it.d) }
+        fields.energy.let { add(FieldNames.ENERGY, it.t, it.d) }
         tags.forEach { (tagId, e) -> add(FieldNames.tag(tagId), e.t, e.d, e.present) }
         voiceNotes.forEach { (name, e) -> add(FieldNames.voice(name), e.t, e.d, e.present) }
     }
@@ -172,6 +174,7 @@ fun SyncNote.toEntity(tagLookup: (String) -> TimenoteFolder?): Pair<TimenoteEnti
         intentionOutcome = fields.intentionOutcome.value,
         rating = fields.rating.value,
         reflection = fields.reflection.value,
+        energy = fields.energy.value,
         isPinned = fields.isPinned.value,
         isDeleted = deletedAt != null,
         deletedAt = deletedAt,

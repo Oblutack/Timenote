@@ -67,7 +67,9 @@ data class Timenote(
     val intention: String? = null,
     val intentionOutcome: IntentionOutcome? = null,
     val rating: Int? = null,
-    val reflection: String? = null
+    val reflection: String? = null,
+    /** How energetic the person felt when the session began (1 to 5), if they said. */
+    val energy: Int? = null
 )
 
 val mockFolders = listOf(

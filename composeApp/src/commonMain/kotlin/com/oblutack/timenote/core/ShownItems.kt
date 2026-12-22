@@ -25,6 +25,7 @@ enum class ShownItem(val key: String, val group: ShownGroup, val label: String, 
     InsightsMarked("insights_marked", ShownGroup.Insights, "Ideas and blockers"),
     InsightsOnThisDay("insights_on_this_day", ShownGroup.Insights, "On this day", "Trends tab"),
     InsightsMilestones("insights_milestones", ShownGroup.Insights, "Milestones", "Trends tab"),
+    InsightsEnergy("insights_energy", ShownGroup.Insights, "Energy", "Trends tab; only when you note your energy"),
     InsightsRatingTrends("insights_rating_trends", ShownGroup.Insights, "What goes with good sessions", "Trends tab"),
 
     HistoryStrip("history_strip", ShownGroup.History, "Last 14 days strip"),

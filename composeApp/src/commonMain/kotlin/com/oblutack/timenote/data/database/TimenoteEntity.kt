@@ -31,5 +31,7 @@ data class TimenoteEntity(
     val intention: String? = null,
     val intentionOutcome: String? = null,
     val rating: Int? = null,
-    val reflection: String? = null
+    val reflection: String? = null,
+    /** How energetic the person felt at the start, 1 to 5. Optional. */
+    val energy: Int? = null
 )

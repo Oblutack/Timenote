@@ -33,6 +33,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     private val ENABLE_HAPTICS = booleanPreferencesKey("enable_haptics")
     private val SESSION_ON_LOCK_SCREEN = booleanPreferencesKey("session_on_lock_screen")
     private val BREAK_COACH = booleanPreferencesKey("break_coach")
+    private val ASK_ENERGY = booleanPreferencesKey("ask_energy")
     private val APP_LOCK = booleanPreferencesKey("app_lock")
     private val HIDDEN_ITEMS = stringSetPreferencesKey("hidden_items")
     private val SAVED_SEARCHES = stringPreferencesKey("saved_searches")
@@ -296,6 +297,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     val breakCoachFlow: Flow<Boolean>
         get() = dataStore.data.catch { emit(emptyPreferences()) }.map { it[BREAK_COACH] ?: true }
 
+    /** Ask how energetic the person feels before a session starts (off by default). */
+    val askEnergyFlow: Flow<Boolean>
+        get() = dataStore.data.catch { emit(emptyPreferences()) }.map { it[ASK_ENERGY] ?: false }
+
     /** One short suggestion on the break screen (on by default; only matters while the break coach is on). */
     val breakSuggestionsFlow: Flow<Boolean>
         get() = dataStore.data.catch { emit(emptyPreferences()) }.map { it[BREAK_SUGGESTIONS] ?: true }
@@ -394,6 +399,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     suspend fun setAppLock(enabled: Boolean) { dataStore.edit { it[APP_LOCK] = enabled } }
 
     suspend fun setBreakCoach(enabled: Boolean) { dataStore.edit { it[BREAK_COACH] = enabled } }
+
+    suspend fun setAskEnergy(enabled: Boolean) { dataStore.edit { it[ASK_ENERGY] = enabled } }
 
     suspend fun setBreakSuggestions(enabled: Boolean) { dataStore.edit { it[BREAK_SUGGESTIONS] = enabled } }
 

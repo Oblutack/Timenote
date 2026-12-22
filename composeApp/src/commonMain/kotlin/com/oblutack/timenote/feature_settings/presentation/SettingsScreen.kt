@@ -336,6 +336,29 @@ fun SettingsScreen(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
+        val askEnergy by viewModel.askEnergy.collectAsState()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(TnShape.Card)
+                .background(SurfaceDark)
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+                Text("Ask about my energy", color = TextPrimary, fontSize = TnType.BodyLarge)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text("Before a session: one tap, 1 to 5, how energetic you feel. Insights then show when you start with the most energy.", color = TextSecondary, fontSize = TnType.Caption)
+            }
+            Switch(
+                checked = askEnergy,
+                onCheckedChange = { viewModel.setAskEnergy(it) },
+                colors = SwitchDefaults.colors(checkedThumbColor = TnTheme.colors.onAccent, checkedTrackColor = DefaultAccentColor)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
         StreakRulesCard(
             rules = viewModel.streakRules.collectAsState().value,
             onMinMinutes = viewModel::setStreakMinMinutes,

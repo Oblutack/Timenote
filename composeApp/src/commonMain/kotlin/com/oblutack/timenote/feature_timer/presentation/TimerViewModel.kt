@@ -20,6 +20,7 @@ import com.oblutack.timenote.feature_timer.domain.ContinueChip
 import com.oblutack.timenote.feature_timer.domain.blockRemainingMillis
 import com.oblutack.timenote.feature_timer.domain.cleanFocusBlockMinutes
 import com.oblutack.timenote.feature_history.domain.IntentionOutcome
+import com.oblutack.timenote.feature_history.domain.MAX_ENERGY
 import com.oblutack.timenote.feature_history.domain.MAX_RATING
 import com.oblutack.timenote.feature_history.domain.orNullIfBlank
 import com.oblutack.timenote.feature_timer.domain.continueChips
@@ -128,6 +129,8 @@ data class TimerState(
     val activeSeconds: Long = 0,
     /** "What do I want to get done?": typed before starting (or during), saved with the session. */
     val intention: String = "",
+    /** How energetic the person feels at the start (1 to 5), picked before the session; saved with it. */
+    val energy: Int? = null,
     /** The answers on the summary: did the intention happen, the 1 to 5 rating, one line of reflection. */
     val reviewOutcome: IntentionOutcome? = null,
     val reviewRating: Int? = null,
@@ -344,6 +347,7 @@ class TimerViewModel(
                             continuesId = backup.continuesTimenoteId,
                             carriedDescription = backup.description,
                             intention = backup.intention,
+                            energy = backup.energy,
                             targetMinutes = backup.targetMinutes,
                             blockReached = backup.targetMinutes != null &&
                                 blockRemainingMillis(backup.targetMinutes, clock.activeMillis(now())) <= 0L
@@ -419,6 +423,7 @@ class TimerViewModel(
             is TimerAction.SaveNote -> saveNote()
             is TimerAction.SetFocusTarget -> setFocusTarget(action.minutes)
             is TimerAction.UpdateIntention -> { _state.update { it.copy(intention = action.text) }; backupCurrentState() }
+            is TimerAction.SetEnergy -> { _state.update { it.copy(energy = if (it.energy == action.level) null else action.level.takeIf { l -> l in 1..MAX_ENERGY }) }; backupCurrentState() }
             is TimerAction.SetReviewOutcome -> _state.update { it.copy(reviewOutcome = if (it.reviewOutcome == action.outcome) null else action.outcome) }
             is TimerAction.SetReviewRating -> _state.update { it.copy(reviewRating = if (it.reviewRating == action.rating) null else action.rating) }
             is TimerAction.UpdateReviewReflection -> _state.update { it.copy(reviewReflection = action.text) }
@@ -601,6 +606,7 @@ class TimerViewModel(
                     continuesTitle = it.continuesTitle,
                     carriedDescription = it.carriedDescription,
                     intention = it.intention,
+                    energy = it.energy,
                     targetMinutes = it.targetMinutes,
                     continueChips = it.continueChips
                 )
@@ -786,6 +792,7 @@ class TimerViewModel(
             continuesTitle = null,
             carriedDescription = "",
             intention = "",
+            energy = null,
             targetMinutes = null,
             blockReached = false,
             reviewOutcome = null,
@@ -829,7 +836,8 @@ class TimerViewModel(
             intention = intention,
             intentionOutcome = _state.value.reviewOutcome.takeIf { intention != null },
             rating = _state.value.reviewRating?.takeIf { it in 1..MAX_RATING },
-            reflection = _state.value.reviewReflection.orNullIfBlank()
+            reflection = _state.value.reviewReflection.orNullIfBlank(),
+            energy = _state.value.energy?.takeIf { it in 1..MAX_ENERGY }
         )
 
         sessionRepository.saveTimenote(newTimenote)
@@ -850,6 +858,7 @@ class TimerViewModel(
             continuesTitle = null,
             carriedDescription = "",
             intention = "",
+            energy = null,
             targetMinutes = null,
             blockReached = false,
             reviewOutcome = null,
@@ -1205,7 +1214,8 @@ class TimerViewModel(
             continuesTimenoteId = _state.value.continuesId,
             description = _state.value.carriedDescription,
             intention = _state.value.intention,
-            targetMinutes = _state.value.targetMinutes
+            targetMinutes = _state.value.targetMinutes,
+            energy = _state.value.energy
         )
         val json = jsonParser.encodeToString(backup) // <-- USES NEW PARSER
         viewModelScope.launch { settingsRepository.saveActiveSession(json) }
@@ -1231,6 +1241,8 @@ sealed class TimerAction {
     /** Picks the focus block length (minutes) before or during a session; picking the chosen one again, or null, clears it. */
     data class SetFocusTarget(val minutes: Int?) : TimerAction()
     data class UpdateIntention(val text: String) : TimerAction()
+    /** Picks the 1 to 5 energy level before the session; tapping the chosen one again clears it. */
+    data class SetEnergy(val level: Int) : TimerAction()
     /** Picks the answer to "Did you?"; picking the chosen one again clears it. */
     data class SetReviewOutcome(val outcome: IntentionOutcome) : TimerAction()
     /** Picks the 1 to 5 rating; tapping the chosen one again clears it. */

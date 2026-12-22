@@ -50,6 +50,9 @@ class SettingsViewModel(private val settingsRepository: SettingsRepository) : Vi
     val breakSuggestions = settingsRepository.breakSuggestionsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
+    val askEnergy = settingsRepository.askEnergyFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
     val streakRules = settingsRepository.streakRulesFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), com.oblutack.timenote.core.StreakRules())
 
@@ -69,6 +72,7 @@ class SettingsViewModel(private val settingsRepository: SettingsRepository) : Vi
 
     fun setAppLock(enabled: Boolean) { viewModelScope.launch { settingsRepository.setAppLock(enabled) } }
 
+    fun setAskEnergy(enabled: Boolean) { viewModelScope.launch { settingsRepository.setAskEnergy(enabled) } }
     fun setBreakCoach(enabled: Boolean) { viewModelScope.launch { settingsRepository.setBreakCoach(enabled) } }
 
     fun setBreakSuggestions(enabled: Boolean) { viewModelScope.launch { settingsRepository.setBreakSuggestions(enabled) } }

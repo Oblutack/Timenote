@@ -1,7 +1,9 @@
 package com.oblutack.timenote.feature_insights
 
 import com.oblutack.timenote.feature_history.domain.Timenote
+import com.oblutack.timenote.feature_insights.domain.MIN_ENERGY_FOR_TRENDS
 import com.oblutack.timenote.feature_insights.domain.MIN_RATED_FOR_TRENDS
+import com.oblutack.timenote.feature_insights.domain.energyTrends
 import com.oblutack.timenote.feature_insights.domain.milestones
 import com.oblutack.timenote.feature_insights.domain.onThisDay
 import com.oblutack.timenote.feature_insights.domain.ratingTrends
@@ -75,5 +77,26 @@ class TrendsTest {
         assertEquals(listOf("deep", "admin"), t.byTag.map { it.label })
         assertEquals("1 to 2 hours", t.byLength.first().label)
         assertTrue(t.byLength.none { it.label == "30 to 60 min" }, "a single session is not a bucket")
+    }
+
+    private fun e(id: String, day: Int, hour: Int, energy: Int?, rating: Int? = null) = s(id, 2026, 10, day, 30, hour = hour, rating = rating).copy(energy = energy)
+
+    @Test fun energyTrendsNeedEnoughSessionsWithAnEnergyLevel() {
+        assertNull(energyTrends((1 until MIN_ENERGY_FOR_TRENDS).map { e("x$it", it, 9, 4) }, zone))
+        assertNull(energyTrends((1..10).map { e("n$it", it, 9, null) }, zone))
+    }
+
+    @Test fun energyTrendsAverageByTimeOfDayAndRelateItToRatings() {
+        val list = listOf(
+            e("m1", 1, 9, 5, rating = 5), e("m2", 2, 9, 4, rating = 4),     // started 08:30: mornings
+            e("n1", 3, 23, 1, rating = 2), e("n2", 4, 23, 2, rating = 3),   // started 22:30: nights
+            e("a1", 5, 15, 3, rating = 4)
+        )
+        val t = energyTrends(list, zone)!!
+        assertEquals(5, t.count)
+        assertEquals(listOf("Mornings", "Nights"), t.byTimeOfDay.map { it.label }, "best average first, a bucket needs two sessions")
+        assertEquals(4.5, t.byTimeOfDay.first().average)
+        assertEquals(listOf("Low energy", "High energy"), t.ratingByEnergy.map { it.label }, "low to high; one session is not a bucket")
+        assertEquals(2.5, t.ratingByEnergy.first().average)
     }
 }

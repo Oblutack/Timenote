@@ -77,7 +77,11 @@ data class SyncNoteFields(
     val rating: SyncField<Int?> = SyncField(null, 0L, ""),
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val reflection: SyncField<String?> = SyncField(null, 0L, "")
+    val reflection: SyncField<String?> = SyncField(null, 0L, ""),
+    /** How energetic the person felt at the start (1 to 5). Unset in older files. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val energy: SyncField<Int?> = SyncField(null, 0L, "")
 )
 
 @Serializable

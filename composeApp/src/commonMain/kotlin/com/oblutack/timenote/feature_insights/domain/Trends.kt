@@ -103,3 +103,30 @@ fun ratingTrends(sessions: List<Timenote>, zone: TimeZone): RatingTrends? {
     val byTag = rated.flatMap { s -> s.tags.map { it.name to s.rating!! } }.toBuckets()
     return RatingTrends(byTime, byLength, byTag, rated.size)
 }
+
+// ---------- Energy (I11) ----------
+
+/** Energy at the start by time of day, and how the sessions started at each energy level were rated. */
+data class EnergyTrends(val byTimeOfDay: List<RatingBucket>, val ratingByEnergy: List<RatingBucket>, val count: Int)
+
+/** Fewest sessions with an energy level before the energy card shows anything. */
+const val MIN_ENERGY_FOR_TRENDS = 5
+
+internal fun energyGroup(level: Int): String = when {
+    level <= 2 -> "Low energy"
+    level == 3 -> "Okay energy"
+    else -> "High energy"
+}
+
+/** When the person starts with the most energy, and whether more energy goes with better sessions; null until enough sessions have an energy level. */
+fun energyTrends(sessions: List<Timenote>, zone: TimeZone): EnergyTrends? {
+    val withEnergy = sessions.filter { !it.isDeleted && it.energy != null && it.activeSeconds > 0 }
+    if (withEnergy.size < MIN_ENERGY_FOR_TRENDS) return null
+    val byTime = withEnergy.map { s ->
+        val startMillis = s.createdAt - (s.activeSeconds + s.pauseSeconds) * 1000L
+        timeOfDay(Instant.fromEpochMilliseconds(startMillis).toLocalDateTime(zone).hour) to s.energy!!
+    }.toBuckets()
+    val byLevel = withEnergy.filter { it.rating != null }.map { energyGroup(it.energy!!) to it.rating!! }.toBuckets()
+        .sortedBy { listOf("Low energy", "Okay energy", "High energy").indexOf(it.label) }
+    return EnergyTrends(byTime, byLevel, withEnergy.size)
+}

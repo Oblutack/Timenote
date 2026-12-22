@@ -68,6 +68,8 @@ class FakeTimenoteDao : TimenoteDao {
         updateNote(id) { it.copy(description = description, updatedAt = updatedAt) }
     override suspend fun updateTimenoteReview(id: String, intention: String?, outcome: String?, rating: Int?, reflection: String?, updatedAt: Long) =
         updateNote(id) { it.copy(intention = intention, intentionOutcome = outcome, rating = rating, reflection = reflection, updatedAt = updatedAt) }
+    override suspend fun updateTimenoteEnergy(id: String, energy: Int?, updatedAt: Long) =
+        updateNote(id) { it.copy(energy = energy, updatedAt = updatedAt) }
     override suspend fun updateTimenoteFolder(id: String, folderId: String?, updatedAt: Long) =
         updateNote(id) { it.copy(folderId = folderId, updatedAt = updatedAt) }
     override suspend fun updateTimenoteTags(id: String, tagsJson: String, updatedAt: Long) =

@@ -15,6 +15,7 @@ import com.oblutack.timenote.data.database.toEntity
 import com.oblutack.timenote.feature_history.domain.ProjectFolder
 import com.oblutack.timenote.feature_history.domain.Timenote
 import com.oblutack.timenote.feature_history.domain.IntentionOutcome
+import com.oblutack.timenote.feature_history.domain.MAX_ENERGY
 import com.oblutack.timenote.feature_history.domain.MAX_RATING
 import com.oblutack.timenote.feature_history.domain.orNullIfBlank
 import com.oblutack.timenote.feature_history.domain.TimenoteFolder
@@ -263,6 +264,18 @@ class SessionRepository(
                 if (before.reflection != newReflection) add(FieldNames.REFLECTION)
             }
             if (changed.isNotEmpty()) stamp(SyncKind.NOTE, timenoteId, time, changed)
+        }
+    }
+
+    /** Sets how energetic the person felt at the start (1 to 5); anything else clears it. */
+    fun updateTimenoteEnergy(timenoteId: String, energy: Int?) {
+        write {
+            val time = now()
+            val before = getTimenoteById(timenoteId) ?: return@write
+            val newEnergy = energy?.takeIf { it in 1..MAX_ENERGY }
+            if (before.energy == newEnergy) return@write
+            dao.updateTimenoteEnergy(timenoteId, newEnergy, time)
+            stamp(SyncKind.NOTE, timenoteId, time, listOf(FieldNames.ENERGY))
         }
     }
 

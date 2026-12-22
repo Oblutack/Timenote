@@ -2,7 +2,7 @@ package com.oblutack.timenote.core
 
 /** What the app knows about itself, for the About section and for bug reports. Built by each platform. */
 data class AppInfo(
-    /** "1.1.0" */
+    /** "2.0.0" */
     val versionName: String = "",
     /** "Android 16 (API 36) · Google Pixel 8" */
     val platformSummary: String = ""
