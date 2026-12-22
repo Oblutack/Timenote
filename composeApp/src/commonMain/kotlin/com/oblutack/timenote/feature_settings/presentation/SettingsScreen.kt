@@ -1,5 +1,12 @@
 package com.oblutack.timenote.feature_settings.presentation
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.material.icons.filled.SettingsBackupRestore
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.SaveAlt
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
@@ -56,7 +63,6 @@ import com.oblutack.timenote.core.describeLastBackup
 import com.oblutack.timenote.getCurrentTimeMillis
 import com.oblutack.timenote.di.settingsViewModel
 import com.oblutack.timenote.di.LocalAppContainer
-import androidx.compose.material.icons.filled.Share
 import com.oblutack.timenote.backup.BackupStatus
 import com.oblutack.timenote.backup.rememberBackupLauncher
 import com.oblutack.timenote.drive.DriveDebugPanel
@@ -96,7 +102,7 @@ fun SettingsScreen(
     var isLicensesOpen by remember { mutableStateOf(false) }
 
     val blurRadius by androidx.compose.animation.core.animateDpAsState(
-        targetValue = if (enableBlur && (isColorPickerOpen || isHelpSheetOpen)) 16.dp else 0.dp, // <-- ADDED isHelpSheetOpen
+        targetValue = if (enableBlur && (isColorPickerOpen || isHelpSheetOpen)) 16.dp else 0.dp,
         animationSpec = androidx.compose.animation.core.tween(durationMillis = 300, easing = FastOutSlowInEasing),
         label = "SettingsBlur"
     )
@@ -136,7 +142,7 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text("Show or hide parts of Insights, History, the timer and the session details.", color = TextSecondary, fontSize = TnType.Caption)
             }
-            Text("\u203A", color = TextSecondary, fontSize = TnType.Title)
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = TextSecondary)
         }
         Spacer(modifier = Modifier.height(32.dp))
 
@@ -151,235 +157,93 @@ fun SettingsScreen(
             dynamicColorsAvailable = LocalPlatformTheme.current.supportsDynamicColors
         )
 
-        // --- PREFERENCES ---
-        Text("TIMELINE APPEARANCE", color = TextSecondary, fontSize = TnType.Caption, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(TnShape.Card)
-                .background(SurfaceDark)
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text("Monochrome Start/End Nodes", color = TextPrimary, fontSize = TnType.BodyLarge)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("Forces start/end nodes to be white/gray.", color = TextSecondary, fontSize = TnType.Caption)
-            }
-            Switch(
-                checked = useMonochromeNodes,
-                onCheckedChange = { viewModel.toggleMonochromeNodes(it) },
-                colors = SwitchDefaults.colors(checkedThumbColor = TnTheme.colors.onAccent, checkedTrackColor = DefaultAccentColor)
-            )
-        }
-
+        SwitchRow(
+            "Monochrome start and end dots", "On a session's timeline, the first and last dot are white or grey instead of coloured.",
+            checked = useMonochromeNodes, onCheckedChange = viewModel::toggleMonochromeNodes
+        )
         Spacer(modifier = Modifier.height(12.dp))
+        SwitchRow(
+            "Background blur", "Blurs the screen behind an open menu or sheet.",
+            checked = enableBackgroundBlur, onCheckedChange = viewModel::toggleBackgroundBlur
+        )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(TnShape.Card)
-                .background(SurfaceDark)
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f).padding(end = 16.dp)) {
-                Text("Dynamic Background Blur", color = TextPrimary, fontSize = TnType.BodyLarge)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("Smoothly blurs the app background when menus open.", color = TextSecondary, fontSize = TnType.Caption)
-            }
-            Switch(
-                checked = enableBackgroundBlur,
-                onCheckedChange = { viewModel.toggleBackgroundBlur(it) },
-                colors = SwitchDefaults.colors(checkedThumbColor = TnTheme.colors.onAccent, checkedTrackColor = DefaultAccentColor)
-            )
-        }
+        Spacer(modifier = Modifier.height(32.dp))
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(TnShape.Card)
-                .background(SurfaceDark)
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Haptic Feedback", color = TextPrimary, fontSize = TnType.BodyLarge)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("Vibrate on button presses and timer actions.", color = TextSecondary, fontSize = TnType.Caption)
-            }
-            Switch(
-                checked = enableHaptics,
-                onCheckedChange = { viewModel.toggleHaptics(it) },
-                colors = SwitchDefaults.colors(checkedThumbColor = TnTheme.colors.onAccent, checkedTrackColor = DefaultAccentColor)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // --- SESSION NOTIFICATION ON THE LOCK SCREEN ---
-        val showOnLockScreen by viewModel.showSessionOnLockScreen.collectAsState()
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(TnShape.Card)
-                .background(SurfaceDark)
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Session details on the lock screen", color = TextPrimary, fontSize = TnType.BodyLarge)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("Off: a locked phone only says a session is running, without its title.", color = TextSecondary, fontSize = TnType.Caption)
-            }
-            Switch(
-                checked = showOnLockScreen,
-                onCheckedChange = { viewModel.setShowSessionOnLockScreen(it) },
-                colors = SwitchDefaults.colors(checkedThumbColor = TnTheme.colors.onAccent, checkedTrackColor = DefaultAccentColor)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // --- APP LOCK ---
-        val appLock by viewModel.appLock.collectAsState()
-        val locker = com.oblutack.timenote.core.LocalAppLocker.current
-        var lockNotice by remember { mutableStateOf<String?>(null) }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(TnShape.Card)
-                .background(SurfaceDark)
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
-                Text("App lock", color = TextPrimary, fontSize = TnType.BodyLarge)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    lockNotice ?: "Opening Timenote asks for your fingerprint, face or screen lock, after the app was out of sight for a minute. A running session keeps running.",
-                    color = if (lockNotice != null) TnTheme.colors.danger else TextSecondary,
-                    fontSize = TnType.Caption
-                )
-            }
-            Switch(
-                checked = appLock,
-                onCheckedChange = { want ->
-                    lockNotice = null
-                    if (want && !locker.isAvailable()) {
-                        lockNotice = "Set a screen lock (PIN, pattern, fingerprint or face) on your phone first."
-                    } else {
-                        // turning it on or off needs the phone's own unlock, so a borrowed open phone cannot change it
-                        locker.authenticate(if (want) "Turn on App lock" else "Turn off App lock") { ok -> if (ok) viewModel.setAppLock(want) }
-                    }
-                },
-                colors = SwitchDefaults.colors(checkedThumbColor = TnTheme.colors.onAccent, checkedTrackColor = DefaultAccentColor)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // --- BREAK COACH ---
-        val breakCoach by viewModel.breakCoach.collectAsState()
-        val breakSuggestions by viewModel.breakSuggestions.collectAsState()
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(TnShape.Card)
-                .background(SurfaceDark)
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
-                Text("Break coach", color = TextPrimary, fontSize = TnType.BodyLarge)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("On a break: a countdown (5, 10 or 15 minutes, by how long you worked), then a soft buzz and a note that it is over.", color = TextSecondary, fontSize = TnType.Caption)
-            }
-            Switch(
-                checked = breakCoach,
-                onCheckedChange = { viewModel.setBreakCoach(it) },
-                colors = SwitchDefaults.colors(checkedThumbColor = TnTheme.colors.onAccent, checkedTrackColor = DefaultAccentColor)
-            )
-        }
-        if (breakCoach) {
+        // --- TIMER ---
+        SettingsHeading("TIMER")
+        // only where the phone has Do Not Disturb to control
+        LocalAppContainer.current.doNotDisturb?.let { dnd ->
+            val silence by viewModel.silenceDuringSessions.collectAsState()
+            SilenceSessionsRow(dnd = dnd, enabled = silence, onEnabled = viewModel::setSilenceDuringSessions)
             Spacer(modifier = Modifier.height(12.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(TnShape.Card)
-                .background(SurfaceDark)
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
-                Text("Suggestions during breaks", color = TextPrimary, fontSize = TnType.BodyLarge)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("One short line, like Stand up and stretch.", color = TextSecondary, fontSize = TnType.Caption)
-            }
-            Switch(
-                checked = breakSuggestions,
-                onCheckedChange = { viewModel.setBreakSuggestions(it) },
-                colors = SwitchDefaults.colors(checkedThumbColor = TnTheme.colors.onAccent, checkedTrackColor = DefaultAccentColor)
-            )
         }
-        }
-
+        val breakCoach by viewModel.breakCoach.collectAsState()
+        SwitchRow(
+            "Break coach", "On a break: a countdown (5, 10 or 15 minutes, by how long you worked), then a soft buzz and a note that it is over.",
+            checked = breakCoach, onCheckedChange = viewModel::setBreakCoach
+        )
         Spacer(modifier = Modifier.height(12.dp))
+        if (breakCoach) {
+            val breakSuggestions by viewModel.breakSuggestions.collectAsState()
+            SwitchRow(
+                "Suggestions during breaks", "One short line, like Stand up and stretch.",
+                checked = breakSuggestions, onCheckedChange = viewModel::setBreakSuggestions
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
         val askEnergy by viewModel.askEnergy.collectAsState()
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(TnShape.Card)
-                .background(SurfaceDark)
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
-                Text("Ask about my energy", color = TextPrimary, fontSize = TnType.BodyLarge)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("Before a session: one tap, 1 to 5, how energetic you feel. Insights then show when you start with the most energy.", color = TextSecondary, fontSize = TnType.Caption)
-            }
-            Switch(
-                checked = askEnergy,
-                onCheckedChange = { viewModel.setAskEnergy(it) },
-                colors = SwitchDefaults.colors(checkedThumbColor = TnTheme.colors.onAccent, checkedTrackColor = DefaultAccentColor)
-            )
-        }
-
+        SwitchRow(
+            "Ask about my energy", "Before a session: one tap, 1 to 5, how energetic you feel. Insights then show when you start with the most energy.",
+            checked = askEnergy, onCheckedChange = viewModel::setAskEnergy
+        )
         Spacer(modifier = Modifier.height(12.dp))
+        SwitchRow(
+            "Haptic feedback", "Vibrates on button presses and timer actions.",
+            checked = enableHaptics, onCheckedChange = viewModel::toggleHaptics
+        )
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        // --- STREAKS AND REMINDERS ---
+        SettingsHeading("STREAKS AND REMINDERS")
         StreakRulesCard(
             rules = viewModel.streakRules.collectAsState().value,
             onMinMinutes = viewModel::setStreakMinMinutes,
             onToggleRestDay = viewModel::toggleStreakRestDay
         )
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        // --- REMINDERS ---
-        Text("REMINDERS", color = TextSecondary, fontSize = TnType.Caption, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         RemindersCard(settings = viewModel.reminders.collectAsState().value, onChange = viewModel::updateReminders)
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        // --- TIMER (only where the phone has Do Not Disturb to control) ---
-        LocalAppContainer.current.doNotDisturb?.let { dnd ->
-            val silence by viewModel.silenceDuringSessions.collectAsState()
-            TimerSettingsSection(dnd = dnd, enabled = silence, onEnabled = viewModel::setSilenceDuringSessions)
-            Spacer(modifier = Modifier.height(32.dp))
+        // --- PRIVACY ---
+        SettingsHeading("PRIVACY")
+        val appLock by viewModel.appLock.collectAsState()
+        val locker = com.oblutack.timenote.core.LocalAppLocker.current
+        var lockNotice by remember { mutableStateOf<String?>(null) }
+        SwitchRow(
+            "App lock",
+            lockNotice ?: ("Opening Timenote asks for your fingerprint, face or screen lock, after the app was out of sight for a minute. " +
+                "A running session keeps running. Widgets still show what they show."),
+            checked = appLock,
+            textColor = if (lockNotice != null) TnTheme.colors.danger else TextSecondary
+        ) { want ->
+            lockNotice = null
+            if (want && !locker.isAvailable()) {
+                lockNotice = "Set a screen lock (PIN, pattern, fingerprint or face) on your phone first."
+            } else {
+                // turning it on or off needs the phone's own unlock, so a borrowed open phone cannot change it
+                locker.authenticate(if (want) "Turn on App lock" else "Turn off App lock") { ok -> if (ok) viewModel.setAppLock(want) }
+            }
         }
+        Spacer(modifier = Modifier.height(12.dp))
+        val showOnLockScreen by viewModel.showSessionOnLockScreen.collectAsState()
+        SwitchRow(
+            "Session details on the lock screen", "Off: a locked phone only says a session is running, without its title.",
+            checked = showOnLockScreen, onCheckedChange = viewModel::setShowSessionOnLockScreen
+        )
+
+        Spacer(modifier = Modifier.height(32.dp))
 
         // --- CUSTOM COLOR PALETTE ---
         Text("CUSTOM COLOR PALETTE", color = TextSecondary, fontSize = TnType.Caption, fontWeight = FontWeight.Bold)
@@ -416,7 +280,8 @@ fun SettingsScreen(
                         .size(48.dp)
                         .clip(CircleShape)
                         .background(color)
-                        .combinedClickable(onClick = {}, onLongClick = { colorToRemove = colorLong }),
+                        .combinedClickable(onClick = {}, onLongClickLabel = "Remove", onLongClick = { colorToRemove = colorLong })
+                        .semantics { contentDescription = "Saved colour" },
                     contentAlignment = Alignment.Center
                 ) {}
             }
@@ -450,7 +315,7 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { backupLauncher.export() }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Share, contentDescription = null, tint = TextPrimary)
+                    Icon(Icons.Default.SaveAlt, contentDescription = null, tint = TextPrimary)
                     Spacer(modifier = Modifier.width(16.dp))
                     Column {
                         Text("Export backup", color = TextPrimary, fontSize = TnType.BodyLarge)
@@ -465,7 +330,7 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { isExportSheetOpen = true }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Share, contentDescription = null, tint = TextPrimary)
+                    Icon(Icons.Default.TableChart, contentDescription = null, tint = TextPrimary)
                     Spacer(modifier = Modifier.width(16.dp))
                     Column {
                         Text("Export sessions", color = TextPrimary, fontSize = TnType.BodyLarge)
@@ -480,7 +345,7 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { isImportSheetOpen = true }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, tint = TextPrimary)
+                    Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, tint = TextPrimary)
                     Spacer(modifier = Modifier.width(16.dp))
                     Column {
                         Text("Import sessions", color = TextPrimary, fontSize = TnType.BodyLarge)
@@ -495,7 +360,7 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { backupLauncher.import() }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, tint = TextPrimary)
+                    Icon(Icons.Default.SettingsBackupRestore, contentDescription = null, tint = TextPrimary)
                     Spacer(modifier = Modifier.width(16.dp))
                     Column {
                         Text("Import backup", color = TextPrimary, fontSize = TnType.BodyLarge)
@@ -517,7 +382,6 @@ fun SettingsScreen(
             Text("SUPPORT & FEEDBACK", color = TextSecondary, fontSize = TnType.Caption, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(16.dp))
 
-            // THE FIX: Wrap it all in a LazyColumn (or Column with weight) so it doesn't get squished!
             Column(modifier = Modifier.fillMaxWidth()) {
 
                 // The Support Box
@@ -594,7 +458,7 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // 3. Monetization Button
+                // 3. Support the app
                 Button(
                     onClick = { uriHandler.openUri("https://ko-fi.com/oblutack") },
                     modifier = Modifier.fillMaxWidth().height(56.dp),
@@ -609,8 +473,6 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(24.dp)) // Extra padding at the very bottom
             }
 
-        // Fixed: Replaced weight with a standard height spacer!
-        // Spacer(modifier = Modifier.height(48.dp))
     }
 
     colorToRemove?.let { colorLong ->
@@ -660,8 +522,7 @@ fun SettingsScreen(
                 // We need a state variable to track the last color we buzzed for
                 var lastHapticColorValue by remember { mutableStateOf(0UL) }
 
-                // The Magic Math Canvas
-                PremiumColorWheel(
+                ColorWheel(
                     modifier = Modifier.fillMaxWidth(0.85f),
                     onColorChanged = { newColor ->
                         tempPickedColor = newColor
@@ -690,7 +551,8 @@ fun SettingsScreen(
                     shape = TnShape.Medium,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = tempPickedColor, // The button matches the wheel!
-                        contentColor = Color.White
+                        // readable on a light colour too
+                        contentColor = if (tempPickedColor.luminance() > 0.5f) Color.Black else Color.White
                     )
                 ) {
                     Text("Save to Palette", fontSize = TnType.BodyLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 4.dp))
@@ -752,7 +614,7 @@ fun SettingsScreen(
     val helpScope = androidx.compose.runtime.rememberCoroutineScope()
     if (isHelpSheetOpen) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val scrollState = androidx.compose.foundation.rememberScrollState() // <-- NEW: Allows scrolling
+        val scrollState = androidx.compose.foundation.rememberScrollState()
 
         ModalBottomSheet(
             onDismissRequest = { isHelpSheetOpen = false },
@@ -780,6 +642,12 @@ fun SettingsScreen(
                     Text("Notes and voice memos", color = TextPrimary, fontWeight = FontWeight.Bold)
                     Text("Add a note or record a voice memo at any moment. Notes can hold checklists, links and @ mentions of other sessions (type @ in the note editor). Voice memos lower your music while they play.", color = TextSecondary)
 
+                    Text("Start faster", color = TextPrimary, fontWeight = FontWeight.Bold)
+                    Text("Save the title, folder, tags and a checklist you use often as a template, and it waits as a chip under Start. A tap fills the timer, press and hold to edit it. The Continue chips pick up a recent session where it left off.", color = TextSecondary)
+
+                    Text("Inbox", color = TextPrimary, fontWeight = FontWeight.Bold)
+                    Text("With nothing running, + Add Note keeps a thought in the Inbox. During a session, tap the Inbox chip to add it as a note.", color = TextSecondary)
+
                     Text("Share into a session", color = TextPrimary, fontWeight = FontWeight.Bold)
                     Text("From any app, use Share and pick Timenote. While a session runs, the text or link opens as a note for you to save. With nothing running, you can start a session with it.", color = TextSecondary)
 
@@ -788,6 +656,15 @@ fun SettingsScreen(
 
                     Text("Find things in History", color = TextPrimary, fontWeight = FontWeight.Bold)
                     Text("One search field, with chips for day, folder, tags and what a session contains. Swipe a session right to pin it, left to delete it, press and hold to select several. The heatmap shows your busiest days.", color = TextSecondary)
+
+                    Text("The Day page and planning", color = TextPrimary, fontWeight = FontWeight.Bold)
+                    Text("A day has its own page: its sessions, a note, what is still open, and the first session of tomorrow, which waits on the timer as Next up.", color = TextSecondary)
+
+                    Text("Insights and goals", color = TextPrimary, fontWeight = FontWeight.Bold)
+                    Text("Insights show your week, year, month and trends. Set a daily or weekly goal there, for everything or for one folder or tag.", color = TextSecondary)
+
+                    Text("Widgets", color = TextPrimary, fontWeight = FontWeight.Bold)
+                    Text("Press and hold your home screen and choose Widgets: the running session, today, the week, a project, templates and a quick note. Pause and Start also fit in the quick settings as a tile.", color = TextSecondary)
 
                     Text("Quiet while you work", color = TextPrimary, fontWeight = FontWeight.Bold)
                     Text("Settings > Timer can turn on Do Not Disturb while a session runs and off again when it ends. Calls from starred contacts and alarms still come through.", color = TextSecondary)

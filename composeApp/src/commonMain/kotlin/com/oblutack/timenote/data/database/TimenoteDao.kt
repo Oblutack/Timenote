@@ -77,6 +77,10 @@ interface TimenoteDao {
     @Query("UPDATE timenotes SET parentTimenoteId = NULL, parentWaypointId = NULL, updatedAt = :updatedAt WHERE id = :id")
     suspend fun orphanTimenote(id: String, updatedAt: Long)
 
+    /** Connects a branch to its session again (Undo after "Delete just this session"). */
+    @Query("UPDATE timenotes SET parentTimenoteId = :parentId, parentWaypointId = :waypointId, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun reconnectTimenote(id: String, parentId: String, waypointId: String?, updatedAt: Long)
+
     // --- TAGS ---
     // There is no trash screen for tags, but deleting one is a soft delete so the deletion can reach other devices.
     @Insert(onConflict = OnConflictStrategy.REPLACE)

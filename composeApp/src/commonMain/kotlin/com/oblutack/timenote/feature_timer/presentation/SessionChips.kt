@@ -1,5 +1,7 @@
 package com.oblutack.timenote.feature_timer.presentation
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.ui.components.TnDropdownMenu
 import com.oblutack.timenote.ui.components.TnMenuItem
@@ -198,7 +200,11 @@ fun SessionSummaryRow(state: TimerState, onClick: () -> Unit) {
             Text(text.title, color = TextPrimary, fontSize = TnType.BodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(text.details, color = TextSecondary, fontSize = TnType.Caption, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             text.intention?.let {
-                Text("\u2192 $it", color = TextSecondary, fontSize = TnType.Caption, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Icon(Icons.Default.Flag, contentDescription = "Intention", tint = TextSecondary, modifier = Modifier.size(14.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(it, color = TextSecondary, fontSize = TnType.Caption, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
             }
         }
         androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Edit, contentDescription = "Change title, folder and tags", tint = TextSecondary, modifier = Modifier.size(18.dp))

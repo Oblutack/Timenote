@@ -7,7 +7,6 @@ import com.oblutack.timenote.data.repository.SessionRepository
 import com.oblutack.timenote.feature_history.domain.IntentionOutcome
 import com.oblutack.timenote.feature_history.domain.energyWord
 import com.oblutack.timenote.feature_history.domain.orNullIfBlank
-import com.oblutack.timenote.feature_history.domain.ratingStars
 import com.oblutack.timenote.feature_history.domain.reviewLines
 import com.oblutack.timenote.feature_history.domain.sessionAsMarkdown
 import com.oblutack.timenote.feature_history.domain.sessionAsText
@@ -35,12 +34,6 @@ class SessionReviewTest {
     private fun FakeTimenoteDao.version(id: String, field: String) =
         fieldVersions.singleOrNull { it.entityKind == SyncKind.NOTE && it.entityId == id && it.field == field }
 
-    @Test fun starsShowTheRatingOutOfFive() {
-        assertEquals("\u2605\u2605\u2605\u2606\u2606", ratingStars(3))
-        assertEquals("\u2606\u2606\u2606\u2606\u2606", ratingStars(-2))
-        assertEquals("\u2605\u2605\u2605\u2605\u2605", ratingStars(9))
-    }
-
     @Test fun blankTextBecomesNothing() {
         assertNull("   ".orNullIfBlank())
         assertNull((null as String?).orNullIfBlank())
@@ -49,7 +42,7 @@ class SessionReviewTest {
 
     @Test fun theReviewReadsAsLinesForAnExport() {
         val note = testNote("a").copy(intention = "Finish ch 3", intentionOutcome = IntentionOutcome.PARTLY, rating = 4, reflection = "Slow start")
-        assertEquals(listOf("Intention: Finish ch 3 \u2014 Partly", "Rating: \u2605\u2605\u2605\u2605\u2606", "Reflection: Slow start"), reviewLines(note))
+        assertEquals(listOf("Intention: Finish ch 3 \u2014 Partly", "Rating: 4 of 5", "Reflection: Slow start"), reviewLines(note))
         assertTrue(reviewLines(testNote("b")).isEmpty())
         assertEquals(listOf("Intention: Only this"), reviewLines(testNote("c").copy(intention = "Only this")))
     }
@@ -61,7 +54,7 @@ class SessionReviewTest {
         assertTrue("Reflection: Good" in text, text)
         val md = sessionAsMarkdown(note, null, header)
         assertTrue("- **Intention:** Finish ch 3 \u2014 Yes" in md, md)
-        assertTrue("- **Rating:** \u2605\u2605\u2605\u2605\u2605" in md, md)
+        assertTrue("- **Rating:** 5 of 5" in md, md)
         assertTrue("Intention" !in sessionAsText(testNote("b"), null, header), "nothing is added for a session without a review")
     }
 

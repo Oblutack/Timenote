@@ -1,5 +1,6 @@
 package com.oblutack.timenote.feature_insights.presentation
 
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.core.dayDescription
 import androidx.compose.ui.semantics.selected
@@ -191,7 +192,7 @@ private fun FilterChip(label: String, active: Boolean, options: List<Pair<String
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(label, color = if (active) DefaultAccentColor else TextPrimary, fontSize = TnType.Body, maxLines = 1)
-            Text("  \u25BE", color = TextSecondary, fontSize = TnType.Body)
+            Icon(Icons.Default.ExpandMore, contentDescription = null, tint = TextSecondary, modifier = Modifier.padding(start = 4.dp).size(16.dp))
         }
         TnDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { (id, name) ->
@@ -449,7 +450,7 @@ private fun DayDetails(sessions: List<Timenote>, day: LocalDate?, zone: TimeZone
                 Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(s.tags.firstOrNull()?.color ?: TnTheme.colors.untagged))
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(s.title.ifBlank { "Untitled Session" }, color = TextPrimary, fontSize = TnType.Body, maxLines = 1)
+                    Text(s.title.ifBlank { "Untitled session" }, color = TextPrimary, fontSize = TnType.Body, maxLines = 1)
                     Text(
                         "until ${saved.hour.toString().padStart(2, '0')}:${saved.minute.toString().padStart(2, '0')}",
                         color = TextSecondary, fontSize = TnType.Caption

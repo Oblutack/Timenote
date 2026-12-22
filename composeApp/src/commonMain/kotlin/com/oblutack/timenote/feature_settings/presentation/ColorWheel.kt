@@ -21,7 +21,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 @Composable
-fun PremiumColorWheel(
+fun ColorWheel(
     modifier: Modifier = Modifier,
     onColorChanged: (Color) -> Unit
 ) {

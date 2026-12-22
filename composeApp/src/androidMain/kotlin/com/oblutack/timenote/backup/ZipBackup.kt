@@ -1,5 +1,7 @@
 package com.oblutack.timenote.backup
 
+import java.io.InputStream
+import java.io.ByteArrayOutputStream
 import com.oblutack.timenote.core.audioFileName
 import java.io.BufferedOutputStream
 import java.io.Closeable
@@ -43,7 +45,7 @@ class ZipBackupSource(private val zip: ZipFile, private val audioDir: File) : Ba
     override fun readText(path: String): String? {
         val entry = zip.getEntry(path) ?: return null
         if (entry.isDirectory) return null
-        val bytes = zip.getInputStream(entry).use { it.readNBytes(MAX_TEXT_BYTES + 1) }
+        val bytes = zip.getInputStream(entry).use { it.readAtMost(MAX_TEXT_BYTES + 1) }
         if (bytes.size > MAX_TEXT_BYTES) return null // far larger than any note: treat as damaged
         return bytes.toString(Charsets.UTF_8)
     }
@@ -69,4 +71,16 @@ class ZipBackupSource(private val zip: ZipFile, private val audioDir: File) : Ba
     private companion object {
         const val MAX_TEXT_BYTES = 16 * 1024 * 1024
     }
+}
+
+/** Up to [limit] bytes of the stream. (InputStream.readNBytes only exists from Android 13 on.) */
+internal fun InputStream.readAtMost(limit: Int): ByteArray {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(16 * 1024)
+    while (out.size() < limit) {
+        val read = read(buffer, 0, minOf(buffer.size, limit - out.size()))
+        if (read < 0) break
+        out.write(buffer, 0, read)
+    }
+    return out.toByteArray()
 }

@@ -30,4 +30,12 @@ class MarkdownParserTest {
         val result = parseMarkdownToAnnotatedString("~~gone~~", accent, Color.White)
         assertTrue(result.spanStyles.any { it.item.textDecoration != null })
     }
+
+    @Test fun underscoresInsideWordsAreNeitherItalicNorHidden() {
+        val inWord = parseMarkdownToAnnotatedString("open my_file_name now", accent, Color.White)
+        assertTrue(inWord.spanStyles.none { it.item.color == Color.Transparent || it.item.fontStyle != null })
+        val italic = parseMarkdownToAnnotatedString("so _nice_ now", accent, Color.White)
+        assertEquals(2, italic.spanStyles.count { it.item.color == Color.Transparent })
+        assertTrue(italic.spanStyles.any { it.item.fontStyle != null })
+    }
 }

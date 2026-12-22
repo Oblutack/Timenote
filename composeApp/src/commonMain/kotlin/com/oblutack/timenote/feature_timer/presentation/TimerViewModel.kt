@@ -59,6 +59,9 @@ import com.oblutack.timenote.core.AudioFiles
 /** How long after End from the notification the Undo still works (the notification shows it for 5 seconds; a little slack). */
 private const val UNDO_END_MILLIS = 8_000L
 
+/** Shown when a start, a branch or a continuation is asked for while a session runs. */
+const val ALREADY_RUNNING = "A session is already running. End it first."
+
 /** What the summary shows about a session that just ended. */
 data class SessionSummary(val activeSeconds: Int, val pauseSeconds: Int, val noteCount: Int) {
     val totalSeconds: Int get() = activeSeconds + pauseSeconds
@@ -123,6 +126,8 @@ data class TimerState(
     val continuesId: String? = null,
     val continuesTitle: String? = null,
     val carriedDescription: String = "",
+    /** The day whose planned session ("Next up") filled in the form; the plan is used up when the session starts. */
+    val planDay: Int? = null,
     /** The focus block chosen for the session (minutes), and whether its time is already full. Null target means no block. */
     val targetMinutes: Int? = null,
     val blockReached: Boolean = false,
@@ -200,6 +205,24 @@ class TimerViewModel(
     // Completed once the stored session (if any) has been looked at, so a share that opened the app is judged correctly
     private val initialRestoreDone = kotlinx.coroutines.CompletableDeferred<Unit>()
 
+    /** Waits until a session that was running when the app was killed is back. Whoever starts one from outside must wait for this. */
+    suspend fun awaitReady() = initialRestoreDone.await()
+
+    private val _notices = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
+    /** Short messages for the person, such as why a tap did nothing ("A session is already running"). */
+    val notices = _notices.asSharedFlow()
+
+    private val _planStarted = kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 4)
+    /** Emits the day whose planned session was just started, so its plan can be taken off the Day page. */
+    val planStarted = _planStarted.asSharedFlow()
+
+    /** Says so, and answers true, when a session runs: what was asked for only works between two sessions. */
+    private fun busyWithSession(): Boolean {
+        val busy = _state.value.isRunning || _state.value.isPaused
+        if (busy) _notices.tryEmit(ALREADY_RUNNING)
+        return busy
+    }
+
     /** Emits when a running focus block becomes full, so the screen can play its haptic. */
     private val _blockEnded = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val blockEnded = _blockEnded.asSharedFlow()
@@ -251,6 +274,8 @@ class TimerViewModel(
             sessionRepository.timenotes.collect { notes ->
                 val chips = continueChips(notes)
                 if (chips != _state.value.continueChips) _state.update { it.copy(continueChips = chips) }
+                // a session brought back after the app was killed knows only the id of the one it branched from
+                if (_state.value.parentTimenoteId != null && _state.value.parentSessionTitle == null) showOriginTitles()
                 if (_state.value.isRunning || _state.value.isPaused) return@collect
 
                 if (!prefilledFromLastSession && notes.isNotEmpty()) {
@@ -326,7 +351,7 @@ class TimerViewModel(
                 if (jsonString != null && !hasRestoredBackup) {
                     hasRestoredBackup = true
                     try {
-                        val backup = jsonParser.decodeFromString<ActiveSessionBackup>(jsonString) // <-- USES NEW PARSER
+                        val backup = jsonParser.decodeFromString<ActiveSessionBackup>(jsonString)
                         applyBackup(backup)
                     } catch (e: Exception) {
                         // If anything goes wrong, safely clear the corrupted data without crashing!
@@ -345,6 +370,8 @@ class TimerViewModel(
         // 5. Listen for Android Notification Buttons
         viewModelScope.launch {
             serviceCommands.collect { command ->
+                // A button of a widget or of the tile can be what woke the app: the running session has to be back first
+                initialRestoreDone.await()
                 when (command) {
                     TimerServiceCommand.PAUSE -> onAction(TimerAction.Pause)
                     TimerServiceCommand.RESUME -> onAction(TimerAction.Resume)
@@ -416,7 +443,7 @@ class TimerViewModel(
 
     fun onAction(action: TimerAction) {
         when (action) {
-            is TimerAction.Start -> startTimer()
+            is TimerAction.Start -> whenReady { startTimer() }
             is TimerAction.Pause -> pauseTimer()
             is TimerAction.Resume -> resumeTimer()
             is TimerAction.End -> endTimer(forceSave = false)
@@ -451,7 +478,7 @@ class TimerViewModel(
             is TimerAction.UpdateDialogNoteColor -> _state.update { it.copy(dialogNoteColor = action.color) }
             is TimerAction.SaveNote -> saveNote()
             is TimerAction.SetFocusTarget -> setFocusTarget(action.minutes)
-            is TimerAction.ApplyTemplate -> applyTemplate(action.template)
+            is TimerAction.ApplyTemplate -> applyTemplate(action.template, action.planDay)
             is TimerAction.UpdateIntention -> { _state.update { it.copy(intention = action.text) }; backupCurrentState() }
             is TimerAction.SetEnergy -> { _state.update { it.copy(energy = if (it.energy == action.level) null else action.level.takeIf { l -> l in 1..MAX_ENERGY }) }; backupCurrentState() }
             is TimerAction.SetReviewOutcome -> _state.update { it.copy(reviewOutcome = if (it.reviewOutcome == action.outcome) null else action.outcome) }
@@ -465,7 +492,7 @@ class TimerViewModel(
                 }
                 continueSession(action.sessionId)
             }
-            is TimerAction.StartContinuation -> { continueSession(action.sessionId); if (_state.value.continuesId == action.sessionId) startTimer() }
+            is TimerAction.StartContinuation -> whenReady { continueSession(action.sessionId); if (_state.value.continuesId == action.sessionId) startTimer() }
             is TimerAction.ClearContinuation -> _state.update { it.copy(continuesId = null, continuesTitle = null, carriedDescription = "") }
             is TimerAction.UpdateComposerText -> _state.update { it.copy(composerText = action.text) }
             is TimerAction.ToggleComposerLabel -> _state.update { it.copy(composerLabel = if (it.composerLabel == action.label) null else action.label) }
@@ -488,8 +515,8 @@ class TimerViewModel(
             is TimerAction.KeepGoing -> keepGoing()
             is TimerAction.DiscardSession -> discardSession()
 
-            is TimerAction.OpenCreateTagDialog -> _state.update { it.copy(isCreateTagDialogOpen = true) }
-            is TimerAction.CloseCreateTagDialog -> _state.update { it.copy(isCreateTagDialogOpen = false, newTagName = "", newTagDescription = "") }
+            is TimerAction.OpenCreateTagDialog -> _state.update { it.copy(isCreateTagDialogOpen = true, tagBeingEditedId = null, newTagName = "", newTagDescription = "") }
+            is TimerAction.CloseCreateTagDialog -> _state.update { it.copy(isCreateTagDialogOpen = false, newTagName = "", newTagDescription = "", tagBeingEditedId = null) }
             is TimerAction.UpdateNewTagName -> _state.update { it.copy(newTagName = action.name) }
             is TimerAction.UpdateNewTagDescription -> _state.update { it.copy(newTagDescription = action.description) }
             is TimerAction.UpdateNewTagColor -> _state.update { it.copy(newTagColor = action.color) }
@@ -524,7 +551,7 @@ class TimerViewModel(
                     if (action.token == lastFolderToken) return
                     lastFolderToken = action.token
                 }
-                if (_state.value.isRunning || _state.value.isPaused) return // a running session keeps its folder
+                if (busyWithSession()) return // a running session keeps its folder
                 val folder = sessionRepository.folders.value.find { it.id == action.folderId }
                 pendingRestoreFolderId = if (folder == null) action.folderId else null // picked up when folders load
                 _state.update { it.copy(selectedFolder = folder) }
@@ -560,14 +587,7 @@ class TimerViewModel(
                     }
                 }
             }
-            is TimerAction.StopVoiceMemo -> {
-                val savedPath = audioRecorder.stopRecording()
-                _state.update { it.copy(isRecordingVoiceMemo = false) }
-
-                if (savedPath != null && _state.value.isRunning) {
-                    addEventToTimeline("Voice Memo attached", EventType.NOTE, null, audioFiles.toRef(savedPath))
-                }
-            }
+            is TimerAction.StopVoiceMemo -> stopVoiceMemo()
             is TimerAction.SetParentLinks -> {
                 // The same navigation can deliver these arguments again (tab re-entry, rotation).
                 // Apply each branch navigation once, identified by its token.
@@ -575,23 +595,18 @@ class TimerViewModel(
                     if (action.token == lastBranchToken) return
                     lastBranchToken = action.token
                 }
-                _state.update { it.copy(parentTimenoteId = action.parentId, parentWaypointId = action.waypointId) }
-
-                // Fetch the parent data so the UI can display it!
-                if (action.parentId != null) {
-                    viewModelScope.launch {
-                        val parentSession = sessionRepository.getTimenoteById(action.parentId)
-                        if (parentSession != null) {
-                            val waypoint = parentSession.timelineEvents.find { it.id == action.waypointId }
-                            _state.update { currentState ->
-                                currentState.copy(
-                                    parentSessionTitle = parentSession.title,
-                                    parentWaypointTitle = waypoint?.title
-                                )
-                            }
-                        }
-                    }
+                if (action.parentId == null) {
+                    _state.update { it.copy(parentTimenoteId = null, parentWaypointId = null, parentSessionTitle = null, parentWaypointTitle = null) }
+                    return
                 }
+                // The session that runs has its own origin: it must not turn into a branch of this one
+                if (busyWithSession()) return
+                // a session starts from one origin
+                _state.update { it.copy(
+                    parentTimenoteId = action.parentId, parentWaypointId = action.waypointId,
+                    continuesId = null, continuesTitle = null, carriedDescription = ""
+                ) }
+                viewModelScope.launch { showOriginTitles() }
             }
         }
     }
@@ -615,9 +630,33 @@ class TimerViewModel(
         _state.update { it.copy(selectedCategories = tags, selectedFolder = folder) }
     }
 
+    /** Looks up the names of the session this one branches from or continues, for the line above the clock. */
+    private fun showOriginTitles() {
+        val current = _state.value
+        val parent = current.parentTimenoteId?.let { sessionRepository.getTimenoteById(it) }
+        val earlier = current.continuesId?.let { sessionRepository.getTimenoteById(it) }
+        if (parent == null && earlier == null) return
+        _state.update { it.copy(
+            parentSessionTitle = parent?.title?.ifBlank { "Untitled session" } ?: it.parentSessionTitle,
+            parentWaypointTitle = parent?.timelineEvents?.find { e -> e.id == current.parentWaypointId }?.title ?: it.parentWaypointTitle,
+            continuesTitle = earlier?.title ?: it.continuesTitle
+        ) }
+    }
+
+    /**
+     * Runs [block] now, or as soon as the stored session has been looked at. In the first moment after the app opens a session that
+     * was running is not back yet, and starting a new one then would overwrite it.
+     */
+    private fun whenReady(block: () -> Unit) {
+        if (initialRestoreDone.isCompleted) block() else viewModelScope.launch { initialRestoreDone.await(); block() }
+    }
+
     private fun startTimer() {
         if (undoableEnd != null) { undoableEnd = null; timerServiceManager.cancelEndUndo() }
         if (_state.value.isRunning) return
+        // Started from outside (a widget, the tile) while the last session still waits in its summary: save that one first
+        if (_state.value.summary != null) executeSave(_state.value.selectedCategories)
+        _state.value.planDay?.let { _planStarted.tryEmit(it) }
 
         if (_state.value.timelineEvents.isNotEmpty()) {
             _state.update {
@@ -627,12 +666,10 @@ class TimerViewModel(
                     availableTags = it.availableTags,
                     availableFolders = it.availableFolders,
                     selectedFolder = it.selectedFolder,
-                    // --- THE FIX: DON'T FORGET THE PARENT! ---
                     parentTimenoteId = it.parentTimenoteId,
                     parentWaypointId = it.parentWaypointId,
                     parentSessionTitle = it.parentSessionTitle,
                     parentWaypointTitle = it.parentWaypointTitle,
-                    // -----------------------------------------
                     continuesId = it.continuesId,
                     continuesTitle = it.continuesTitle,
                     carriedDescription = it.carriedDescription,
@@ -647,7 +684,7 @@ class TimerViewModel(
         clock.start(now())
         hasRestoredBackup = true
         scheduleForgottenCheck()
-        _state.update { it.copy(blockReached = false, activeSeconds = 0, breakTargetMinutes = null, breakReached = false, breakSuggestion = null) }
+        _state.update { it.copy(planDay = null, blockReached = false, activeSeconds = 0, breakTargetMinutes = null, breakReached = false, breakSuggestion = null) }
         stretchStartActiveMillis = 0L
 
         addEventToTimeline("Session Started", EventType.START)
@@ -733,6 +770,10 @@ class TimerViewModel(
     private fun endTimer(forceSave: Boolean = false, atMillis: Long? = null) {
         if (!_state.value.isRunning && !_state.value.isPaused) return
 
+        // What is still being recorded or typed belongs to this session: it is kept, not lost
+        if (_state.value.isRecordingVoiceMemo) stopVoiceMemo(atMillis)
+        if (_state.value.composerText.isNotBlank()) sendComposerNote(atMillis)
+
         timerJob?.cancel()
         timerServiceManager.stopService()
         timerServiceManager.cancelForgottenCheck()
@@ -740,7 +781,7 @@ class TimerViewModel(
         timerServiceManager.cancelBreakEnd()
         restoreNotifications()
 
-        // --- THE FIX: Freeze the math right now, BEFORE we change the state! ---
+        // Freeze the math right now, BEFORE we change the state
         val now = atMillis ?: now()
         frozenActiveSeconds = clock.activeSeconds(now)
         frozenPauseSeconds = clock.pauseSeconds(now)
@@ -752,7 +793,7 @@ class TimerViewModel(
         _state.update { it.copy(isRunning = false, isPaused = false) }
 
         // 2. Add the timeline event (Now it won't back up)
-        val title = _state.value.sessionTitle.ifBlank { "Untitled Session" }
+        val title = _state.value.sessionTitle.ifBlank { "Untitled session" }
         addEventToTimeline("Session Ended: $title", EventType.END, atMillis = atMillis)
 
         // The backup of the running session stays until the session is saved or discarded: if the app is killed while
@@ -865,7 +906,7 @@ class TimerViewModel(
     }
 
     private fun executeSave(categories: List<TimenoteFolder>) {
-        val title = _state.value.sessionTitle.ifBlank { "Untitled Session" }
+        val title = _state.value.sessionTitle.ifBlank { "Untitled session" }
 
         // Saved: the running-session backup is no longer needed
         viewModelScope.launch { settingsRepository.saveActiveSession(null) }
@@ -885,11 +926,12 @@ class TimerViewModel(
             folderId = _state.value.selectedFolder?.id,
             title = title,
             description = _state.value.carriedDescription,
-            // --- THE FIX: Just use the math we already froze! ---
+            // Just use the math we already froze
             duration = formatTime(frozenActiveSeconds + frozenPauseSeconds),
             activeSeconds = frozenActiveSeconds,
             pauseSeconds = frozenPauseSeconds,
-            createdAt = now(),
+            // when End was pressed, not when the summary was closed: the summary may stay open for a while
+            createdAt = endedAtMillis,
             // ----------------------------------------------------
             tags = categories,
             timelineEvents = events,
@@ -935,14 +977,15 @@ class TimerViewModel(
      * starting description. A branch that was waiting is dropped (a session starts from one origin). Only while idle.
      */
     private fun continueSession(sessionId: String) {
-        val current = _state.value
-        if (current.isRunning || current.isPaused || current.summary != null) return
+        if (busyWithSession()) return
+        if (_state.value.summary != null) executeSave(_state.value.selectedCategories)
         val old = sessionRepository.getTimenoteById(sessionId)?.takeIf { !it.isDeleted && it.deletedAt == null } ?: return
         val knownTags = sessionRepository.tags.value
         _state.update { it.copy(
             sessionTitle = old.title,
             selectedFolder = old.folderId?.let { id -> sessionRepository.folders.value.find { f -> f.id == id } },
             selectedCategories = old.tags.mapNotNull { t -> knownTags.find { it.id == t.id } },
+            planDay = null,
             continuesId = old.id,
             continuesTitle = old.title,
             carriedDescription = uncheckedItems(old.description),
@@ -1096,13 +1139,22 @@ class TimerViewModel(
     private fun reflag(events: List<TimelineEvent>): List<TimelineEvent> =
         events.mapIndexed { index, event -> event.copy(isLastItem = index == events.lastIndex) }
 
+    /** Stops the recording and puts the memo on the timeline ([atMillis]: at an earlier moment, for a session ended in the past). */
+    private fun stopVoiceMemo(atMillis: Long? = null) {
+        val savedPath = audioRecorder.stopRecording()
+        _state.update { it.copy(isRecordingVoiceMemo = false) }
+        if (savedPath != null && _state.value.isRunning) {
+            addEventToTimeline("Voice Memo attached", EventType.NOTE, null, audioFiles.toRef(savedPath), atMillis = atMillis)
+        }
+    }
+
     /** Adds what is typed in the note bar as a note; a chosen label gives it the label's colour. The label resets, the bar stays ready. */
-    private fun sendComposerNote() {
+    private fun sendComposerNote(atMillis: Long? = null) {
         val current = _state.value
         val text = current.composerText.trim()
         if (text.isEmpty() || !current.isRunning) return
         val label = current.composerLabel
-        addEventToTimeline("Note: $text", EventType.NOTE, label?.let { noteLabelColor(it) } ?: Palette.Blue, label = label)
+        addEventToTimeline("Note: $text", EventType.NOTE, label?.let { noteLabelColor(it) } ?: Palette.Blue, atMillis = atMillis, label = label)
         _state.update { it.copy(composerText = "", composerLabel = null) }
         backupCurrentState()
     }
@@ -1140,8 +1192,8 @@ class TimerViewModel(
         backupCurrentState()
     }
 
-    /** Chooses (or clears) the focus block. A running block is measured from the time worked so far. */
-    private fun applyTemplate(t: SessionTemplate) {
+    /** Fills in the idle timer from a template or a planned session. */
+    private fun applyTemplate(t: SessionTemplate, planDay: Int?) {
         val current = _state.value
         if (current.isRunning || current.isPaused || current.summary != null) return
         val knownTags = sessionRepository.tags.value
@@ -1153,10 +1205,12 @@ class TimerViewModel(
             blockReached = false,
             continuesId = null,
             continuesTitle = null,
-            carriedDescription = t.checklist
+            carriedDescription = t.checklist,
+            planDay = planDay
         ) }
     }
 
+    /** Chooses (or clears) the focus block. A running block is measured from the time worked so far. */
     private fun setFocusTarget(minutes: Int?) {
         val clean = cleanFocusBlockMinutes(minutes)
         val next = if (clean == _state.value.targetMinutes) null else clean
@@ -1229,7 +1283,7 @@ class TimerViewModel(
 
                     _state.update { it.copy(
                         currentPauseTime = formattedPause,
-                        displayTime = formattedFrozenTotal, // <-- Now it stops moving!
+                        displayTime = formattedFrozenTotal,
                         elapsedSeconds = clock.displayElapsedMillis(now) / 1000,
                         activeSeconds = clock.activeMillis(now) / 1000,
                         pauseSeconds = clock.currentPauseMillis(now) / 1000
@@ -1263,7 +1317,7 @@ class TimerViewModel(
             type = type,
             isLastItem = false,
             color = color,
-            audioPath = audioPath, // <-- PASS THE PATH HERE
+            audioPath = audioPath,
             label = label
         )
 
@@ -1305,7 +1359,7 @@ class TimerViewModel(
             targetMinutes = _state.value.targetMinutes,
             energy = _state.value.energy
         )
-        return jsonParser.encodeToString(backup) // <-- USES NEW PARSER
+        return jsonParser.encodeToString(backup)
     }
 
     private fun formatTime(totalSeconds: Int): String = com.oblutack.timenote.core.formatDuration(totalSeconds)
@@ -1333,8 +1387,8 @@ sealed class TimerAction {
     data object SaveNote : TimerAction()
     /** Picks the focus block length (minutes) before or during a session; picking the chosen one again, or null, clears it. */
     data class SetFocusTarget(val minutes: Int?) : TimerAction()
-    /** Fills the idle timer from a template (title, folder, tags, focus block, checklist). Does not start the session. */
-    data class ApplyTemplate(val template: SessionTemplate) : TimerAction()
+    /** Fills the idle timer from a template (title, folder, tags, focus block, checklist), or from the plan of [planDay]. Does not start the session. */
+    data class ApplyTemplate(val template: SessionTemplate, val planDay: Int? = null) : TimerAction()
     data class UpdateIntention(val text: String) : TimerAction()
     /** Picks the 1 to 5 energy level before the session; tapping the chosen one again clears it. */
     data class SetEnergy(val level: Int) : TimerAction()

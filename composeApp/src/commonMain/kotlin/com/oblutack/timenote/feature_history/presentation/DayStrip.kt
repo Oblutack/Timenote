@@ -1,5 +1,8 @@
 package com.oblutack.timenote.feature_history.presentation
 
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.Icons
 import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.core.dayDescription
 import androidx.compose.ui.semantics.selected
@@ -83,8 +86,10 @@ private fun DayStripContent(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text("LAST 14 DAYS", color = TextSecondary, fontSize = TnType.Caption, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            val streakText = if (currentStreak > 0) "$currentStreak-day streak  \u203A" else "Insights  \u203A"
-            Text(streakText, color = TextSecondary, fontSize = TnType.Caption)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (currentStreak > 0) "$currentStreak-day streak" else "Insights", color = TextSecondary, fontSize = TnType.Caption)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(16.dp))
+            }
         }
         Spacer(modifier = Modifier.height(10.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {

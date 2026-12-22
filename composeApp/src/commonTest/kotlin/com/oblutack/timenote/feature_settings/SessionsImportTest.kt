@@ -50,7 +50,7 @@ Ann,ann@example.com,,Thesis,,No time,No,not a date,09:00:00,2026-11-24,10:30:00,
         assertEquals(0, first.pauseSeconds)
         // no description and no project: the session is untitled; a session over midnight ends on the next day
         val second = p.sessions[1]
-        assertEquals("Untitled Session", second.title)
+        assertEquals("Untitled session", second.title)
         assertEquals(at(2026, 11, 25, 0, 15), second.endMillis)
         assertEquals(2700, second.activeSeconds)
     }

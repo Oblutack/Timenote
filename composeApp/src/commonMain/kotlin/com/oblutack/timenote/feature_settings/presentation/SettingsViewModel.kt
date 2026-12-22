@@ -103,33 +103,8 @@ class SettingsViewModel(private val settingsRepository: SettingsRepository) : Vi
         viewModelScope.launch { settingsRepository.setDynamicColors(enabled) }
     }
 
-    fun addCustomColor(hexString: String) {
-        viewModelScope.launch {
-            val cleanHex = hexString.removePrefix("#").uppercase()
-            // Ensure it's a valid 6-character hex code
-            if (cleanHex.length == 6) {
-                try {
-                    // 1. Add FF for 100% opacity
-                    val fullHex = "FF$cleanHex"
-                    // 2. Parse the raw ARGB value safely
-                    val rawArgb = fullHex.toLongOrNull(16)
-
-                    if (rawArgb != null) {
-                        // 3. Create a native Compose Color, then extract its encoded internal ULong value!
-                        val composeEncodedLong = Color(rawArgb).value.toLong()
-
-                        // 4. Save the safe, encoded Compose value to DataStore
-                        settingsRepository.addCustomColor(composeEncodedLong)
-                    }
-                } catch (e: Exception) {
-                    // Ignore invalid inputs
-                }
-            }
-        }
-    }
-
     fun addPickedColor(color: Color) {
-        viewModelScope.launch { // <-- Cleaned up!
+        viewModelScope.launch {
             // Extracts the raw ULong and saves it to DataStore
             settingsRepository.addCustomColor(color.value.toLong())
         }

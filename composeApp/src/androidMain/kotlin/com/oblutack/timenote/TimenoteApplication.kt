@@ -1,5 +1,8 @@
 package com.oblutack.timenote
 
+import com.oblutack.timenote.feature_timer.domain.ActiveSessionBackup
+import kotlinx.serialization.json.Json
+import kotlinx.coroutines.flow.first
 import android.app.Application
 import android.content.Context
 import android.os.Build
@@ -111,7 +114,7 @@ class TimenoteApplication : Application() {
             ),
             backupRunner = AndroidBackupRunner(
                 context = this,
-                service = BackupService(database.timenoteDao(), settingsRepository),
+                service = BackupService(database.timenoteDao(), settingsRepository, writeLock = sessionRepository.writeLock),
                 scope = appScope,
                 audioDir = audioDir,
                 onExported = {
@@ -145,6 +148,21 @@ class TimenoteApplication : Application() {
                 }
         }
 
+        // A session that was running when the process was killed: the widgets and the tile say so from the start, even before the
+        // app is opened (the session itself comes back with the engine)
+        appScope.launch {
+            val stored = settingsRepository.activeSessionBackupFlow.first() ?: return@launch
+            val session = runCatching {
+                Json { ignoreUnknownKeys = true; isLenient = true }.decodeFromString<ActiveSessionBackup>(stored)
+            }.getOrNull() ?: return@launch
+            if (TimerTileState.running) return@launch // the engine is already back
+            TimerTileState.running = true
+            TimerTileState.paused = session.isPaused
+            TimerTileState.title = session.sessionTitle.ifBlank { null }
+            TimerTileState.clockBaseMillis = session.lastPauseStartTimeMillis?.takeIf { session.isPaused } ?: session.startTimeMillis
+            TimerTileState.refresh(this@TimenoteApplication)
+        }
+
         // The home-screen Today widget: the saved work, the goals and the streak rules, redrawn when any of them changes
         appScope.launch {
             kotlinx.coroutines.flow.combine(sessionRepository.timenotes, container.goalRepository.goals, settingsRepository.streakRulesFlow) { sessions, goals, rules ->
@@ -164,7 +182,7 @@ class TimenoteApplication : Application() {
             kotlinx.coroutines.flow.combine(sessionRepository.timenotes, sessionRepository.folders) { sessions, folders -> sessions to folders }
                 .collect { (sessions, folders) ->
                     // The first value is the empty one before the database answered: a widget would call its folder gone
-                    if (folders.isEmpty() && !ProjectWidgetData.loaded) return@collect
+                    if (folders.isEmpty() && !ProjectWidgetData.loaded && dao.getAllFoldersOnce().any { !it.isDeleted }) return@collect
                     ProjectWidgetData.sessions = sessions
                     ProjectWidgetData.folders = folders
                     ProjectWidgetData.loaded = true
@@ -195,9 +213,14 @@ class TimenoteApplication : Application() {
         // A quiet daily check for the backup reminder notification (only people without cloud sync ever get one)
         BackupReminderScheduler.schedule(this)
 
-        // Reminders (all off until switched on): the chain of work follows the settings, and starts again with every app start
+        // Reminders (all off until switched on): the chain of work follows the settings. At the start of the process it is only
+        // made sure that a chain exists: the process may have been started to run a reminder that is due now
         appScope.launch {
-            settingsRepository.reminderSettingsFlow.distinctUntilChanged().collect { ReminderScheduler.reschedule(this@TimenoteApplication, it) }
+            var first = true
+            settingsRepository.reminderSettingsFlow.distinctUntilChanged().collect { settings ->
+                if (first) { first = false; ReminderScheduler.ensure(this@TimenoteApplication, settings) }
+                else ReminderScheduler.reschedule(this@TimenoteApplication, settings)
+            }
         }
 
         // Move memos recorded by older versions out of the OS-clearable cache directory

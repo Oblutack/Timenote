@@ -30,7 +30,6 @@ class DayPageRepository(private val dao: DayPageDao) {
 
     private suspend fun change(day: Int, edit: (DayPage) -> DayPage) = lock.withLock {
         val next = edit(dao.get(day)?.toPage() ?: DayPage(day))
-        // a page that holds nothing is not kept
         dao.upsert(next.toEntity())
     }
 }

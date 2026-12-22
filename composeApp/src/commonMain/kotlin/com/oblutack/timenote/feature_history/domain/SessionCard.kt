@@ -38,7 +38,7 @@ fun buildSessionCard(note: Timenote, folderName: String?, header: SessionHeader)
     ).joinToString(" \u00B7 ")
     val strip = buildSessionStrip(note.timelineEvents, (note.activeSeconds + note.pauseSeconds).toLong(), roundToMinute = false)
     return SessionCard(
-        title = note.title.ifBlank { "Untitled Session" },
+        title = note.title.ifBlank { "Untitled session" },
         dateLine = header.oneLine,
         placeLine = place,
         focus = cardDuration(note.activeSeconds),

@@ -50,5 +50,6 @@ fun searchSnippet(session: Timenote, query: String): MatchSnippet? {
         .forEach { event ->
             snippetAround(plainText(event.title.removePrefix("Note: ")), query)?.let { return it }
         }
+    listOfNotNull(session.intention, session.reflection).forEach { words -> snippetAround(plainText(words), query)?.let { return it } }
     return null
 }

@@ -112,18 +112,18 @@ class TimerForegroundService : Service() {
             .setUsesChronometer(true) // counts up by itself: the session, or the break while paused
             .setWhen(n.clockBaseMillis)
             .addAction(
-                NotificationCompat.Action.Builder(android.R.drawable.ic_menu_edit, "Add note", noteIntent())
+                NotificationCompat.Action.Builder(R.drawable.ic_action_note, "Add note", noteIntent())
                     .addRemoteInput(RemoteInput.Builder(KEY_NOTE).setLabel("Add a note").build())
                     .setAllowGeneratedReplies(false)
                     .build()
             )
             .addAction(
                 NotificationCompat.Action(
-                    if (n.isPaused) android.R.drawable.ic_media_play else android.R.drawable.ic_media_pause,
+                    if (n.isPaused) R.drawable.ic_action_play else R.drawable.ic_action_pause,
                     if (n.isPaused) "Resume" else "Pause", pauseResume
                 )
             )
-            .addAction(NotificationCompat.Action(android.R.drawable.ic_menu_close_clear_cancel, "End", end))
+            .addAction(NotificationCompat.Action(R.drawable.ic_action_end, "End", end))
         n.accentArgb?.let { builder.setColor(it) }
         if (Build.VERSION.SDK_INT >= 36 && n.strip != null) {
             applyLiveUpdate(builder, n)

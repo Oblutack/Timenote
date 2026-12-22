@@ -34,7 +34,7 @@ class ContinuationTest {
 
     @Test fun untitledAndTrashedSessionsAreNotOffered() {
         val sessions = listOf(
-            testNote("a", title = "Untitled Session", createdAt = 5_000),
+            testNote("a", title = "Untitled session", createdAt = 5_000),
             testNote("b", title = "", createdAt = 4_000),
             testNote("c", title = "Gone", createdAt = 3_000).copy(isDeleted = true, deletedAt = 9),
             testNote("d", title = "Kept", createdAt = 2_000)

@@ -58,7 +58,12 @@ class TimerWidgetProvider : AppWidgetProvider() {
                 views.setChronometer(R.id.widget_clock, base, null, true)
             }
             // the session's folder colour tints the clock and the small label while it runs; without a folder they keep the widget's own colours
-            val accent = if (view.clockVisible) state.accentArgb else null
+            // on a break it is amber, like in the app
+            val accent = when (view.mode) {
+                WidgetMode.IDLE -> null
+                WidgetMode.RUNNING -> state.accentArgb
+                WidgetMode.ON_BREAK -> context.getColor(R.color.widget_pause)
+            }
             views.setTextColor(R.id.widget_clock, accent ?: context.getColor(R.color.widget_text))
             views.setTextColor(R.id.widget_label, accent ?: context.getColor(R.color.widget_text_muted))
             views.setInt(R.id.widget_primary, "setBackgroundResource", if (view.mode == WidgetMode.ON_BREAK) R.drawable.widget_button_pause else R.drawable.widget_button_primary)

@@ -41,7 +41,7 @@ private val OPEN_MARK = Regex("""^\s*[-*+]\s+\[ \]\s*""")
 fun openItems(sessions: List<Timenote>): List<OpenItem> =
     sessions.flatMap { s ->
         uncheckedItems(s.description).lineSequence().filter { it.isNotBlank() }
-            .map { OpenItem(s.id, s.title.ifBlank { "Untitled Session" }, it.replace(OPEN_MARK, "").trim()) }.toList()
+            .map { OpenItem(s.id, s.title.ifBlank { "Untitled session" }, it.replace(OPEN_MARK, "").trim()) }.toList()
     }
 
 /** The title of a planned session as it is stored: trimmed and cut; null when empty. */

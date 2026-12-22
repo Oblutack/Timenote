@@ -1,5 +1,6 @@
 package com.oblutack.timenote.feature_insights.domain
 
+import com.oblutack.timenote.core.linkWordsOnly
 import androidx.compose.ui.graphics.Color
 import com.oblutack.timenote.feature_history.domain.ProjectFolder
 import com.oblutack.timenote.feature_history.domain.Timenote
@@ -39,7 +40,7 @@ data class StarredMoment(val sessionId: String, val sessionTitle: String, val te
 fun starredMoments(sessions: List<Timenote>, limit: Int = Int.MAX_VALUE): List<StarredMoment> =
     sessions.filter { !it.isDeleted }.sortedByDescending { it.createdAt }.flatMap { s ->
         s.timelineEvents.filter { it.highlighted && it.type == EventType.NOTE }
-            .map { StarredMoment(s.id, s.title.ifBlank { "Untitled session" }, it.title, it.timestamp, s.createdAt) }
+            .map { StarredMoment(s.id, s.title.ifBlank { "Untitled session" }, noteWords(it.title), it.timestamp, s.createdAt) }
     }.take(limit)
 
 data class WeeklyReview(
@@ -114,7 +115,7 @@ fun weeklyReview(sessions: List<Timenote>, folders: List<ProjectFolder>, weekSta
     val ratings = inWeek.mapNotNull { it.rating }
     val marked = inWeek.sortedBy { it.createdAt }.flatMap { s ->
         s.timelineEvents.filter { it.type == EventType.NOTE && (it.label == NoteLabel.IDEA || it.label == NoteLabel.BLOCKER) }
-            .map { MarkedNote(s.id, s.title.ifBlank { "Untitled session" }, it.label!!, it.title) }
+            .map { MarkedNote(s.id, s.title.ifBlank { "Untitled session" }, it.label!!, noteWords(it.title)) }
     }
 
     return WeeklyReview(
@@ -186,3 +187,6 @@ fun comparedToBefore(activeSeconds: Int, previousSeconds: Int, previousName: Str
 
 /** "9:00 – 10:00" for the hour [hour]. */
 fun hourRange(hour: Int): String = "$hour:00 – ${(hour + 1) % 24}:00"
+
+/** A note as it reads: without the "Note: " it is stored with, and a link as its words. */
+private fun noteWords(title: String): String = linkWordsOnly(title.removePrefix("Note: "))

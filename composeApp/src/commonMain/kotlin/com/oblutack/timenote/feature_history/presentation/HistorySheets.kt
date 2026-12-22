@@ -179,6 +179,7 @@ fun FolderEditorSheet(
 fun FolderOptionsSheet(
     folder: ProjectFolder,
     onDismiss: () -> Unit,
+    onEdit: () -> Unit,
     onTogglePin: () -> Unit,
     onToggleArchive: () -> Unit,
     onDelete: () -> Unit
@@ -199,6 +200,20 @@ fun FolderOptionsSheet(
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
                 Spacer(modifier = Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button) {
+                            onEdit()
+                        }
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(imageVector = Icons.Default.Edit, contentDescription = null, tint = TextPrimary)
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Text(text = "Edit Folder", color = TextPrimary, fontSize = TnType.BodyLarge)
+                }
 
                 Row(
                     modifier = Modifier

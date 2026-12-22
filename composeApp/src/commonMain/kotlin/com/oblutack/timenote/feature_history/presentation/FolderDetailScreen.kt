@@ -182,7 +182,7 @@ fun FolderDetailScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        // --- THE FIX: Fading Edges ---
+                        // Fading Edges
                         .graphicsLayer { alpha = 0.99f }
                         .drawWithContent {
                             drawContent()
@@ -273,7 +273,7 @@ fun FolderDetailScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(TnShape.Medium)
-                                    // Premium ghost border
+                                    // Thin border
                                     .border(1.dp, TextSecondary.copy(alpha = 0.3f), TnShape.Medium)
                                     .clickable(role = Role.Button) {
                                         sessionRepository.assignFolderToTimenote(session.id, folder.id)

@@ -23,6 +23,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -109,7 +110,7 @@ fun TimerScreen(
     // 2. Check if ANY popup is open
     val isPopupOpen = showSessionSheet || state.isAddNoteDialogOpen || state.summary != null || state.isCreateTagDialogOpen || state.isManageTagsSheetOpen
 
-    // 3. The Premium Physics Animation
+    // 3. The blur behind an open sheet
     val blurRadius by androidx.compose.animation.core.animateDpAsState(
         targetValue = if (enableBlur && isPopupOpen) 16.dp else 0.dp,
         animationSpec = androidx.compose.animation.core.tween(durationMillis = 300, easing = FastOutSlowInEasing),
@@ -121,6 +122,8 @@ fun TimerScreen(
             .fillMaxSize()
             .background(BackgroundDark)
             .blur(radius = blurRadius)
+            // Idle, open tags or the keyboard can make this taller than the screen: it scrolls instead of squashing the last rows
+            .then(if (!state.isRunning && !state.isPaused) Modifier.verticalScroll(rememberScrollState()) else Modifier)
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -213,7 +216,7 @@ fun TimerScreen(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     // While idle, displayTime holds how long that last session was: shown here, in small type
-                    text = "${state.lastSessionTitle.ifEmpty { "Untitled Session" }.uppercase()} · ${state.displayTime}",
+                    text = "${state.lastSessionTitle.ifEmpty { "Untitled session" }.uppercase()} · ${state.displayTime}",
                     color = TextSecondary,
                     fontSize = TnType.Body,
                     fontWeight = FontWeight.SemiBold,
@@ -483,9 +486,9 @@ fun TimerScreen(
         var inboxAddOpen by remember { mutableStateOf(false) }
         val showInbox = shown(ShownItem.TimerInbox)
         val showNextUp = shown(ShownItem.TimerNextUp)
-        val todayDay = remember(isIdle) { kotlinx.datetime.Instant.fromEpochMilliseconds(getCurrentTimeMillis()).toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault()).date.toEpochDays().toInt() }
+        val todayDay = com.oblutack.timenote.ui.components.rememberToday().toEpochDays().toInt()
         val todayPage by container.dayPageRepository.page(todayDay).collectAsState(com.oblutack.timenote.feature_history.domain.DayPage(todayDay))
-        val plannedTitle = todayPage.planTitle?.takeIf { showNextUp && state.continuesId == null }
+        val plannedTitle = todayPage.planTitle?.takeIf { showNextUp && state.continuesId == null && state.planDay == null }
         var editingTemplate by remember { mutableStateOf<com.oblutack.timenote.feature_timer.domain.SessionTemplate?>(null) }
         var savingTemplate by remember { mutableStateOf(false) }
         val formHasContent = state.sessionTitle.isNotBlank() || state.selectedFolder != null || state.selectedCategories.isNotEmpty()
@@ -508,11 +511,8 @@ fun TimerScreen(
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = Modifier.clip(TnShape.Pill).background(TnTheme.colors.accent).widthIn(max = 260.dp)
                             .clickable(role = Role.Button) {
-                                viewModel.onAction(TimerAction.ApplyTemplate(com.oblutack.timenote.feature_timer.domain.SessionTemplate(
-                                    id = "next-up", name = plannedTitle, title = plannedTitle, folderId = todayPage.planFolderId,
-                                    tagIds = emptyList(), focusMinutes = null, checklist = "", createdAt = 0L
-                                )))
-                                templateScope.launch { container.dayPageRepository.clearPlan(todayDay) }
+                                // fills in the form; the plan is taken off when the session starts
+                                com.oblutack.timenote.feature_timer.domain.plannedSession(todayPage)?.let { viewModel.onAction(TimerAction.ApplyTemplate(it, todayDay)) }
                             }
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     )
@@ -615,7 +615,7 @@ fun TimerScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(if (state.isRunning) 12.dp else 12.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         // The quick-capture buttons. While a session runs they sit in one row with shorter labels; they wrap onto a
         // second line on narrow screens or with large text
@@ -667,7 +667,8 @@ fun TimerScreen(
                     }
                 }
 
-                if (!state.isRecordingVoiceMemo) {
+                // A memo belongs to a session, so the button is only there while one runs
+                if (state.isRunning && !state.isRecordingVoiceMemo) {
                     OutlinedButton(
                         // The microphone is asked for here, the first time; a "no" ends in the usual hint below
                         onClick = { permissions.microphone { viewModel.onAction(TimerAction.StartVoiceMemo) } },
@@ -683,9 +684,9 @@ fun TimerScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(if (compactCapture) "+ Voice" else "+ Voice Memo", maxLines = 1)
+                        Text("+ Voice", maxLines = 1)
                     }
-                } else {
+                } else if (state.isRecordingVoiceMemo) {
                     val infiniteTransition = androidx.compose.animation.core.rememberInfiniteTransition()
                     val pulseAlpha by infiniteTransition.animateFloat(
                         initialValue = 0.3f,
@@ -745,7 +746,6 @@ fun TimerScreen(
 
         if (showTimeline) {
             Column(
-                // --- FIX 1: Add weight(1f) so it perfectly fills the remaining screen and scrolls smoothly! ---
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 horizontalAlignment = Alignment.Start
             ) {
@@ -757,7 +757,7 @@ fun TimerScreen(
                     modifier = Modifier.padding(bottom = 16.dp)
                 )
 
-                // --- FIX 2: Auto-scroll state ---
+                // Follows the newest entry
                 val listState = androidx.compose.foundation.lazy.rememberLazyListState()
                 val eventCount = state.timelineEvents.size
 
@@ -781,12 +781,12 @@ fun TimerScreen(
                 }
 
                 LazyColumn(
-                    state = listState, // <--- Attach the scroll state
-                    modifier = Modifier.fillMaxSize() // <--- Let it fill the weight bounds
+                    state = listState,
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     itemsIndexed(
                         items = state.timelineEvents,
-                        key = { _, event -> "${event.id}_${event.hashCode()}" } // CRUCIAL: Tells Compose this is a unique item!
+                        key = { _, event -> "${event.id}_${event.hashCode()}" } // unique per entry and its content
                     ) { index, event ->
                         Box {
                             TimelineItem(

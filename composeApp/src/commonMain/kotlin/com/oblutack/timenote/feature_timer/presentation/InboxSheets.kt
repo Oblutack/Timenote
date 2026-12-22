@@ -138,7 +138,7 @@ fun InboxSheet(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.fillMaxWidth().clip(TnShape.Small).clickable(role = Role.Button) { onAttach(item, s); attachingTo = null }.padding(vertical = 10.dp, horizontal = 4.dp)
                             ) {
-                                Text(s.title.ifBlank { "Untitled Session" }, color = TextPrimary, fontSize = TnType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                Text(s.title.ifBlank { "Untitled session" }, color = TextPrimary, fontSize = TnType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 Spacer(modifier = Modifier.padding(start = 8.dp))
                                 Text(stampText(s.createdAt), color = TextSecondary, fontSize = TnType.Caption, maxLines = 1)
                             }

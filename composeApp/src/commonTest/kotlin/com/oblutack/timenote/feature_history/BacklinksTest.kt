@@ -76,6 +76,6 @@ class BacklinksTest {
 
     @Test fun aBlankTitleGetsTheUsualName() {
         val b = testNote("b", title = " ").copy(description = "@[T](a)")
-        assertEquals("Untitled Session", links("a", testNote("a"), b).single().title)
+        assertEquals("Untitled session", links("a", testNote("a"), b).single().title)
     }
 }

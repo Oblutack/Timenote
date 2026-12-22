@@ -24,7 +24,7 @@ fun Timenote.toEntity(updatedAt: Long): TimenoteEntity {
         createdAt = this.createdAt,         // <--- NEW
         tagsJson = Json.encodeToString(this.tags),
         timelineEventsJson = Json.encodeToString(this.timelineEvents),
-        parentTimenoteId = this.parentTimenoteId, // <-- ADD THIS
+        parentTimenoteId = this.parentTimenoteId,
         parentWaypointId = this.parentWaypointId,
         isPinned = this.isPinned,
         isDeleted = this.isDeleted,
@@ -52,7 +52,7 @@ fun TimenoteEntity.toDomain(): Timenote {
         pauseSeconds = this.pauseSeconds,   // <--- NEW
         createdAt = this.createdAt,         // <--- NEW
         tags = Json.decodeFromString<List<TimenoteFolder>>(this.tagsJson),
-        parentTimenoteId = this.parentTimenoteId, // <-- ADD THIS
+        parentTimenoteId = this.parentTimenoteId,
         parentWaypointId = this.parentWaypointId,
         isPinned = this.isPinned,
         timelineEvents = Json.decodeFromString<List<TimelineEvent>>(this.timelineEventsJson),
@@ -66,7 +66,7 @@ fun TimenoteEntity.toDomain(): Timenote {
     )
 }
 
-// --- NEW: Folder Mappers ---
+// Folders
 fun ProjectFolder.toEntity(updatedAt: Long): FolderEntity {
     return FolderEntity(
         id = this.id,

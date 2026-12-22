@@ -41,7 +41,7 @@ fun overlappingSession(draft: PastSessionDraft, sessions: List<Timenote>, zone: 
     val end = draft.endMillis(zone)
     return sessions.firstOrNull { s ->
         !s.isDeleted && s.createdAt - (s.activeSeconds + s.pauseSeconds) * 1000L < end && s.createdAt > start
-    }?.title?.ifBlank { "Untitled Session" }
+    }?.title?.ifBlank { "Untitled session" }
 }
 
 /**
@@ -72,7 +72,7 @@ fun buildSessionOfLength(
     newEventId: () -> String,
     rating: Int? = null
 ): Timenote {
-    val name = title.trim().ifBlank { "Untitled Session" }
+    val name = title.trim().ifBlank { "Untitled session" }
     val total = workSeconds + breakSeconds
     val half = workSeconds / 2
     fun event(text: String, type: EventType, at: Int) = TimelineEvent(newEventId(), text, formatDuration(at), type)

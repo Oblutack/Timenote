@@ -1,4 +1,5 @@
 package com.oblutack.timenote.feature_insights.presentation
+import com.oblutack.timenote.ui.components.SymbolText
 import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.core.ShownItem
 import com.oblutack.timenote.core.shown
@@ -61,7 +62,7 @@ fun TrendsContent(sessions: List<Timenote>, folders: List<ProjectFolder>, today:
                 Column(modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onTimenoteClick(item.session.id) }) {
                     Text(if (item.yearsAgo == 1) "One year ago" else "${item.yearsAgo} years ago", color = TextSecondary, fontSize = TnType.Caption)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(item.session.title.ifBlank { "Untitled Session" }, color = TextPrimary, fontSize = TnType.Body, maxLines = 1, modifier = Modifier.weight(1f))
+                        Text(item.session.title.ifBlank { "Untitled session" }, color = TextPrimary, fontSize = TnType.Body, maxLines = 1, modifier = Modifier.weight(1f))
                         Text(humanDuration(item.session.activeSeconds), color = TextSecondary, fontSize = TnType.Body)
                     }
                 }
@@ -88,7 +89,7 @@ fun TrendsContent(sessions: List<Timenote>, folders: List<ProjectFolder>, today:
     if (energy != null && shown(ShownItem.InsightsEnergy)) {
         TrendCard("Energy") {
             Text("From ${energy.count} sessions where you noted your energy. Average energy at the start, 1 to 5.", color = TextSecondary, fontSize = TnType.Caption)
-            BucketList("Time of day", energy.byTimeOfDay, unit = "\u26A1")
+            BucketList("Time of day", energy.byTimeOfDay, unit = "of 5")
             if (energy.ratingByEnergy.size >= 2) BucketList("How the session was rated", energy.ratingByEnergy)
         }
         Spacer(modifier = Modifier.height(12.dp))
@@ -119,7 +120,7 @@ private fun BucketList(title: String, buckets: List<RatingBucket>, unit: String 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(b.label, color = if (index == 0) DefaultAccentColor else TextPrimary, fontSize = TnType.Body, fontWeight = if (index == 0) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f), maxLines = 1)
             val avg = (b.average * 10).toInt().let { "${it / 10}.${it % 10}" }
-            Text("$avg $unit \u00B7 ${b.count}", color = TextSecondary, fontSize = TnType.Body)
+            SymbolText("$avg $unit \u00B7 ${b.count}", color = TextSecondary, fontSize = TnType.Body)
         }
     }
 }

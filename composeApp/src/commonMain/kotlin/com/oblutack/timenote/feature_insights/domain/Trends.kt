@@ -44,7 +44,7 @@ fun milestones(sessions: List<Timenote>, folders: List<ProjectFolder>, today: Lo
     val result = mutableListOf<Milestone>()
 
     live.maxByOrNull { it.activeSeconds }?.takeIf { it.activeSeconds >= 3600 }?.let {
-        result += Milestone("Longest session: ${humanDuration(it.activeSeconds)}", it.title.ifBlank { "Untitled Session" })
+        result += Milestone("Longest session: ${humanDuration(it.activeSeconds)}", it.title.ifBlank { "Untitled session" })
     }
     val best = streaksWithRules(live.groupBy { sessionDay(it, zone) }.mapValues { (_, list) -> list.sumOf { it.activeSeconds } }, rules, today).second
     reachedStep(best.toLong(), STREAK_STEPS)?.let { result += Milestone("$it-day streak", "Your best run is $best days") }

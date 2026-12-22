@@ -65,7 +65,7 @@ class PastSessionTest {
 
     @Test fun withoutBreakThereAreOnlyStartAndEnd() {
         val s = buildPastSession("id", "", null, emptyList(), PastSessionDraft(day, 600, 25, 0), zone) { "x${it()}" }
-        assertEquals("Untitled Session", s.title)
+        assertEquals("Untitled session", s.title)
         assertEquals(listOf(EventType.END, EventType.START), s.timelineEvents.map { it.type })
     }
 

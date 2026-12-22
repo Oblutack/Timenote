@@ -10,6 +10,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.sp
 
+/** `_words_`, but not the underscores inside a word or an address (my_file_name). */
+private val ITALIC = Regex("(?<![\\p{L}\\p{N}_])_(?=\\S)(.+?)(?<=\\S)_(?![\\p{L}\\p{N}_])")
+
 /** [headingColor] is the colour of the headings (the main text colour of the theme); [accentColor] marks bold text, links and ticks. */
 fun parseMarkdownToAnnotatedString(text: String, accentColor: Color, headingColor: Color): AnnotatedString {
     return buildAnnotatedString {
@@ -30,7 +33,7 @@ fun parseMarkdownToAnnotatedString(text: String, accentColor: Color, headingColo
         Regex("\\*\\*(.*?)\\*\\*").findAll(text).forEach { match ->
             addStyle(SpanStyle(fontWeight = FontWeight.Bold, color = accentColor), match.range.first, match.range.last + 1)
         }
-        Regex("_(.*?)_").findAll(text).forEach { match ->
+        ITALIC.findAll(text).forEach { match ->
             addStyle(SpanStyle(fontStyle = FontStyle.Italic), match.range.first, match.range.last + 1)
         }
         Regex("~~(.*?)~~").findAll(text).forEach { match ->
@@ -45,7 +48,11 @@ fun parseMarkdownToAnnotatedString(text: String, accentColor: Color, headingColo
         }
 
         // --- CLEANUP (Hide syntax symbols) ---
-        Regex("(\\*\\*|_|(?m)^# |(?m)^## |(?m)^### |~~)").findAll(text).forEach { match ->
+        ITALIC.findAll(text).forEach { match ->
+            addStyle(SpanStyle(color = Color.Transparent, fontSize = 0.sp), match.range.first, match.range.first + 1)
+            addStyle(SpanStyle(color = Color.Transparent, fontSize = 0.sp), match.range.last, match.range.last + 1)
+        }
+        Regex("(\\*\\*|(?m)^# |(?m)^## |(?m)^### |~~)").findAll(text).forEach { match ->
             addStyle(SpanStyle(color = Color.Transparent, fontSize = 0.sp), match.range.first, match.range.last + 1)
         }
         Regex("@\\[").findAll(text).forEach { match ->

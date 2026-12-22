@@ -1,5 +1,7 @@
 package com.oblutack.timenote.backup
 
+import com.oblutack.timenote.notifySafely
+import com.oblutack.timenote.R
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -75,7 +77,7 @@ class BackupReminderWorker(context: Context, params: WorkerParameters) : Corouti
         }
         val pending = PendingIntent.getActivity(context, 10, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_menu_save)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Back up your timenotes")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText("$text Open Settings to save a backup file."))
@@ -83,6 +85,6 @@ class BackupReminderWorker(context: Context, params: WorkerParameters) : Corouti
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
-        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+        notifySafely(context, NOTIFICATION_ID, notification)
     }
 }

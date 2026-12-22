@@ -92,6 +92,8 @@ class FakeTimenoteDao : TimenoteDao {
     override suspend fun getAllTimenotesOnce(): List<TimenoteEntity> = notes.value
     override suspend fun orphanTimenote(id: String, updatedAt: Long) =
         updateNote(id) { it.copy(parentTimenoteId = null, parentWaypointId = null, updatedAt = updatedAt) }
+    override suspend fun reconnectTimenote(id: String, parentId: String, waypointId: String?, updatedAt: Long) =
+        updateNote(id) { it.copy(parentTimenoteId = parentId, parentWaypointId = waypointId, updatedAt = updatedAt) }
     override suspend fun updateTimenotePin(id: String, isPinned: Boolean, updatedAt: Long) =
         updateNote(id) { it.copy(isPinned = isPinned, updatedAt = updatedAt) }
 

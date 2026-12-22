@@ -309,6 +309,9 @@ fun EditTagsSheet(
             Column(modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 48.dp)) {
                 Text("Edit Tags", color = TextPrimary, fontSize = TnType.Title, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(16.dp))
+                if (allTags.isEmpty()) {
+                    Text("No tags yet. Create one on the Timer, under Tags.", color = TextSecondary, fontSize = TnType.Body)
+                }
 
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
                     items(allTags) { tag ->

@@ -1,4 +1,5 @@
 package com.oblutack.timenote.feature_history.presentation
+import com.oblutack.timenote.ui.components.SymbolText
 import com.oblutack.timenote.core.ShownItem
 import com.oblutack.timenote.core.shown
 
@@ -101,7 +102,7 @@ fun SessionRow(
     query: String = "",
     onLongClick: (() -> Unit)? = null
 ) {
-    val title = session.title.ifBlank { "Untitled Session" }
+    val title = session.title.ifBlank { "Untitled session" }
     val accent = TnTheme.colors.accent
     // while searching: the matching words in the title, and the line of the description or notes that matched
     val titleMatches = findMatchRanges(title, query)
@@ -145,9 +146,9 @@ fun SessionRow(
                 modifier = Modifier.sharedAcrossScreens(sessionTitleKey(session.id))
             )
             if (snippet != null) {
-                Text(text = highlighted(snippet.text, snippet.ranges, accent), color = TextSecondary, fontSize = TnType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                SymbolText(text = highlighted(snippet.text, snippet.ranges, accent), color = TextSecondary, fontSize = TnType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (facts.isNotBlank()) Text(text = facts, color = TextSecondary, fontSize = TnType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (facts.isNotBlank()) SymbolText(text = facts, color = TextSecondary, fontSize = TnType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(text = session.duration, color = TextSecondary, fontFamily = TnTheme.mono, fontSize = TnType.Body)
     }
@@ -224,7 +225,8 @@ fun HistorySessionItem(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(if (session.isPinned) "Unpin" else "Pin", color = TnTheme.colors.onAccent, fontWeight = FontWeight.SemiBold)
                 }
-            } else {
+            } else if (dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
+                // Only while swiping: at rest the red would shine through at the row's rounded corners
                 Box(
                     modifier = Modifier.fillMaxSize().clip(shape).background(TnTheme.colors.danger).padding(end = 24.dp),
                     contentAlignment = Alignment.CenterEnd

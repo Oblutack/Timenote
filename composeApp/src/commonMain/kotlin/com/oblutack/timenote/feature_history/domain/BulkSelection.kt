@@ -40,4 +40,4 @@ data class BulkDelete(val ids: Set<String>, val branchCount: Int)
 
 /** "3 sessions moved to trash", or the title for one. */
 fun trashMessage(deleted: List<Timenote>, count: Int): String =
-    if (count == 1 && deleted.size == 1) "\"${deleted[0].title.ifBlank { "Untitled" }}\" moved to trash" else "$count sessions moved to trash"
+    if (count == 1 && deleted.size == 1) "\"${deleted[0].title.ifBlank { "Untitled session" }}\" moved to trash" else "$count sessions moved to trash"

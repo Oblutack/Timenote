@@ -122,7 +122,7 @@ fun splitSession(session: Timenote, requestedSeconds: Int, newId: String, newEve
     val originalStart = session.timelineEvents.firstOrNull { it.type == EventType.START }
         ?: TimelineEvent(newEventId(), "Session Started", formatDuration(0), EventType.START)
     val originalEnd = session.timelineEvents.firstOrNull { it.type == EventType.END }
-    val title = session.title.ifBlank { "Untitled Session" }
+    val title = session.title.ifBlank { "Untitled session" }
     val secondTitle = "$title (part 2)"
 
     val firstOldest = (listOf(originalStart.copy(timestamp = formatDuration(0))) + before +

@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -61,7 +61,7 @@ fun RowScope.TemplateChips(templates: List<SessionTemplate>, onApply: (SessionTe
                 .combinedClickable(role = Role.Button, onLongClickLabel = "Edit template", onLongClick = { onEdit(t) }, onClick = { onApply(t) })
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
-            Icon(Icons.Default.Bolt, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(14.dp))
+            Icon(Icons.Default.Bookmark, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(14.dp))
             Spacer(modifier = Modifier.size(6.dp))
             Text(t.name, color = TextPrimary, fontSize = TnType.Caption, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 200.dp))
         }

@@ -40,9 +40,9 @@ fun silenceSessionsHint(enabled: Boolean, hasAccess: Boolean): String =
     if (enabled && !hasAccess) "Needs Do Not Disturb access. Tap here to allow it in the system settings."
     else "Turns on Do Not Disturb while a session runs, and off again when it ends."
 
-/** The "Timer" part of Settings. Shown only where the phone has Do Not Disturb to control. */
+/** Do Not Disturb during sessions. Shown only where the phone has Do Not Disturb to control. */
 @Composable
-fun TimerSettingsSection(dnd: DoNotDisturb, enabled: Boolean, onEnabled: (Boolean) -> Unit) {
+internal fun SilenceSessionsRow(dnd: DoNotDisturb, enabled: Boolean, onEnabled: (Boolean) -> Unit) {
     var hasAccess by remember { mutableStateOf(dnd.hasAccess()) }
     var explaining by remember { mutableStateOf(false) }
     // coming back from the system screen: the access may have been granted
@@ -51,8 +51,6 @@ fun TimerSettingsSection(dnd: DoNotDisturb, enabled: Boolean, onEnabled: (Boolea
         onPauseOrDispose { }
     }
 
-    Text("TIMER", color = TextSecondary, fontSize = TnType.Caption, fontWeight = FontWeight.Bold)
-    Spacer(modifier = Modifier.height(16.dp))
     Row(
         modifier = Modifier
             .fillMaxWidth()

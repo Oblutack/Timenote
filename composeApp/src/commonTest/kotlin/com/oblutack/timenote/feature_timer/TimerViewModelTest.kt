@@ -197,7 +197,7 @@ class TimerViewModelTest {
             advance(5_000)
             vm.onAction(TimerAction.End)
             vm.onAction(TimerAction.SaveSession)
-            assertEquals("Untitled Session", sessions.timenotes.value.single().title)
+            assertEquals("Untitled session", sessions.timenotes.value.single().title)
         }
     }
 
@@ -1241,7 +1241,7 @@ class TimerViewModelTest {
             advance(5_000)
             vm.onAction(TimerAction.End)
             vm.onAction(TimerAction.SaveSession)
-            assertEquals("Untitled Session", state.lastSessionTitle)
+            assertEquals("Untitled session", state.lastSessionTitle)
 
             sessions.deleteTimenote(sessions.timenotes.value.single().id)
             assertEquals("", state.lastSessionTitle)
@@ -1318,6 +1318,104 @@ class TimerViewModelTest {
             settings.saveActiveSession("this is not json")
             assertFalse(state.isRunning)
             assertNull(settings.activeSessionBackupFlow.first())
+        }
+    }
+
+    // --- a widget, the tile or a shortcut that starts the app ---
+
+    @Test fun waitingForTheStoredSessionKeepsAStartFromOverwritingIt() = runAppTest {
+        val inner = FakeDataStore()
+        SettingsRepository(inner).saveActiveSession(backup())
+        val env = Env(this)
+        val vm = TimerViewModel(
+            env.sessions, SettingsRepository(SlowStartDataStore(inner, 500)), env.service, env.recorder, env.audioFiles, env.commands, env.clock, env.silencer
+        )
+        try {
+            var ready = false
+            backgroundScope.launch { vm.awaitReady(); ready = true }
+            env.advance(100)
+            assertFalse(ready)
+            vm.onAction(TimerAction.Start) // a quick tap on Start before the session is back
+            env.advance(1_000)
+            assertTrue(ready)
+            vm.onAction(TimerAction.Start)
+            assertEquals("Deep work", vm.state.value.sessionTitle, "the session that was running is still the one that runs")
+        } finally { vm.viewModelScope.cancel() }
+    }
+
+    @Test fun aStartWhileTheSummaryIsOpenSavesTheEndedSessionFirst() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.UpdateSessionTitle("First"))
+            vm.onAction(TimerAction.Start)
+            advance(60_000)
+            vm.onAction(TimerAction.End)
+            assertNotNull(state.summary)
+            vm.onAction(TimerAction.Start)
+            assertTrue(state.isRunning)
+            assertEquals(listOf("First"), sessions.timenotes.value.map { it.title })
+        }
+    }
+
+    @Test fun theSavedEndIsWhenEndWasPressedNotWhenTheSummaryClosed() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(60_000)
+            vm.onAction(TimerAction.End)
+            advance(600_000)
+            vm.onAction(TimerAction.SaveSession)
+            assertEquals(BASE + 60_000, sessions.timenotes.value.single().createdAt)
+        }
+    }
+
+    @Test fun endingWhileRecordingOrTypingKeepsBoth() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            vm.onAction(TimerAction.StartVoiceMemo)
+            vm.onAction(TimerAction.UpdateComposerText("half a thought"))
+            advance(5_000)
+            vm.onAction(TimerAction.End)
+            assertFalse(state.isRecordingVoiceMemo)
+            vm.onAction(TimerAction.SaveSession)
+            val events = sessions.timenotes.value.single().timelineEvents
+            assertEquals(1, events.count { it.audioPath != null })
+            assertEquals(1, events.count { "half a thought" in it.title })
+        }
+    }
+
+    @Test fun aNewTagAfterACancelledEditDoesNotReplaceTheEditedOne() = runAppTest {
+        timerTest {
+            sessions.saveTag(testTag("focus"))
+            vm.onAction(TimerAction.EditTag(sessions.tags.value.single { it.id == "focus" }))
+            vm.onAction(TimerAction.CloseCreateTagDialog)
+            vm.onAction(TimerAction.OpenCreateTagDialog)
+            vm.onAction(TimerAction.UpdateNewTagName("Reading"))
+            vm.onAction(TimerAction.SaveNewTag)
+            val names = sessions.tags.value.map { it.name }
+            assertTrue("Reading" in names && testTag("focus").name in names, names.toString())
+        }
+    }
+
+    @Test fun aRunningSessionIsNotTurnedIntoABranch() = runAppTest {
+        timerTest {
+            sessions.saveTimenote(com.oblutack.timenote.testutil.testNote("old"))
+            val said = mutableListOf<String>()
+            scope.backgroundScope.launch { vm.notices.collect { said += it } }
+            vm.onAction(TimerAction.Start)
+            vm.onAction(TimerAction.SetParentLinks("old", "w", "t1"))
+            assertNull(state.parentTimenoteId)
+            assertEquals(listOf(com.oblutack.timenote.feature_timer.presentation.ALREADY_RUNNING), said)
+        }
+    }
+
+    @Test fun thePlanIsUsedUpWhenItsSessionStarts() = runAppTest {
+        timerTest {
+            val used = mutableListOf<Int>()
+            scope.backgroundScope.launch { vm.planStarted.collect { used += it } }
+            vm.onAction(TimerAction.ApplyTemplate(gymTemplate(), planDay = 20_000))
+            assertTrue(used.isEmpty(), "only filled in so far")
+            vm.onAction(TimerAction.Start)
+            assertEquals(listOf(20_000), used)
+            assertNull(state.planDay)
         }
     }
 

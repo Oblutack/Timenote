@@ -1,4 +1,5 @@
 package com.oblutack.timenote.feature_timer.presentation
+import com.oblutack.timenote.ui.components.SymbolText
 import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.ui.components.TnDropdownMenu
 import com.oblutack.timenote.ui.components.TnMenuDivider
@@ -214,9 +215,10 @@ fun SessionSummarySheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 24.dp, end = 24.dp, bottom = 48.dp)
-                    .verticalScroll(rememberScrollState())
+                    .padding(start = 24.dp, end = 24.dp, bottom = 32.dp)
             ) {
+                // Everything but Save scrolls; Save stays in sight however many tags there are
+                Column(modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -239,7 +241,7 @@ fun SessionSummarySheet(
                 OutlinedTextField(
                     value = state.sessionTitle,
                     onValueChange = { onAction(TimerAction.UpdateSessionTitle(it)) },
-                    placeholder = { Text("Untitled Session", color = TextSecondary) },
+                    placeholder = { Text("Untitled session", color = TextSecondary) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = TnShape.Medium,
@@ -281,7 +283,7 @@ fun SessionSummarySheet(
                 )
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // --- NEW: FOLDER SELECTION ---
+                // The folder
                 if (state.availableFolders.isNotEmpty()) {
                     Text("Select a folder (Optional):", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
                     Spacer(modifier = Modifier.height(8.dp))
@@ -391,7 +393,9 @@ fun SessionSummarySheet(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Button(
                     onClick = { onAction(TimerAction.SaveSession) },
@@ -635,7 +639,7 @@ fun SharedStartSheet(text: String, onStart: () -> Unit, onInbox: () -> Unit, onD
             Spacer(modifier = Modifier.height(8.dp))
             Text("No session is running. It becomes the first note of a new one.", color = TextSecondary, fontSize = TnType.Body)
             Spacer(modifier = Modifier.height(16.dp))
-            Text(
+            SymbolText(
                 text = com.oblutack.timenote.core.plainText(text),
                 color = TextPrimary,
                 fontSize = TnType.Body,

@@ -177,18 +177,17 @@ class HistoryViewModel(
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
     }
-    // NEW: Trigger the deletion!
     fun deleteTimenote(id: String) {
         sessionRepository.deleteTimenote(id)
     }
 
-    fun saveFolder(id: String? = null, name: String, description: String? = null, color: Color) { // <-- NEW PARAM
+    fun saveFolder(id: String? = null, name: String, description: String? = null, color: Color) {
         val currentTime = now()
         val folderToSave = if (id == null) {
             ProjectFolder(
                 id = newId(),
                 name = name,
-                description = description, // <-- PASSED IN
+                description = description,
                 color = color,
                 createdAt = currentTime
             )
@@ -202,8 +201,9 @@ class HistoryViewModel(
     }
 
     fun deleteFolder(id: String) {
-        // We need to implement sessionRepository.deleteFolder first but let's assume it exists or will be added
+        val name = folders.value.find { it.id == id }?.name.orEmpty()
         sessionRepository.deleteFolder(id)
+        sessionRepository.offerUndo(UndoDelete("Folder \"$name\" moved to trash. Its sessions stay.", emptyList(), folderId = id))
     }
 
     // --- AUDIO PLAYER STATE ---
@@ -337,6 +337,13 @@ class HistoryViewModel(
         }
     }
 
+    /** The screen is left: playback stops, and a recording still going is kept rather than lost (or left running). */
+    override fun onCleared() {
+        stopRecordingForTimenote()
+        if (_activeAudioPath.value != null) stopAudio()
+        super.onCleared()
+    }
+
     fun deleteVoiceNote(timenoteId: String, pathToDelete: String) {
         if (_activeAudioPath.value == pathToDelete) stopAudio()
         sessionRepository.removeVoiceNote(timenoteId, pathToDelete)
@@ -359,7 +366,7 @@ class HistoryViewModel(
         val source = sessionRepository.timenotes.value.find { it.id == id } ?: return null
         val copy = source.copy(
             id = newId(),
-            title = "${source.title.ifBlank { "Untitled Session" }} (copy)",
+            title = "${source.title.ifBlank { "Untitled session" }} (copy)",
             duration = "00:00:00",
             activeSeconds = 0,
             pauseSeconds = 0,
@@ -369,6 +376,12 @@ class HistoryViewModel(
             audioPath = null,
             parentTimenoteId = null,
             parentWaypointId = null,
+            // what was said about how the original went, and what it continued, is not true of a copy
+            continuesId = null,
+            intentionOutcome = null,
+            rating = null,
+            reflection = null,
+            energy = null,
             isPinned = false
         )
         sessionRepository.saveTimenote(copy)
@@ -411,7 +424,7 @@ class HistoryViewModel(
         } else {
             // No children: delete right away, with a way back
             sessionRepository.deleteTimenote(session.id)
-            sessionRepository.offerUndo(UndoDelete("\"${session.title.ifBlank { "Untitled" }}\" moved to trash", listOf(session.id)))
+            sessionRepository.offerUndo(UndoDelete("\"${session.title.ifBlank { "Untitled session" }}\" moved to trash", listOf(session.id)))
         }
     }
 
@@ -422,7 +435,9 @@ class HistoryViewModel(
             sessionRepository.cascadeSoftDeleteTimenote(session.id)
             sessionRepository.offerUndo(UndoDelete("${ids.size} sessions moved to trash", ids))
         } else {
+            val branches = sessionRepository.branchesCutBy(setOf(session.id))
             sessionRepository.deleteAndOrphanChildren(session.id)
+            sessionRepository.offerUndo(UndoDelete("\"${session.title.ifBlank { "Untitled session" }}\" moved to trash", listOf(session.id), branches = branches))
         }
         cancelDelete()
     }
@@ -506,7 +521,10 @@ class HistoryViewModel(
             sessionRepository.deleteTimenotes(all, keepBranches = false)
             sessionRepository.offerUndo(UndoDelete("${all.size} sessions moved to trash", all.toList()))
         } else {
+            val branches = sessionRepository.branchesCutBy(pending.ids)
+            val chosen = sessions.value.filter { it.id in pending.ids }
             sessionRepository.deleteTimenotes(pending.ids, keepBranches = true)
+            sessionRepository.offerUndo(UndoDelete(trashMessage(chosen, pending.ids.size), pending.ids.toList(), branches = branches))
         }
         _bulkPendingDelete.value = null
         clearSelection()

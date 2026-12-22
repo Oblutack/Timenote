@@ -1,5 +1,7 @@
 package com.oblutack.timenote.feature_timer.domain
 
+import com.oblutack.timenote.feature_history.domain.DayPage
+
 /**
  * A saved way to start a session ("Gym: legs"): the title, folder, tags and focus block it begins with, and a checklist that
  * becomes the first lines of the session's text. Kept on this device only (like goals).
@@ -36,3 +38,11 @@ fun checklistToLines(markdown: String): String =
 
 /** How many items a checklist has. */
 fun checklistCount(markdown: String): Int = markdown.lineSequence().count { it.isNotBlank() }
+
+/** The session planned on the Day page, as something to start from: its title and folder. Null when nothing is planned. */
+fun plannedSession(page: DayPage): SessionTemplate? = page.planTitle?.let { title ->
+    SessionTemplate(
+        id = "next-up", name = title, title = title, folderId = page.planFolderId,
+        tagIds = emptyList(), focusMinutes = null, checklist = "", createdAt = 0L
+    )
+}

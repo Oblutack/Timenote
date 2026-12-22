@@ -1,5 +1,12 @@
 package com.oblutack.timenote.feature_history.presentation
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.Title
+import androidx.compose.material.icons.filled.FormatItalic
+import androidx.compose.material.icons.filled.FormatBold
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,7 +43,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
@@ -119,7 +125,7 @@ fun EditorBar(
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(TextSecondary.copy(alpha = 0.15f)))
         suggestions.forEach { s ->
             Text(
-                s.title.ifBlank { "Untitled Session" }, color = TextPrimary, fontSize = TnType.Body, maxLines = 1,
+                s.title.ifBlank { "Untitled session" }, color = TextPrimary, fontSize = TnType.Body, maxLines = 1,
                 modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onPickSuggestion(s) }.padding(horizontal = 24.dp, vertical = 12.dp)
             )
         }
@@ -129,11 +135,11 @@ fun EditorBar(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            BarButton("Bold", onBold) { Text("B", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = TnType.Subtitle) }
-            BarButton("Italic", onItalic) { Text("I", color = TextPrimary, fontStyle = FontStyle.Italic, fontSize = TnType.Subtitle) }
-            BarButton("Heading", onHeading) { Text("H1", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = TnType.BodyLarge) }
-            BarButton("Checklist item", onChecklist) { Text("[ ]", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = TnType.Body) }
-            BarButton("Bullet", onBullet) { Text("\u2022", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = TnType.Subtitle) }
+            BarButton("Bold", onBold) { Icon(Icons.Default.FormatBold, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(22.dp)) }
+            BarButton("Italic", onItalic) { Icon(Icons.Default.FormatItalic, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(22.dp)) }
+            BarButton("Heading", onHeading) { Icon(Icons.Default.Title, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(22.dp)) }
+            BarButton("Checklist item", onChecklist) { Icon(Icons.Default.CheckBox, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(22.dp)) }
+            BarButton("Bullet", onBullet) { Icon(Icons.AutoMirrored.Filled.FormatListBulleted, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(22.dp)) }
             BarButton("Undo", onUndo, enabled = canUndo) {
                 Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null, tint = if (canUndo) TextPrimary else TextSecondary.copy(alpha = 0.4f), modifier = Modifier.size(22.dp))
             }
@@ -154,7 +160,8 @@ private fun BarButton(description: String, onClick: () -> Unit, enabled: Boolean
     Box(
         modifier = Modifier.size(44.dp).clip(TnShape.Medium).background(BackgroundDark)
             .border(1.dp, TextSecondary.copy(alpha = 0.15f), TnShape.Medium)
-            .clickable(enabled = enabled, role = Role.Button, onClickLabel = description, onClick = onClick),
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = description, onClick = onClick)
+            .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) { content() }
 }

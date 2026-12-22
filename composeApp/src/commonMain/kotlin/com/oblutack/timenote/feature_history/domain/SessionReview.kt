@@ -23,12 +23,6 @@ fun energyWord(level: Int): String = when (level.coerceIn(1, MAX_ENERGY)) {
     else -> "Great"
 }
 
-/** "★★★★☆" for a rating (out of range values are held to 0..[MAX_RATING]). */
-fun ratingStars(rating: Int): String {
-    val r = rating.coerceIn(0, MAX_RATING)
-    return "\u2605".repeat(r) + "\u2606".repeat(MAX_RATING - r)
-}
-
 /** Cleans what was typed for storage: trimmed, and nothing at all when it is blank. */
 fun String?.orNullIfBlank(): String? = this?.trim()?.takeIf { it.isNotEmpty() }
 
@@ -37,7 +31,7 @@ fun reviewLines(note: Timenote): List<String> = buildList {
     note.intention.orNullIfBlank()?.let { intention ->
         add("Intention: $intention" + (note.intentionOutcome?.let { " \u2014 ${it.displayName}" } ?: ""))
     }
-    note.rating?.let { add("Rating: ${ratingStars(it)}") }
+    note.rating?.let { add("Rating: ${it.coerceIn(0, MAX_RATING)} of $MAX_RATING") }
     note.energy?.let { add("Energy: ${energyWord(it)} ($it of $MAX_ENERGY)") }
     note.reflection.orNullIfBlank()?.let { add("Reflection: $it") }
 }

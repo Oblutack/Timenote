@@ -222,7 +222,7 @@ fun parseSessionsCsv(text: String, zone: TimeZone, forcedOrder: DateOrder? = nul
             if (active <= 0 || active + pause > MAX_SESSION_SECONDS) return@runCatching null
             val proj = cell(row, project)
             ImportedSession(
-                title = cell(row, description).ifBlank { proj }.ifBlank { "Untitled Session" },
+                title = cell(row, description).ifBlank { proj }.ifBlank { "Untitled session" },
                 project = proj,
                 tags = if (own) splitList(cell(row, tagsCol), ';') else splitList(cell(row, tagsCol), ',', ';', '|'),
                 endMillis = endAt,

@@ -1,4 +1,5 @@
 package com.oblutack.timenote.feature_insights.presentation
+import com.oblutack.timenote.ui.components.SymbolText
 import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.launch
 import com.oblutack.timenote.core.ShownItem
@@ -90,7 +91,7 @@ fun InsightsScreen(onBackClick: () -> Unit, onTimenoteClick: (String) -> Unit) {
     val goals by goalRepository.goals.collectAsState(emptyList())
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val zone = TimeZone.currentSystemDefault()
-    val today = remember { Instant.fromEpochMilliseconds(getCurrentTimeMillis()).toLocalDateTime(zone).date }
+    val today = com.oblutack.timenote.ui.components.rememberToday()
     val thisWeek = weekStartOf(today)
     var weeksBack by rememberSaveable { mutableIntStateOf(0) }
     // 0 week review, 1 year, 2 month, 3 trends; the month shown (as year * 12 + month - 1), the picked day (epoch day) and the filter
@@ -204,7 +205,8 @@ fun InsightsScreen(onBackClick: () -> Unit, onTimenoteClick: (String) -> Unit) {
                 onLater = { weeksBack-- }
             )
             Spacer(modifier = Modifier.height(12.dp))
-            if (shown(ShownItem.InsightsGoals)) {
+            // goals are about today and this week, so they are not shown over an earlier week
+            if (weeksBack == 0 && shown(ShownItem.InsightsGoals)) {
                 GoalsCard(
                     goals = goals, sessions = sessions, folders = folders, tags = tags, today = today, zone = zone,
                     onSave = { goal -> scope.launch { goalRepository.save(goal) } },
@@ -404,7 +406,7 @@ internal fun StarredCard(title: String, moments: List<StarredMoment>, onTimenote
         moments.forEachIndexed { index, moment ->
             if (index > 0) Spacer(modifier = Modifier.height(12.dp))
             Column(modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onTimenoteClick(moment.sessionId) }) {
-                Text("\u2605 ${moment.sessionTitle} \u00B7 ${moment.timestamp}", color = TextSecondary, fontSize = TnType.Caption, maxLines = 1)
+                SymbolText("\u2605 ${moment.sessionTitle} \u00B7 ${moment.timestamp}", color = TextSecondary, fontSize = TnType.Caption, maxLines = 1)
                 Text(moment.text, color = TextPrimary, fontSize = TnType.Body, maxLines = 3)
             }
         }

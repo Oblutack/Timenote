@@ -125,10 +125,7 @@ fun HistoryScreen(
 
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
-    val today = remember {
-        Instant.fromEpochMilliseconds(getCurrentTimeMillis())
-            .toLocalDateTime(TimeZone.currentSystemDefault()).date
-    }
+    val today = com.oblutack.timenote.ui.components.rememberToday()
     var currentMonth by remember { mutableStateOf(today) }
 
     val searchQuery by viewModel.searchQuery.collectAsState()
@@ -329,7 +326,7 @@ fun HistoryScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        // THE FIX: Apply the fading edge mask!
+                        // Apply the fading edge mask
                         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                         .drawWithContent {
                             drawContent()
@@ -550,7 +547,7 @@ fun HistoryScreen(
             selectedColor = newFolderColor,
             onColorChange = { newFolderColor = it },
             customColors = customColors,
-            onDismiss = { isCreateFolderDialogOpen = false },
+            onDismiss = { isCreateFolderDialogOpen = false; folderBeingEditedId = null },
             onSave = {
                 viewModel.saveFolder(id = folderBeingEditedId, name = newFolderName, description = newFolderDescription, color = newFolderColor)
                 isCreateFolderDialogOpen = false
@@ -567,6 +564,14 @@ fun HistoryScreen(
         FolderOptionsSheet(
             folder = optionsFolder,
             onDismiss = { folderOptionsId = null },
+            onEdit = {
+                newFolderName = optionsFolder.name
+                newFolderDescription = optionsFolder.description.orEmpty()
+                newFolderColor = optionsFolder.color
+                folderBeingEditedId = optionsFolder.id
+                isCreateFolderDialogOpen = true
+                folderOptionsId = null
+            },
             onTogglePin = {
                 viewModel.toggleFolderPin(optionsFolder.id)
                 folderOptionsId = null

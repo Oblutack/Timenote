@@ -1,4 +1,6 @@
 package com.oblutack.timenote.feature_history.presentation
+import com.oblutack.timenote.core.linkWordsOnly
+import com.oblutack.timenote.ui.components.SymbolText
 import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.ui.theme.TnShape
 import com.oblutack.timenote.ui.theme.TnTheme
@@ -121,7 +123,7 @@ fun TimenoteTimelineItem(
                 Spacer(modifier = Modifier.height(2.dp))
             }
             Text(
-                text = event.title,
+                text = linkWordsOnly(event.title),
                 color = TextPrimary,
                 fontSize = TnType.BodyLarge
             )
@@ -183,8 +185,8 @@ fun TimenoteTimelineItem(
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "↳ Branched: ${child.title}",
+                        SymbolText(
+                            text = "↳ Branched: ${child.title.ifBlank { "Untitled session" }}",
                             color = DefaultAccentColor,
                             fontSize = TnType.Caption,
                             fontWeight = FontWeight.Medium
@@ -207,7 +209,7 @@ fun TimenoteTimelineItem(
             IconButton(onClick = onBranchClick) {
                 Icon(
                     imageVector = Icons.Default.Add,
-                    contentDescription = "Branch Timer",
+                    contentDescription = "Start a branch from this note",
                     tint = TextSecondary
                 )
             }

@@ -79,24 +79,30 @@ fun DayScreen(startDay: Int?, onBackClick: () -> Unit, onTimenoteClick: (String)
     val pages = container.dayPageRepository
     val zone = TimeZone.currentSystemDefault()
     val scope = rememberCoroutineScope()
-    val todayDay = remember { Instant.fromEpochMilliseconds(getCurrentTimeMillis()).toLocalDateTime(zone).date.toEpochDays().toInt() }
+    val todayDay = com.oblutack.timenote.ui.components.rememberToday().toEpochDays().toInt()
     var day by rememberSaveable { mutableIntStateOf(startDay ?: todayDay) }
 
     val sessions by repository.timenotes.collectAsState()
     val folders by repository.folders.collectAsState()
-    val page by remember(day) { pages.page(day) }.collectAsState(DayPage(day))
-    val nextPage by remember(day) { pages.page(day + 1) }.collectAsState(DayPage(day + 1))
+    // Null until the stored page of THIS day has been read (after a switch the page of the day before may still be there for a moment)
+    val storedPage by remember(day) { pages.page(day) }.collectAsState(null)
+    val storedNext by remember(day) { pages.page(day + 1) }.collectAsState(null)
+    val loadedPage = storedPage?.takeIf { it.day == day }
+    val loadedNext = storedNext?.takeIf { it.day == day + 1 }
+    val page = loadedPage ?: DayPage(day)
+    val nextPage = loadedNext ?: DayPage(day + 1)
     val date = kotlinx.datetime.LocalDate.fromEpochDays(day)
     val summary = remember(sessions, day) { daySummary(sessions, date, zone) }
     val open = remember(summary) { openItems(summary.sessions) }
 
-    // The note being typed is kept here and written to the phone as it changes, so leaving the page loses nothing
-    var note by remember(day) { mutableStateOf("") }
-    var noteLoaded by remember(day) { mutableStateOf(false) }
-    LaunchedEffect(page.note) { if (!noteLoaded) { note = page.note; noteLoaded = true } }
-    var plan by remember(day) { mutableStateOf("") }
-    var planLoaded by remember(day) { mutableStateOf(false) }
-    LaunchedEffect(nextPage.planTitle) { if (!planLoaded) { plan = nextPage.planTitle.orEmpty(); planLoaded = true } }
+    // What is being typed is kept here and written to the phone as it changes, so leaving the page loses nothing. Null until the
+    // stored text is there: typing before that would write over it
+    var note by remember(day) { mutableStateOf<String?>(null) }
+    LaunchedEffect(day, loadedPage) { if (note == null && loadedPage != null) note = loadedPage.note }
+    var plan by remember(day) { mutableStateOf<String?>(null) }
+    LaunchedEffect(day, loadedNext) { if (plan == null && loadedNext != null) plan = loadedNext.planTitle.orEmpty() }
+    // The last letter typed is saved even when the page is left at once
+    fun save(block: suspend () -> Unit) { scope.launch(kotlinx.coroutines.NonCancellable) { block() } }
 
     val colors = OutlinedTextFieldDefaults.colors(
         focusedContainerColor = TnTheme.colors.surfaceRaised, unfocusedContainerColor = TnTheme.colors.surfaceRaised,
@@ -145,7 +151,7 @@ fun DayScreen(startDay: Int?, onBackClick: () -> Unit, onTimenoteClick: (String)
                         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(TnShape.Medium).background(SurfaceDark)
                             .clickable(role = Role.Button) { onTimenoteClick(s.id) }.padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
-                        Text(s.title.ifBlank { "Untitled Session" }, color = TextPrimary, fontSize = TnType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(s.title.ifBlank { "Untitled session" }, color = TextPrimary, fontSize = TnType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("${humanDuration(s.activeSeconds)} \u00B7 until ${clockText(end.hour * 60 + end.minute)}", color = TextSecondary, fontSize = TnType.Caption, maxLines = 1)
                     }
@@ -154,8 +160,9 @@ fun DayScreen(startDay: Int?, onBackClick: () -> Unit, onTimenoteClick: (String)
 
             DayLabel("NOTE FOR THE DAY")
             OutlinedTextField(
-                value = note,
-                onValueChange = { v -> note = v.take(MAX_DAY_NOTE); scope.launch { pages.saveNote(day, note) } },
+                value = note.orEmpty(),
+                enabled = note != null,
+                onValueChange = { v -> val text = v.take(MAX_DAY_NOTE); note = text; val d = day; save { pages.saveNote(d, text) } },
                 placeholder = { Text("What happened, what you learned, how it felt...", color = TextSecondary) },
                 minLines = 3, maxLines = 10, shape = TnShape.Medium, colors = colors,
                 modifier = Modifier.fillMaxWidth()
@@ -176,16 +183,19 @@ fun DayScreen(startDay: Int?, onBackClick: () -> Unit, onTimenoteClick: (String)
                 }
             }
 
+            // Planning is for tomorrow, so it is only offered on today's page
+            if (day == todayDay) {
             DayLabel("TOMORROW'S FIRST SESSION")
             OutlinedTextField(
-                value = plan,
-                onValueChange = { v -> plan = v.take(MAX_PLAN_TITLE); scope.launch { pages.savePlan(day + 1, plan, nextPage.planFolderId) } },
+                value = plan.orEmpty(),
+                enabled = plan != null,
+                onValueChange = { v -> val text = v.take(MAX_PLAN_TITLE); plan = text; val d = day; val folder = nextPage.planFolderId; save { pages.savePlan(d + 1, text, folder) } },
                 placeholder = { Text("e.g. Chapter 3 draft", color = TextSecondary) },
                 singleLine = true, shape = TnShape.Medium, colors = colors,
                 modifier = Modifier.fillMaxWidth()
             )
             val pickable = folders.forPicking(nextPage.planFolderId).take(8)
-            if (plan.isNotBlank() && pickable.isNotEmpty()) {
+            if (!plan.isNullOrBlank() && pickable.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     pickable.forEach { f ->
@@ -195,7 +205,7 @@ fun DayScreen(startDay: Int?, onBackClick: () -> Unit, onTimenoteClick: (String)
                             color = if (chosen) TnTheme.colors.onAccent else TextPrimary,
                             modifier = Modifier.clip(TnShape.Pill)
                                 .background(if (chosen) TnTheme.colors.accent else SurfaceDark)
-                                .clickable(role = Role.Button) { scope.launch { pages.savePlan(day + 1, plan, if (chosen) null else f.id) } }
+                                .clickable(role = Role.Button) { val text = plan.orEmpty(); save { pages.savePlan(day + 1, text, if (chosen) null else f.id) } }
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
                         )
                     }
@@ -203,6 +213,7 @@ fun DayScreen(startDay: Int?, onBackClick: () -> Unit, onTimenoteClick: (String)
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text("It appears as \"Next up\" on the Timer tomorrow.", color = TextSecondary, fontSize = TnType.Caption)
+            }
 
             Spacer(modifier = Modifier.height(24.dp))
             if (page.shutdownAt == null) {

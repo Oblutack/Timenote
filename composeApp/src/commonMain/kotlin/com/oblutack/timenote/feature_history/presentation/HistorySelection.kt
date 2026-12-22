@@ -116,12 +116,12 @@ fun BulkTagSheet(
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceDark) {
         Column(modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 48.dp)) {
-            Text("Tags for $selectedCount sessions", color = TextPrimary, fontSize = TnType.Title, fontWeight = FontWeight.Bold)
+            Text(if (selectedCount == 1) "Tags for 1 session" else "Tags for $selectedCount sessions", color = TextPrimary, fontSize = TnType.Title, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(4.dp))
-            Text("Tap a tag to add it to all of them, or to remove it when they all have it.", color = TextSecondary, fontSize = TnType.Caption)
+            Text(if (selectedCount == 1) "Tap a tag to add it or take it off." else "Tap a tag to add it to all of them, or to remove it when they all have it.", color = TextSecondary, fontSize = TnType.Caption)
             Spacer(modifier = Modifier.height(12.dp))
             if (allTags.isEmpty()) {
-                Text("No tags yet. Create tags from the timer or a session's details.", color = TextSecondary, fontSize = TnType.Body)
+                Text("No tags yet. Create one on the Timer, under Tags.", color = TextSecondary, fontSize = TnType.Body)
             }
             LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
                 items(allTags) { tag ->
@@ -175,10 +175,10 @@ fun DeleteSelectedSheet(
         ) {
             Icon(Icons.Default.Warning, contentDescription = "Warning", tint = TnTheme.colors.danger, modifier = Modifier.size(48.dp))
             Spacer(modifier = Modifier.height(16.dp))
-            Text("Delete $selectedCount sessions?", color = TextPrimary, fontSize = TnType.Title, fontWeight = FontWeight.Bold)
+            Text(if (selectedCount == 1) "Delete 1 session?" else "Delete $selectedCount sessions?", color = TextPrimary, fontSize = TnType.Title, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                if (branchCount == 1) "1 more session branches from them." else "$branchCount more sessions branch from them.",
+                if (branchCount == 1) "1 more session branches from ${if (selectedCount == 1) "it" else "them"}." else "$branchCount more sessions branch from ${if (selectedCount == 1) "it" else "them"}.",
                 color = TextSecondary,
                 fontSize = TnType.Body,
                 textAlign = TextAlign.Center
@@ -195,7 +195,7 @@ fun DeleteSelectedSheet(
                 modifier = Modifier.fillMaxWidth(),
                 border = BorderStroke(1.dp, TnTheme.colors.danger),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = TnTheme.colors.danger)
-            ) { Text("Delete just the $selectedCount selected") }
+            ) { Text(if (selectedCount == 1) "Delete just this session" else "Delete just the $selectedCount selected") }
             Spacer(modifier = Modifier.height(12.dp))
             TextButton(onClick = onCancel) { Text("Cancel", color = TextSecondary) }
         }

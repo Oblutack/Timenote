@@ -56,7 +56,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     private val DND_SET_BY_SESSION = booleanPreferencesKey("dnd_set_by_session")
     private val CUSTOM_COLORS_JSON = stringPreferencesKey("custom_colors_json")
 
-    // NEW: The key for our emergency timer backup
+    // The key for our emergency timer backup
     private val ACTIVE_SESSION_BACKUP = stringPreferencesKey("active_session_backup")
     private val DEFAULT_TAGS_SEEDED = booleanPreferencesKey("default_tags_seeded")
     private val DEVICE_ID = stringPreferencesKey("device_id")
@@ -249,12 +249,12 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     }
 
     // --- READ PREFERENCES ---
-    val enableBackgroundBlurFlow: Flow<Boolean> // <-- NEW
+    val enableBackgroundBlurFlow: Flow<Boolean>
         get() = dataStore.data
             .catch { emit(emptyPreferences()) }
             .map { it[ENABLE_BACKGROUND_BLUR] ?: true }
 
-    val enableHapticsFlow: Flow<Boolean> // <-- NEW
+    val enableHapticsFlow: Flow<Boolean>
         get() = dataStore.data
             .catch { emit(emptyPreferences()) }
             .map { it[ENABLE_HAPTICS] ?: true }
@@ -289,21 +289,21 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
                 if (json.isEmpty()) emptyList() else json.split(",").mapNotNull { it.toLongOrNull() }
             }
 
-    // NEW: Flow to read the backup
+    // Flow to read the backup
     val activeSessionBackupFlow: Flow<String?>
         get() = dataStore.data
             .catch { emit(emptyPreferences()) }
             .map { it[ACTIVE_SESSION_BACKUP] }
 
     // --- WRITE PREFERENCES ---
-    suspend fun setBackgroundBlur(enabled: Boolean) { // <-- NEW
+    suspend fun setBackgroundBlur(enabled: Boolean) {
         dataStore.edit { it[ENABLE_BACKGROUND_BLUR] = enabled }
     }
     suspend fun setMonochromeNodes(enabled: Boolean) {
         dataStore.edit { it[USE_MONOCHROME_NODES] = enabled }
     }
 
-    suspend fun setHaptics(enabled: Boolean) { // <-- NEW
+    suspend fun setHaptics(enabled: Boolean) {
         dataStore.edit { it[ENABLE_HAPTICS] = enabled }
     }
 
@@ -459,7 +459,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
         }
     }
 
-    // NEW: Save or Clear the Backup
+    // Save or Clear the Backup
     suspend fun saveActiveSession(json: String?) {
         dataStore.edit { preferences ->
             if (json == null) {

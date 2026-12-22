@@ -14,8 +14,8 @@ private val UNFINISHED_ITEM = Regex("""^\s*[-*+]\s+\[ \]\s*\S.*$""")
 fun uncheckedItems(description: String): String =
     description.lineSequence().map { it.trimEnd() }.filter { UNFINISHED_ITEM.matches(it) }.joinToString("\n")
 
-/** The title shown for a session that has none ("Untitled Session" is what saving gives it). */
-private const val UNTITLED = "Untitled Session"
+/** The title shown for a session that has none ("Untitled session" is what saving gives it). */
+private const val UNTITLED = "Untitled session"
 
 /**
  * The sessions worth offering to continue: the newest first, one per title (two sessions called the same are one piece of work),

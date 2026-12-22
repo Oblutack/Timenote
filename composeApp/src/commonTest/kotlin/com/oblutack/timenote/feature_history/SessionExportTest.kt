@@ -90,7 +90,7 @@ class SessionExportTest {
     @Test fun emptyPartsAreLeftOutAndABlankTitleGetsTheUsualName() {
         val bare = testNote("b", title = " ", activeSeconds = 60, pauseSeconds = 0)
         val text = sessionAsText(bare, null, header)
-        assertTrue(text.startsWith("Untitled Session\n"))
+        assertTrue(text.startsWith("Untitled session\n"))
         assertFalse("Folder:" in text)
         assertFalse("Tags:" in text)
         assertFalse("Notes" in text)

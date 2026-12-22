@@ -33,7 +33,7 @@ class SessionCardTest {
 
     @Test fun blankTitleAndNoFolderAreHandled() {
         val card = buildSessionCard(testNote("a", title = "  ", activeSeconds = 60), folderName = null, header = header)
-        assertEquals("Untitled Session", card.title)
+        assertEquals("Untitled session", card.title)
         assertEquals("", card.placeLine)
     }
 }

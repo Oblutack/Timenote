@@ -12,7 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.RestoreFromTrash
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -46,6 +46,18 @@ fun TrashScreen(
     val deletedTimenotes by viewModel.deletedTimenotes.collectAsState()
     val now = getCurrentTimeMillis()
     var confirmEmpty by remember { mutableStateOf(false) }
+
+    // Deleting one item for good asks first too: the button sits next to Restore
+    var toDelete by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    toDelete?.let { (name, delete) ->
+        com.oblutack.timenote.ui.components.ConfirmDialog(
+            title = "Delete \u201c$name\u201d for good?",
+            text = "It is removed now, also from your Google Drive copy if sync is on. This cannot be undone.",
+            confirmLabel = "Delete",
+            onConfirm = { toDelete = null; delete() },
+            onDismiss = { toDelete = null }
+        )
+    }
 
     if (confirmEmpty) {
         AlertDialog(
@@ -132,9 +144,9 @@ fun TrashScreen(
                             }
                             Row {
                                 IconButton(onClick = { viewModel.restoreFolder(folder.id) }) {
-                                    Icon(imageVector = Icons.Default.Refresh, contentDescription = "Restore", tint = TextPrimary)
+                                    Icon(imageVector = Icons.Default.RestoreFromTrash, contentDescription = "Restore", tint = TextPrimary)
                                 }
-                                IconButton(onClick = { viewModel.hardDeleteFolder(folder.id) }) {
+                                IconButton(onClick = { toDelete = folder.name to { viewModel.hardDeleteFolder(folder.id) } }) {
                                     Icon(imageVector = Icons.Default.Delete, contentDescription = "Delete Permanently", tint = TnTheme.colors.danger)
                                 }
                             }
@@ -158,15 +170,15 @@ fun TrashScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(text = note.title, color = TextPrimary, fontSize = TnType.BodyLarge, fontWeight = FontWeight.Medium)
+                                Text(text = note.title.ifBlank { "Untitled session" }, color = TextPrimary, fontSize = TnType.BodyLarge, fontWeight = FontWeight.Medium)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(text = "${note.duration} · ${describeTrashItem(now, note.deletedAt)}", color = TextSecondary, fontSize = TnType.Caption)
                             }
                             Row {
                                 IconButton(onClick = { viewModel.restoreTimenote(note.id) }) {
-                                    Icon(imageVector = Icons.Default.Refresh, contentDescription = "Restore", tint = TextPrimary)
+                                    Icon(imageVector = Icons.Default.RestoreFromTrash, contentDescription = "Restore", tint = TextPrimary)
                                 }
-                                IconButton(onClick = { viewModel.hardDeleteTimenote(note.id) }) {
+                                IconButton(onClick = { toDelete = note.title.ifBlank { "Untitled session" } to { viewModel.hardDeleteTimenote(note.id) } }) {
                                     Icon(imageVector = Icons.Default.Delete, contentDescription = "Delete Permanently", tint = TnTheme.colors.danger)
                                 }
                             }

@@ -233,9 +233,13 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
-        launchRoute = intent?.getStringExtra(EXTRA_OPEN_ROUTE)
-        // only the first time: after a recreation the same intent comes back and must not be shared twice
-        if (savedInstanceState == null) sharedText = sharedTextOf(intent)
+        // Only the first time: after a recreation, or when the app is opened again from the recent apps, the same intent comes
+        // back, and it must not start or share something twice
+        val again = savedInstanceState != null || (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (!again) {
+            launchRoute = intent?.getStringExtra(EXTRA_OPEN_ROUTE)
+            sharedText = sharedTextOf(intent)
+        }
         setContent {
             CompositionLocalProvider(LocalPermissionAsker provides permissionAsker, LocalTextSharer provides textSharer, com.oblutack.timenote.feature_history.presentation.LocalCardSharer provides cardSharer, com.oblutack.timenote.core.LocalFileSaver provides fileSaver, com.oblutack.timenote.core.LocalFileOpener provides fileOpener, LocalScreenController provides screenController, LocalAppLocker provides appLocker) {
                 val enabled = lockEnabled
@@ -260,6 +264,7 @@ class MainActivity : FragmentActivity() {
     // A tapped notification while the app is already open
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         launchRoute = intent.getStringExtra(EXTRA_OPEN_ROUTE)
         sharedTextOf(intent)?.let { sharedText = it }
     }

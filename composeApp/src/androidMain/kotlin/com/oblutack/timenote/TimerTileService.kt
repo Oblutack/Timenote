@@ -1,5 +1,6 @@
 package com.oblutack.timenote
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
@@ -85,6 +86,7 @@ class TimerTileService : TileService() {
     }
 
     /** A session starts in the app (it may ask for the notification permission first), so the app opens. */
+    @SuppressLint("StartActivityAndCollapseDeprecated") // the old call is only used below Android 14
     private fun openAppAndStart() {
         val intent = Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

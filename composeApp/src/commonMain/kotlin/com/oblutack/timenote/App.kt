@@ -1,5 +1,6 @@
 package com.oblutack.timenote
 
+import com.oblutack.timenote.feature_timer.domain.plannedSession
 import com.oblutack.timenote.ui.theme.resolveTnColors
 import com.oblutack.timenote.ui.theme.isDarkTheme
 import com.oblutack.timenote.ui.theme.TnColors
@@ -126,80 +127,65 @@ private fun rememberTnColors(): TnColors {
 @Composable
 private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, sharedText: String?, onSharedTextHandled: () -> Unit) {
     TimenoteTheme(rememberTnColors()) {
-        // --- NEW: Official Navigation Controller ---
         val navController = rememberNavController()
         // One timer for the whole app, not one per screen: a timer screen that is replaced (a branch, "Start Session"
         // from a folder) must show the same session, not start a second timer with its own state
         val timerViewModel: TimerViewModel = timerViewModel()
         val permissions = com.oblutack.timenote.core.LocalPermissionAsker.current
         val container = LocalAppContainer.current
-        val timerState by timerViewModel.state.collectAsState()
-        val planScope = rememberCoroutineScope()
-        val startFromTile = {
-            if (!timerState.isRunning && !timerState.isPaused) permissions.notifications { timerViewModel.onAction(TimerAction.Start) }
-        }
-        val continueFromShortcut = { id: String ->
-            if (!timerState.isRunning && !timerState.isPaused) permissions.notifications { timerViewModel.onAction(TimerAction.StartContinuation(id)) }
-        }
-        // A screen the app was asked to open (a tapped notification)
+        // A screen the app was asked to open: a tapped notification, a widget, the tile, a launcher shortcut
         LaunchedEffect(launchRoute) {
-            if (launchRoute == STILL_WORKING_ROUTE) {
-                // The "still working?" reminder: show the timer and ask
-                navController.navigate("timer") { launchSingleTop = true }
+            val route = launchRoute ?: return@LaunchedEffect
+            val continued = continuedSessionId(route)
+            val templateId = startedTemplateId(route)
+            val folderId = startedFolderId(route)
+            val planDay = startedPlanDay(route)
+            val opensTimer = route == STILL_WORKING_ROUTE || route == START_SESSION_ROUTE ||
+                continued != null || templateId != null || folderId != null || planDay != null
+            if (!opensTimer) {
+                navController.navigate(route) { launchSingleTop = true }
+                onLaunchRouteHandled()
+                return@LaunchedEffect
+            }
+            navController.navigate("timer") { launchSingleTop = true }
+            // This may be what started the app: a session that was running when it was killed has to be back before anything new
+            // may start, or it would be overwritten
+            timerViewModel.awaitReady()
+            if (route == STILL_WORKING_ROUTE) {
                 timerViewModel.onAction(TimerAction.AskStillWorking)
                 onLaunchRouteHandled()
-            } else if (continuedSessionId(launchRoute) != null) {
-                // The launcher shortcut "Continue: ...": the timer, continuing that session (only when nothing runs)
-                navController.navigate("timer") { launchSingleTop = true }
-                continueFromShortcut(continuedSessionId(launchRoute)!!)
+                return@LaunchedEffect
+            }
+            // Everything below starts a session, and only when none runs (the one that runs is left alone)
+            val now = timerViewModel.state.value
+            if (now.isRunning || now.isPaused) {
                 onLaunchRouteHandled()
-            } else if (startedTemplateId(launchRoute) != null) {
-                // The Templates widget: the timer, filled in from that template and started (a running session is left alone)
-                val id = startedTemplateId(launchRoute)!!
-                navController.navigate("timer") { launchSingleTop = true }
-                if (!timerState.isRunning && !timerState.isPaused) {
-                    val template = container.templateRepository.templates.first().find { it.id == id }
-                    if (template != null) permissions.notifications {
+                return@LaunchedEffect
+            }
+            // the last session may still wait in its summary: it is saved, not lost
+            timerViewModel.onAction(TimerAction.SaveSession)
+            when {
+                continued != null -> permissions.notifications { timerViewModel.onAction(TimerAction.StartContinuation(continued)) }
+                templateId != null -> container.templateRepository.templates.first().find { it.id == templateId }?.let { template ->
+                    permissions.notifications {
                         timerViewModel.onAction(TimerAction.ApplyTemplate(template))
                         timerViewModel.onAction(TimerAction.Start)
                     }
                 }
-                onLaunchRouteHandled()
-            } else if (startedFolderId(launchRoute) != null) {
-                // The Project widget: the timer, started in that folder (a running session is left alone)
-                val id = startedFolderId(launchRoute)!!
-                navController.navigate("timer") { launchSingleTop = true }
-                if (!timerState.isRunning && !timerState.isPaused) permissions.notifications {
-                    timerViewModel.onAction(TimerAction.PrepareInFolder(id))
+                folderId != null -> permissions.notifications {
+                    timerViewModel.onAction(TimerAction.PrepareInFolder(folderId))
                     timerViewModel.onAction(TimerAction.Start)
                 }
-                onLaunchRouteHandled()
-            } else if (startedPlanDay(launchRoute) != null) {
-                // "Next up" reminder: the timer, filled in from the planned session and started (a running session is left alone)
-                val day = startedPlanDay(launchRoute)!!
-                navController.navigate("timer") { launchSingleTop = true }
-                if (!timerState.isRunning && !timerState.isPaused) {
-                    val page = container.dayPageRepository.page(day).first()
-                    val title = page.planTitle
-                    if (title != null) permissions.notifications {
-                        timerViewModel.onAction(TimerAction.ApplyTemplate(com.oblutack.timenote.feature_timer.domain.SessionTemplate(
-                            id = "next-up", name = title, title = title, folderId = page.planFolderId,
-                            tagIds = emptyList(), focusMinutes = null, checklist = "", createdAt = 0L
-                        )))
+                planDay != null -> container.dayPageRepository.page(planDay).first().let { page ->
+                    val plan = plannedSession(page)
+                    if (plan != null) permissions.notifications {
+                        timerViewModel.onAction(TimerAction.ApplyTemplate(plan, planDay))
                         timerViewModel.onAction(TimerAction.Start)
-                        planScope.launch { container.dayPageRepository.clearPlan(day) }
                     }
                 }
-                onLaunchRouteHandled()
-            } else if (launchRoute == START_SESSION_ROUTE) {
-                // The Quick Settings tile: show the timer and start (a session already running is left alone)
-                navController.navigate("timer") { launchSingleTop = true }
-                startFromTile()
-                onLaunchRouteHandled()
-            } else if (launchRoute != null) {
-                navController.navigate(launchRoute) { launchSingleTop = true }
-                onLaunchRouteHandled()
+                else -> permissions.notifications { timerViewModel.onAction(TimerAction.Start) }
             }
+            onLaunchRouteHandled()
         }
         // Text or a link shared from another app: the timer decides what to do with it
         LaunchedEffect(sharedText) {
@@ -215,9 +201,15 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
         LaunchedEffect(Unit) {
             sessions.undoOffers.collect { undo ->
                 val result = snackbar.showSnackbar(message = undo.message, actionLabel = "Undo", duration = SnackbarDuration.Long)
-                if (result == SnackbarResult.ActionPerformed) undo.ids.forEach { sessions.restoreTimenote(it) }
+                if (result == SnackbarResult.ActionPerformed) sessions.undo(undo)
             }
         }
+        // Why a tap did nothing ("A session is already running")
+        LaunchedEffect(Unit) {
+            timerViewModel.notices.collect { snackbar.showSnackbar(message = it, duration = SnackbarDuration.Short) }
+        }
+        // A planned session was started: it is no longer "next up"
+        LaunchedEffect(Unit) { timerViewModel.planStarted.collect { day -> container.dayPageRepository.clearPlan(day) } }
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentRoute = navBackStackEntry?.destination?.route
 
@@ -242,6 +234,10 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                         label = { Text("Timer") },
                         selected = currentRoute?.startsWith("timer") == true, // the route carries optional arguments
                         onClick = {
+                            // On a page opened from the Timer (not from History) the tab goes back to the Timer itself
+                            val historyOpen = runCatching { navController.getBackStackEntry("history") }.isSuccess
+                            val start = navController.graph.startDestinationRoute
+                            if (!historyOpen && start != null && navController.popBackStack(start, inclusive = false)) return@NavigationBarItem
                             navController.navigate("timer") {
                                 // Prevents building up a massive backstack if you click the tab 10 times
                                 navController.graph.startDestinationRoute?.let { startRoute -> popUpTo(startRoute) { saveState = true } }
@@ -262,6 +258,9 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                         label = { Text("History") },
                         selected = currentRoute?.startsWith("history") == true, // Highlight if on history OR its sub-screens
                         onClick = {
+                            // On a page opened from History (Settings, Insights, a session) the tab goes back to the list;
+                            // coming from the Timer it returns to where History was left
+                            if (navController.popBackStack("history", inclusive = false)) return@NavigationBarItem
                             navController.navigate("history") {
                                 navController.graph.startDestinationRoute?.let { startRoute -> popUpTo(startRoute) { saveState = true } }
                                 launchSingleTop = true
@@ -279,9 +278,9 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                 }
             }
         ) { innerPadding ->
-            // --- NEW: NavHost handles all the screen transitions and back gestures! ---
+            // The screens end where the keyboard begins (imePadding), so a focused field scrolls into view and nothing slides under the status bar
             val motion = ScreenMotion(LocalPlatformTheme.current.animationsEnabled())
-            SharedTransitionLayout(modifier = Modifier.padding(innerPadding).fillMaxSize().background(BackgroundDark)) {
+            SharedTransitionLayout(modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).imePadding().fillMaxSize().background(BackgroundDark)) {
             CompositionLocalProvider(LocalSharedTransitionScope provides this) {
             NavHost(
                 navController = navController,
@@ -396,7 +395,6 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                         TimenoteDetailScreen(
                             timenoteId = id,
                             onBackClick = { navController.popBackStack() },
-                            // --- NEW: Allow jumping to child timenotes ---
                             onTimenoteClick = { childId -> navController.navigate("details/$childId") },
                             // ---------------------------------------------
                             onContinueClick = { id ->

@@ -84,7 +84,7 @@ class ForgottenTimerWorker(context: Context, params: WorkerParameters) : Corouti
         val what = title.ifBlank { "Your session" }
         val text = "$what has been running for ${humanDuration(elapsedSeconds)}. Tap to keep going or end it."
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Still working?")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -92,6 +92,6 @@ class ForgottenTimerWorker(context: Context, params: WorkerParameters) : Corouti
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
-        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+        notifySafely(context, NOTIFICATION_ID, notification)
     }
 }

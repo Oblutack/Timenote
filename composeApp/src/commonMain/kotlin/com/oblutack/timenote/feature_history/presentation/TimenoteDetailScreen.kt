@@ -1,4 +1,5 @@
 package com.oblutack.timenote.feature_history.presentation
+import com.oblutack.timenote.ui.components.SymbolText
 import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.ui.components.TnDropdownMenu
 import com.oblutack.timenote.ui.components.TnMenuDivider
@@ -254,7 +255,7 @@ fun TimenoteDetailScreen(
     val workRatio = if (totalSeconds > 0) timenote.activeSeconds.toFloat() / totalSeconds.toFloat() else 1f
     val pauseRatio = if (totalSeconds > 0) timenote.pauseSeconds.toFloat() / totalSeconds.toFloat() else 0f
 
-    // THE FIX: Round the first value mathematically, then subtract from 100 to guarantee a perfect 100% total!
+    // Round the first value mathematically, then subtract from 100 to guarantee a perfect 100% total
     val workPercent = if (totalSeconds > 0) kotlin.math.round(workRatio * 100).toInt() else 100
     val pausePercent = if (totalSeconds > 0) 100 - workPercent else 0
 
@@ -374,9 +375,9 @@ fun TimenoteDetailScreen(
         val parent = timenote.parentTimenoteId?.let { parentId -> allTimenotes.find { it.id == parentId } }
         if (timenote.parentTimenoteId != null) {
             val fromWaypoint = parent?.timelineEvents?.find { it.id == timenote.parentWaypointId }
-            Text(
+            SymbolText(
                 text = if (parent == null) "Branched from a session that is no longer here" else
-                    "\u21b3 Branched from \u201c${parent.title.ifBlank { "Untitled Session" }}\u201d" +
+                    "\u21b3 Branched from \u201c${parent.title.ifBlank { "Untitled session" }}\u201d" +
                         (fromWaypoint?.let { " at ${it.timestamp}" } ?: ""),
                 color = if (parent == null) TextSecondary else TnTheme.colors.branch,
                 fontSize = TnType.Body,
@@ -389,9 +390,9 @@ fun TimenoteDetailScreen(
         // The session this one continues (F11)
         if (timenote.continuesId != null) {
             val earlier = allTimenotes.find { it.id == timenote.continuesId && !it.isDeleted }
-            Text(
+            SymbolText(
                 text = if (earlier == null) "Continues a session that is no longer here" else
-                    "\u21bb Continues \u201c${earlier.title.ifBlank { "Untitled Session" }}\u201d",
+                    "\u21bb Continues \u201c${earlier.title.ifBlank { "Untitled session" }}\u201d",
                 color = if (earlier == null) TextSecondary else TnTheme.colors.accent,
                 fontSize = TnType.Body,
                 modifier = Modifier
@@ -406,7 +407,7 @@ fun TimenoteDetailScreen(
         ) { isEditing ->
             if (!isEditing) {
                 Text(
-                    text = timenote.title,
+                    text = timenote.title.ifBlank { "Untitled session" },
                     color = TextPrimary,
                     fontSize = 32.sp,
                     lineHeight = 38.sp,
@@ -514,7 +515,7 @@ fun TimenoteDetailScreen(
                 Spacer(modifier = Modifier.width(12.dp))
 
                 // Pause Legend
-                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(pauseColor)) // <-- Make sure this uses pauseColor!
+                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(pauseColor))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("$pausePercent% Pause", color = TextSecondary, fontSize = TnType.Caption)
             }
@@ -615,7 +616,7 @@ fun TimenoteDetailScreen(
                 val dynamicAccentColor = timenote?.tags.orEmpty().identityColor(DefaultAccentColor)
                 val lines = displayDescription.split("\n")
 
-                // THE FIX: Render line-by-line as Compose Blocks!
+                // Render line-by-line as Compose Blocks
                 Column(modifier = Modifier.fillMaxWidth()) {
                     lines.forEachIndexed { lineIndex, line ->
                         val trimmed = line.trimStart()
@@ -960,7 +961,7 @@ fun TimenoteDetailScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(child.title.ifBlank { "Untitled Session" }, color = TextPrimary, fontSize = TnType.BodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(child.title.ifBlank { "Untitled session" }, color = TextPrimary, fontSize = TnType.BodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         if (fromWaypoint != null) {
                             Text("from ${fromWaypoint.timestamp}", color = TnTheme.colors.branch, fontSize = TnType.Caption)
                         }
@@ -987,7 +988,7 @@ fun TimenoteDetailScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(next.title.ifBlank { "Untitled Session" }, color = TextPrimary, fontSize = TnType.BodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 12.dp))
+                    Text(next.title.ifBlank { "Untitled session" }, color = TextPrimary, fontSize = TnType.BodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 12.dp))
                     Text(next.duration, color = TextSecondary, fontFamily = TnTheme.mono, fontSize = TnType.Body)
                 }
             }
@@ -1158,10 +1159,14 @@ private fun ReviewSheet(
                 onReflection = { reflection = it },
                 fieldBackground = BackgroundDark
             )
-            Spacer(modifier = Modifier.height(16.dp))
-            Text("Energy at the start", color = TextSecondary, fontSize = TnType.Caption)
-            Spacer(modifier = Modifier.height(6.dp))
-            com.oblutack.timenote.ui.components.EnergyPicker(level = energy, onPick = { energy = if (energy == it) null else it })
+            // Energy is off until asked for in Settings; a session that has it can still be corrected
+            val askEnergy by com.oblutack.timenote.di.LocalAppContainer.current.settingsRepository.askEnergyFlow.collectAsState(initial = false)
+            if (askEnergy || timenote.energy != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text("Energy at the start", color = TextSecondary, fontSize = TnType.Caption)
+                Spacer(modifier = Modifier.height(6.dp))
+                com.oblutack.timenote.ui.components.EnergyPicker(level = energy, onPick = { energy = if (energy == it) null else it })
+            }
             Spacer(modifier = Modifier.height(24.dp))
             androidx.compose.material3.Button(
                 onClick = { onSave(intention, outcome, rating, reflection, energy) },

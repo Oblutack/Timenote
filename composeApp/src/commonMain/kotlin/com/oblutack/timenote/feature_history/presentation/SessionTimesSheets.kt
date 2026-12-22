@@ -130,7 +130,8 @@ private fun NudgeChips(onNudge: (days: Int, minutes: Int) -> Unit) {
 @Composable
 fun SplitSessionSheet(session: Timenote, onSplit: (atSeconds: Int) -> Unit, onDismiss: () -> Unit) {
     val elapsed = session.activeSeconds + session.pauseSeconds
-    var cut by remember(session.id) { mutableStateOf((elapsed / 2 / 60 * 60).coerceIn(1, (elapsed - 1).coerceAtLeast(1))) }
+    val latest = (elapsed - 1).coerceAtLeast(1) // also for a session of a second or none
+    var cut by remember(session.id) { mutableStateOf((elapsed / 2 / 60 * 60).coerceIn(1, latest)) }
     val actual = splitOffsetFor(session, cut)
     val parts = if (actual != null) splitSession(session, cut, "preview", { "preview" }) else null
     val notes = session.timelineEvents.reversed().filter { it.type == EventType.NOTE && it.audioPath == null }.take(8)
@@ -147,15 +148,15 @@ fun SplitSessionSheet(session: Timenote, onSplit: (atSeconds: Int) -> Unit, onDi
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TimeChip("\u2212 5 min") { cut = (cut - 300).coerceAtLeast(1) }
                 TimeChip("\u2212 1 min") { cut = (cut - 60).coerceAtLeast(1) }
-                TimeChip("+ 1 min") { cut = (cut + 60).coerceAtMost(elapsed - 1) }
-                TimeChip("+ 5 min") { cut = (cut + 300).coerceAtMost(elapsed - 1) }
+                TimeChip("+ 1 min") { cut = (cut + 60).coerceAtMost(latest) }
+                TimeChip("+ 5 min") { cut = (cut + 300).coerceAtMost(latest) }
             }
             if (notes.isNotEmpty()) {
                 TimesLabel("OR AT A NOTE")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     notes.forEach { e ->
                         val at = com.oblutack.timenote.core.parseDurationSeconds(e.timestamp) ?: return@forEach
-                        TimeChip(e.title.removePrefix("Note: ").take(24) + " \u00B7 " + humanDuration(at)) { cut = at.coerceIn(1, elapsed - 1) }
+                        TimeChip(e.title.removePrefix("Note: ").take(24) + " \u00B7 " + humanDuration(at)) { cut = at.coerceIn(1, latest) }
                     }
                 }
             }

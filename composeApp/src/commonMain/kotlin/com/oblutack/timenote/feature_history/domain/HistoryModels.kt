@@ -78,10 +78,10 @@ data class Timenote(
 )
 
 val mockFolders = listOf(
-    TimenoteFolder("1", "Work", null, 12, Palette.Blue),    // <-- Added 'null,'
-    TimenoteFolder("2", "Study", null, 8, Palette.Green),    // <-- Added 'null,'
-    TimenoteFolder("3", "Fitness", null, 5, Palette.Orange),  // <-- Added 'null,'
-    TimenoteFolder("4", "Personal", null, 3, Palette.Purple)  // <-- Added 'null,'
+    TimenoteFolder("1", "Work", null, 12, Palette.Blue),
+    TimenoteFolder("2", "Study", null, 8, Palette.Green),
+    TimenoteFolder("3", "Fitness", null, 5, Palette.Orange),
+    TimenoteFolder("4", "Personal", null, 3, Palette.Purple)
 )
 
 

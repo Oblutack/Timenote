@@ -1,5 +1,6 @@
 package com.oblutack.timenote.sync
 
+import kotlinx.coroutines.flow.first
 import com.oblutack.timenote.drive.DriveSession
 import com.oblutack.timenote.drive.DriveStatus
 import com.oblutack.timenote.drive.RemoteException
@@ -149,7 +150,7 @@ class SyncManager(
     fun onAppForeground(minGapMs: Long = FOREGROUND_GAP_MS) {
         scope.launch {
             if (!isEnabled()) return@launch
-            val last = state.value.lastSyncAt
+            val last = prefs.lastSyncAtFlow.first()
             if (last == null || now() - last >= minGapMs) runSync()
         }
     }
@@ -175,7 +176,8 @@ class SyncManager(
     /** The sync a background worker runs. Returns the outcome so the worker can decide whether to retry. */
     suspend fun runBackgroundSync(): SyncResult = if (isEnabled()) runSync() else SyncResult.Done(SyncStats())
 
-    private suspend fun isEnabled(): Boolean = state.value.enabled
+    /** Asks the stored setting, not [state]: right after the process started (a background sync) that does not know it yet. */
+    private suspend fun isEnabled(): Boolean = prefs.syncEnabledFlow.first()
 
     private suspend fun runSync(): SyncResult {
         if (!running.tryLock()) return SyncResult.AlreadyRunning

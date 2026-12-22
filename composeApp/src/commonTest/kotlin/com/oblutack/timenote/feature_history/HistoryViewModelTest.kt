@@ -514,7 +514,43 @@ class HistoryViewModelTest {
         // c was deleted along with p, so its own link to p must survive; only g (left behind) becomes a root
         assertEquals("p", env.sessions.deletedTimenotes.value.single { it.id == "c" }.parentTimenoteId)
         assertNull(env.sessions.getTimenoteById("g")?.parentTimenoteId)
-        assertTrue(offers.isEmpty(), "branches were detached, so no Undo is offered (as for one session)")
+
+        // Undo brings both back and connects g again
+        env.sessions.undo(offers.single())
+        assertEquals("c", env.sessions.getTimenoteById("g")?.parentTimenoteId)
+        assertEquals("p", env.sessions.getTimenoteById("c")?.parentTimenoteId)
+    }
+
+    @Test fun undoAfterDeletingJustOneSessionConnectsItsBranchesAgain() = runAppTest {
+        val env = HistoryEnv(this)
+        env.sessions.saveTimenote(testNote("p"))
+        env.sessions.saveTimenote(testNote("c", "p").copy(parentWaypointId = "w"))
+        val offers = offersOf(env, this)
+        env.vm.requestDelete(env.sessions.getTimenoteById("p")!!)
+        env.vm.confirmDelete(cascade = false)
+        assertNull(env.sessions.getTimenoteById("c")?.parentTimenoteId)
+
+        env.sessions.undo(offers.single())
+        assertEquals("p", env.sessions.getTimenoteById("c")?.parentTimenoteId)
+        assertEquals("w", env.sessions.getTimenoteById("c")?.parentWaypointId)
+    }
+
+    @Test fun deletingAFolderCanBeUndone() = runAppTest {
+        val env = HistoryEnv(this)
+        env.sessions.saveFolder(com.oblutack.timenote.testutil.testFolder("f"))
+        val offers = offersOf(env, this)
+        env.vm.deleteFolder("f")
+        assertTrue(env.sessions.folders.value.isEmpty())
+        env.sessions.undo(offers.single())
+        assertEquals(listOf("f"), env.sessions.folders.value.map { it.id })
+    }
+
+    @Test fun aCopyDoesNotCarryHowTheOriginalWent() = runAppTest {
+        val env = HistoryEnv(this)
+        env.sessions.saveTimenote(testNote("a").copy(rating = 5, reflection = "Good", energy = 3, continuesId = "x", intention = "Read"))
+        val copy = env.sessions.getTimenoteById(env.vm.duplicateTimenote("a")!!)!!
+        assertEquals(listOf(null, null, null, null), listOf(copy.rating, copy.reflection, copy.energy, copy.continuesId))
+        assertEquals("Read", copy.intention)
     }
 
     @Test fun cancellingTheBulkQuestionDeletesNothingAndKeepsTheSelection() = runAppTest {

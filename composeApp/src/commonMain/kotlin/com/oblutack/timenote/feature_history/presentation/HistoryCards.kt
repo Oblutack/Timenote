@@ -1,4 +1,5 @@
 package com.oblutack.timenote.feature_history.presentation
+import com.oblutack.timenote.ui.components.SymbolText
 import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.core.ShownItem
 import com.oblutack.timenote.core.shown
@@ -58,7 +59,7 @@ fun FolderCard(
             .alpha(if (archived) 0.55f else 1f)
             .clip(TnShape.Card)
             .background(SurfaceDark)
-            // --- NEW: The thin color-coded border ---
+            // The thin border in the session's colour
             .border(1.dp, folder.color, TnShape.Card)
             .clickable(role = Role.Button) { onClick() }, // Left side (75%) clicks the folder
         verticalAlignment = Alignment.CenterVertically
@@ -160,7 +161,7 @@ fun SessionCard(
                 .padding(end = 16.dp) // Keeps the description from touching the dates
         ) {
             Text(
-                text = highlighted(session.title, com.oblutack.timenote.feature_history.domain.findMatchRanges(session.title, query), accent),
+                text = session.title.ifBlank { "Untitled session" }.let { highlighted(it, com.oblutack.timenote.feature_history.domain.findMatchRanges(it, query), accent) },
                 color = TextPrimary,
                 fontSize = TnType.BodyLarge,
                 fontWeight = FontWeight.Medium,
@@ -171,7 +172,7 @@ fun SessionCard(
             // no markdown symbols and no big headings in a list
             if (snippet != null) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(
+                SymbolText(
                     text = highlighted(snippet.text, snippet.ranges, accent),
                     color = TextSecondary,
                     fontSize = TnType.Body,
@@ -180,7 +181,7 @@ fun SessionCard(
                 )
             } else if (session.description.isNotBlank() && !isLegacyDesc && shown(ShownItem.HistoryCardPreview)) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(
+                SymbolText(
                     text = com.oblutack.timenote.core.plainText(session.description),
                     color = TextSecondary,
                     fontSize = TnType.Body,
@@ -201,11 +202,7 @@ fun SessionCard(
                             .border(1.dp, TnTheme.colors.branch, TnShape.Pill)
                             .padding(horizontal = 12.dp, vertical = 4.dp)
                     ) {
-                        Text(
-                            text = "↳ Child",
-                            color = TnTheme.colors.branch,
-                            fontSize = TnType.Caption
-                        )
+                        SymbolText("↳ Branch", color = TnTheme.colors.branch, fontSize = TnType.Caption)
                     }
                 }
                 

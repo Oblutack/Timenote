@@ -34,7 +34,7 @@ fun findBacklinks(targetId: String, sessions: List<Timenote>, zone: TimeZone, cu
         .map { (session, snippet) ->
             Backlink(
                 sessionId = session.id,
-                title = session.title.ifBlank { "Untitled Session" },
+                title = session.title.ifBlank { "Untitled session" },
                 dateText = sessionHeader(session.createdAt, session.activeSeconds, session.pauseSeconds, zone, currentYear).dateText,
                 snippet = snippet
             )

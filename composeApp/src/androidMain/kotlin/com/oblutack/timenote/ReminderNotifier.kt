@@ -1,5 +1,7 @@
 package com.oblutack.timenote
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -40,12 +42,25 @@ private const val KEY_SLOT = "slot"
  * The two slots alternate so a link can queue the next without replacing itself.
  */
 object ReminderScheduler {
-    /** Settings changed (or the app started): forget the chain and start it again from the settings. */
+    /** Settings changed: forget the chain and start it again from the settings. */
     fun reschedule(context: Context, settings: ReminderSettings) {
         val work = WorkManager.getInstance(context)
         work.cancelUniqueWork("$WORK_NAME-0")
         work.cancelUniqueWork("$WORK_NAME-1")
         enqueueNext(context, settings, slot = 0)
+    }
+
+    /**
+     * The app's process started. That may be because a reminder is due right now: WorkManager starts the process to run it, so the
+     * chain must not be cancelled here. It is only started when nothing is waiting or running.
+     */
+    suspend fun ensure(context: Context, settings: ReminderSettings) {
+        val waiting = withContext(Dispatchers.IO) {
+            listOf(0, 1).any { slot ->
+                WorkManager.getInstance(context).getWorkInfosForUniqueWork("$WORK_NAME-$slot").get().any { !it.state.isFinished }
+            }
+        }
+        if (!waiting) enqueueNext(context, settings, slot = 0)
     }
 
     internal fun enqueueNext(context: Context, settings: ReminderSettings, slot: Int) {
@@ -131,6 +146,6 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             builder.addAction(0, "Start", PendingIntent.getActivity(context, 30, start, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
         val notification = builder.build()
-        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+        notifySafely(context, NOTIFICATION_ID, notification)
     }
 }

@@ -58,7 +58,7 @@ class BulkSelectionTest {
 
     @Test fun theTrashMessageNamesOneSessionAndCountsSeveral() {
         assertEquals("\"Morning\" moved to trash", trashMessage(listOf(testNote("a", title = "Morning")), 1))
-        assertEquals("\"Untitled\" moved to trash", trashMessage(listOf(testNote("a", title = "")), 1))
+        assertEquals("\"Untitled session\" moved to trash", trashMessage(listOf(testNote("a", title = "")), 1))
         assertEquals("3 sessions moved to trash", trashMessage(listOf(testNote("a"), testNote("b"), testNote("c")), 3))
     }
 

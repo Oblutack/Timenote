@@ -1,13 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
+    <!-- Google's cloud backup: off (allowBackup is false as well). Sync with Google Drive is the app's own way to keep a copy. -->
     <cloud-backup>
-        <exclude domain="database" path="timenotes.db"/>
-        <exclude domain="database" path="timenotes.db-wal"/>
-        <exclude domain="database" path="timenotes.db-shm"/>
-        <exclude domain="sharedpref" path="settings.preferences_pb"/>
+        <exclude domain="root" path="."/>
+        <exclude domain="file" path="."/>
+        <exclude domain="database" path="."/>
+        <exclude domain="sharedpref" path="."/>
     </cloud-backup>
+    <!-- Moving to a new phone with a cable or Wi-Fi: the sessions (with what is not merged into the main file yet), the voice
+         memos and the settings -->
     <device-transfer>
         <include domain="database" path="timenotes.db"/>
-        <include domain="sharedpref" path="settings.preferences_pb"/>
+        <include domain="database" path="timenotes.db-wal"/>
+        <include domain="file" path="voice_memos"/>
+        <include domain="file" path="datastore"/>
     </device-transfer>
 </data-extraction-rules>

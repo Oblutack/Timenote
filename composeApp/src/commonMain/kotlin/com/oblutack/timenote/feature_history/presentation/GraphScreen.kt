@@ -1,5 +1,7 @@
 package com.oblutack.timenote.feature_history.presentation
 
+import kotlinx.datetime.toLocalDateTime
+import androidx.compose.material.icons.filled.SubdirectoryArrowRight
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -118,8 +120,8 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 
 /**
- * The graph: every session that is connected to another (a branch, or a mention) as Families (a list of trees) or on the Map.
- * One filter bar and one selection are shared by both views; [focusId] starts with that session selected.
+ * The graph: every session that is connected to another (a branch, or a mention) as Families (a list of trees), on the Map or on
+ * the Timeline. One filter bar and one selection are shared by the views; [focusId] starts with that session selected.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -205,9 +207,9 @@ fun GraphScreen(
                         onAction = { folderId = null; tagId = null; query = ""; searchOpen = false; range = GraphRange.All }
                     )
                     else -> EmptyState(
-                        modifier = Modifier.align(Alignment.Center), icon = Icons.Default.AccountTree, title = "No connected sessions yet",
+                        modifier = Modifier.align(Alignment.Center), icon = Icons.Default.AccountTree, title = if (narrowed) "No connected sessions match" else "No connected sessions yet",
                         hint = "Continue a session as a branch from its details, or mention one with @ in the text of another.",
-                        actionLabel = if (singleCount > 0) "Show the $singleCount single sessions" else null,
+                        actionLabel = if (singleCount > 0) if (singleCount == 1) "Show the 1 single session" else "Show the $singleCount single sessions" else null,
                         onAction = { showSingles = true }
                     )
                 }
@@ -343,7 +345,7 @@ private fun FamiliesList(families: List<Family>, selectedId: String?, onOpen: (S
                         .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(family.root.title.ifBlank { "Untitled Session" }, color = TextPrimary, fontSize = TnType.BodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(family.root.title.ifBlank { "Untitled session" }, color = TextPrimary, fontSize = TnType.BodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val sessionsText = if (family.size == 1) "1 session" else "${family.size} sessions"
                         Text("$sessionsText \u00B7 ${humanDuration(family.totalSeconds)} \u00B7 ${dayNumberLabel(dayOf(family.lastActivity))}", color = TextSecondary, fontSize = TnType.Caption, maxLines = 1)
                     }
@@ -360,8 +362,8 @@ private fun FamiliesList(families: List<Family>, selectedId: String?, onOpen: (S
                                 .combinedClickable(role = Role.Button, onLongClickLabel = "Show on the map", onLongClick = { onShowOnMap(m.note.id) }, onClick = { onOpen(m.note.id) })
                                 .padding(start = 16.dp + (minOf(m.depth, 6) * 16).dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
                         ) {
-                            if (m.depth > 0) Text("\u21B3 ", color = TnTheme.colors.branch, fontSize = TnType.Body)
-                            Text(m.note.title.ifBlank { "Untitled Session" }, color = TextPrimary, fontSize = TnType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            if (m.depth > 0) Icon(Icons.Default.SubdirectoryArrowRight, contentDescription = "Branch", tint = TnTheme.colors.branch, modifier = Modifier.size(18.dp).padding(end = 4.dp))
+                            Text(m.note.title.ifBlank { "Untitled session" }, color = TextPrimary, fontSize = TnType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(humanDuration(m.note.activeSeconds), color = TextSecondary, fontSize = TnType.Caption, maxLines = 1)
                         }
@@ -372,7 +374,8 @@ private fun FamiliesList(families: List<Family>, selectedId: String?, onOpen: (S
     }
 }
 
-private fun dayOf(millis: Long): Int = (millis / 86_400_000L).toInt()
+private fun dayOf(millis: Long): Int =
+    kotlinx.datetime.Instant.fromEpochMilliseconds(millis).toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault()).date.toEpochDays().toInt()
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Map
@@ -549,7 +552,7 @@ private fun GraphMap(families: List<Family>, folders: List<ProjectFolder>, timel
                     if (n.id == selectedId) drawCircle(color = ringColor, radius = 34f, center = Offset(n.x, n.y), style = Stroke(width = 5f))
                     if (v.scale >= 0.35f) { // smaller than this the titles cannot be read anyway
                         val layoutText = textMeasurer.measure(
-                            text = note.title.ifBlank { "Untitled" }, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            text = note.title.ifBlank { "Untitled session" }, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             constraints = androidx.compose.ui.unit.Constraints(maxWidth = 360),
                             style = TextStyle(color = labelColor, fontSize = TnType.Body, fontWeight = FontWeight.Medium)
                         )
@@ -612,7 +615,7 @@ private fun GraphCard(
     val withBranches = note.activeSeconds + under.sumOf { it.note.activeSeconds }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceDark) {
         Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
-            Text(note.title.ifBlank { "Untitled" }, color = TextPrimary, fontSize = TnType.Title, fontWeight = FontWeight.Bold)
+            Text(note.title.ifBlank { "Untitled session" }, color = TextPrimary, fontSize = TnType.Title, fontWeight = FontWeight.Bold)
             note.tags.firstOrNull()?.let { tag ->
                 Spacer(modifier = Modifier.height(8.dp))
                 Box(modifier = Modifier.background(tag.color.copy(alpha = 0.2f), shape = TnShape.Pill).padding(horizontal = 8.dp, vertical = 4.dp)) {

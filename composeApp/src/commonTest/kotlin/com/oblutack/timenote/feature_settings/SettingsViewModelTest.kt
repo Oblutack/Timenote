@@ -34,27 +34,6 @@ class SettingsViewModelTest {
         assertEquals(true, repo.dynamicColorsFlow.first())
     }
 
-    @Test fun hexColorIsStoredAsOpaqueComposeColor() = runAppTest {
-        val (repo, vm) = newEnv()
-        vm.addCustomColor("#FF00AA")
-        val stored = repo.customColorsFlow.first().single()
-        assertEquals(Color(0xFFFF00AA), Color(stored.toULong()))
-    }
-
-    @Test fun hexWithoutHashAndLowercaseIsAccepted() = runAppTest {
-        val (repo, vm) = newEnv()
-        vm.addCustomColor("00ff7f")
-        assertEquals(Color(0xFF00FF7F), Color(repo.customColorsFlow.first().single().toULong()))
-    }
-
-    @Test fun invalidHexIsIgnored() = runAppTest {
-        val (repo, vm) = newEnv()
-        vm.addCustomColor("#12")
-        vm.addCustomColor("ZZZZZZ")
-        vm.addCustomColor("#1234567")
-        assertEquals(emptyList(), repo.customColorsFlow.first())
-    }
-
     @Test fun pickedColorsCanBeAddedAndDeleted() = runAppTest {
         val (repo, vm) = newEnv()
         vm.addPickedColor(Color.Red)

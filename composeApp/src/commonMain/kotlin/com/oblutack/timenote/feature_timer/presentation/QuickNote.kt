@@ -1,5 +1,6 @@
 package com.oblutack.timenote.feature_timer.presentation
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
@@ -88,11 +88,13 @@ fun QuickNoteScreen(container: AppContainer, platformTheme: PlatformTheme, onClo
             micUnavailable = running.voiceMemoUnavailable,
             onMic = {
                 if (running.isRecordingVoiceMemo) {
+                    // also one that was started in the app: the button says Stop, so it stops
+                    startedHere = true
                     if (finishRecording()) onClose("Voice note added to your session")
                 } else {
                     permissions.microphone {
                         engine.onAction(TimerAction.StartVoiceMemo)
-                        startedHere = true
+                        startedHere = engine.state.value.isRecordingVoiceMemo // not without the permission
                     }
                 }
             },
@@ -100,6 +102,8 @@ fun QuickNoteScreen(container: AppContainer, platformTheme: PlatformTheme, onClo
                 val text = cleanInboxText(raw)
                 if (text == null) { onClose(if (finishRecording()) "Voice note added to your session" else null); return@QuickNoteCard }
                 scope.launch {
+                    // the tap may have started the app: a session that was running is back only after a moment
+                    engine.awaitReady()
                     if (engine.state.value.isRunning) {
                         finishRecording()
                         engine.onAction(TimerAction.AddNoteText(text))
@@ -122,7 +126,7 @@ fun QuickNoteCard(
     running: Boolean, onSave: (String) -> Unit, onCancel: () -> Unit,
     recording: Boolean = false, micUnavailable: Boolean = false, onMic: (() -> Unit)? = null
 ) {
-    var text by remember { mutableStateOf("") }
+    var text by rememberSaveable { mutableStateOf("") } // kept when the phone is turned
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     // a tap outside the card closes it, like a dialog

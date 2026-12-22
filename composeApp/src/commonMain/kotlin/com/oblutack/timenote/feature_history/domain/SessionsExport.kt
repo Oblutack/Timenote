@@ -64,7 +64,7 @@ fun sessionsAsCsv(sessions: List<Timenote>, folderNames: Map<String, String>, zo
             "${day.year}-${twoDigits(day.monthNumber)}-${twoDigits(day.dayOfMonth)}",
             "${twoDigits(start.hour)}:${twoDigits(start.minute)}",
             "${twoDigits(end.hour)}:${twoDigits(end.minute)}",
-            s.title.ifBlank { "Untitled Session" },
+            s.title.ifBlank { "Untitled session" },
             s.folderId?.let { folderNames[it] }.orEmpty(),
             s.tags.joinToString("; ") { it.name },
             minutesText(s.activeSeconds),

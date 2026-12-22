@@ -29,7 +29,7 @@ private fun Timenote.totals(): String =
 
 /** A session as plain text, for the share sheet: readable in a message or an email. */
 fun sessionAsText(note: Timenote, folderName: String?, header: SessionHeader): String = buildString {
-    appendLine(note.title.ifBlank { "Untitled Session" })
+    appendLine(note.title.ifBlank { "Untitled session" })
     appendLine(header.oneLine)
     if (folderName != null) appendLine("Folder: $folderName")
     if (note.tags.isNotEmpty()) appendLine("Tags: ${note.tags.joinToString(", ") { it.name }}")
@@ -49,7 +49,7 @@ fun sessionAsText(note: Timenote, folderName: String?, header: SessionHeader): S
 
 /** A session as Markdown, for pasting into a notes app. The description is already Markdown and is kept as it is. */
 fun sessionAsMarkdown(note: Timenote, folderName: String?, header: SessionHeader): String = buildString {
-    appendLine("# ${note.title.ifBlank { "Untitled Session" }}")
+    appendLine("# ${note.title.ifBlank { "Untitled session" }}")
     appendLine()
     appendLine("*${header.oneLine}*")
     appendLine()

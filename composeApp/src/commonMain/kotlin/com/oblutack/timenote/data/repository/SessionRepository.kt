@@ -461,6 +461,25 @@ class SessionRepository(
         }
     }
 
+    /** The sessions that would stay, disconnected, when only [ids] are deleted. Asked before the delete, for its Undo. */
+    fun branchesCutBy(ids: Set<String>): List<CutBranch> = _timenotes.value
+        .filter { it.parentTimenoteId in ids && it.id !in ids }
+        .map { CutBranch(it.id, it.parentTimenoteId.orEmpty(), it.parentWaypointId) }
+
+    /** Takes a delete back: the sessions and the folder leave the trash and their branches are connected again. */
+    fun undo(offer: UndoDelete) {
+        offer.ids.forEach { restoreTimenote(it) }
+        offer.folderId?.let { restoreFolder(it) }
+        if (offer.branches.isEmpty()) return
+        write {
+            val time = now()
+            offer.branches.forEach { branch ->
+                dao.reconnectTimenote(branch.id, branch.parentId, branch.waypointId, time)
+                stamp(SyncKind.NOTE, branch.id, time, listOf(FieldNames.PARENT_ID, FieldNames.PARENT_WAYPOINT_ID))
+            }
+        }
+    }
+
     // --- TRASH ---
 
     fun restoreTimenote(id: String) {

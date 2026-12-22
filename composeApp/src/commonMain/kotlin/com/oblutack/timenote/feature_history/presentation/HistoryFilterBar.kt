@@ -1,5 +1,8 @@
 package com.oblutack.timenote.feature_history.presentation
 
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
@@ -171,8 +174,9 @@ fun HistorySearchField(query: String, onQueryChange: (String) -> Unit) {
 
 /** One chip of the filter bar: highlighted while its filter is on. */
 @Composable
-fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
+fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .clip(TnShape.Pill)
             .semantics { this.selected = selected }
@@ -181,6 +185,10 @@ fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = if (selected) DefaultAccentColor else TextSecondary, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(4.dp))
+        }
         Text(
             text = label,
             color = if (selected) DefaultAccentColor else TextSecondary,
@@ -217,7 +225,7 @@ fun HistoryFilterChips(
         item { FilterPill("Voice", filter.hasVoice, onToggleVoice) }
         item { FilterPill("Branches", filter.hasBranches, onToggleBranches) }
         item { FilterPill("Pinned", filter.pinnedOnly, onTogglePinned) }
-        item { FilterPill(if (filter.minRating == 0) "Rating" else if (filter.minRating == 5) "\u2605 5" else "\u2605 ${filter.minRating}+", filter.minRating > 0, onCycleRating) }
+        item { FilterPill(if (filter.minRating == 0) "Rating" else if (filter.minRating == 5) "5" else "${filter.minRating}+", filter.minRating > 0, onCycleRating, icon = if (filter.minRating > 0) Icons.Default.Star else null) }
         item { FilterPill(filter.outcome?.let { "Did it: ${it.displayName}" } ?: "Did it", filter.outcome != null, onCycleOutcome) }
         if (filter.isActive || searchActive) {
             item {
@@ -258,7 +266,7 @@ fun DateFilterSheet(current: DateFilter, onSelect: (DateFilter) -> Unit, onDismi
 @Composable
 fun FolderFilterSheet(folders: List<ProjectFolder>, currentId: String?, onSelect: (String?) -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceDark) {
-        Column(modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 48.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 48.dp).verticalScroll(rememberScrollState())) {
             Text("Folder", color = TextPrimary, fontSize = TnType.Title, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(12.dp))
             SheetOption(label = "Any folder", selected = currentId == null) { onSelect(null) }

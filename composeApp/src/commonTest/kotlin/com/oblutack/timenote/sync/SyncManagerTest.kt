@@ -96,6 +96,15 @@ class SyncManagerTest {
         assertEquals(SyncResult.Done(SyncStats()), background)
     }
 
+    @Test fun aBackgroundSyncInAFreshProcessDoesNotTakeSyncForOff() = runAppTest {
+        val cloud = FakeRemoteStore()
+        val r = rig(cloud, enabled = true)
+        r.replica.repo.saveTimenote(testNote("n1"))
+        // straight away, before the manager has seen the stored setting
+        r.manager.runBackgroundSync()
+        assertTrue("notes/n1.json" in cloud.snapshot().keys)
+    }
+
     @Test fun turningSyncOffKeepsEverythingAndForgetsTheLink() = runAppTest {
         val cloud = FakeRemoteStore()
         val r = rig(cloud, accountOf = { "alice" })

@@ -44,6 +44,7 @@
 
         <activity
             android:name=".MainActivity"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="portrait">
@@ -72,7 +73,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Premium Productivity Timer" />
+                android:value="Keeps the running session's timer and its notification going until the person ends it" />
         </service>
 
         <!-- The Quick Settings tile: Start, Pause and Resume from the shade -->

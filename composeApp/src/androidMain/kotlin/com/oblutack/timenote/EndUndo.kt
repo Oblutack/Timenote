@@ -40,7 +40,7 @@ object EndUndoNotification {
             Intent(context, EndUndoReceiver::class.java).setAction(ACTION_UNDO),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val name = title.ifBlank { "Untitled Session" }
+        val name = title.ifBlank { "Untitled session" }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Session saved")

@@ -102,10 +102,29 @@ fun renderSessionCard(card: SessionCard, style: CardStyle): Bitmap {
 
     card.rating?.let {
         y += gap + ratingPaint.textSize
-        canvas.drawText("\u2605".repeat(it.coerceIn(1, 5)) + "\u2606".repeat(5 - it.coerceIn(1, 5)), PAD, y, ratingPaint)
+        val outer = ratingPaint.textSize / 2
+        val rating = it.coerceIn(1, 5)
+        repeat(5) { index ->
+            val star = starPath(PAD + outer + index * (outer * 2 + 12f), y - outer, outer)
+            ratingPaint.style = if (index < rating) Paint.Style.FILL else Paint.Style.STROKE
+            ratingPaint.strokeWidth = 4f
+            canvas.drawPath(star, ratingPaint)
+        }
     }
 
     y += gap * 1.5f + footerPaint.textSize
     canvas.drawText("Timenote", PAD, y, footerPaint)
     return bitmap
+}
+
+/** A five-pointed star with its points [radius] from the middle. */
+private fun starPath(cx: Float, cy: Float, radius: Float) = android.graphics.Path().apply {
+    repeat(10) { i ->
+        val r = if (i % 2 == 0) radius else radius * 0.45f
+        val angle = Math.PI / 5 * i - Math.PI / 2
+        val x = cx + (r * kotlin.math.cos(angle)).toFloat()
+        val y = cy + (r * kotlin.math.sin(angle)).toFloat()
+        if (i == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
 }

@@ -66,7 +66,7 @@ class DayPageTest {
         )
         val items = openItems(notes)
         assertEquals(listOf("chapter 3", "references", "call Sam"), items.map { it.text })
-        assertEquals(listOf("Thesis", "Thesis", "Untitled Session"), items.map { it.sessionTitle })
+        assertEquals(listOf("Thesis", "Thesis", "Untitled session"), items.map { it.sessionTitle })
         assertEquals("b", items.last().sessionId)
     }
 

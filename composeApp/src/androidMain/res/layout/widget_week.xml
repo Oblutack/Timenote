@@ -66,6 +66,7 @@
             android:layout_weight="1"
             android:orientation="vertical">
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_0_0"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -73,6 +74,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_0_1"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -80,6 +82,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_0_2"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -87,6 +90,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_0_3"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -94,6 +98,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_0_4"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -101,6 +106,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_0_5"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -108,6 +114,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_0_6"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -121,6 +128,7 @@
             android:layout_weight="1"
             android:orientation="vertical">
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_1_0"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -128,6 +136,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_1_1"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -135,6 +144,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_1_2"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -142,6 +152,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_1_3"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -149,6 +160,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_1_4"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -156,6 +168,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_1_5"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -163,6 +176,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_1_6"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -176,6 +190,7 @@
             android:layout_weight="1"
             android:orientation="vertical">
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_2_0"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -183,6 +198,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_2_1"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -190,6 +206,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_2_2"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -197,6 +214,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_2_3"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -204,6 +222,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_2_4"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -211,6 +230,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_2_5"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -218,6 +238,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_2_6"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -231,6 +252,7 @@
             android:layout_weight="1"
             android:orientation="vertical">
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_3_0"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -238,6 +260,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_3_1"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -245,6 +268,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_3_2"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -252,6 +276,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_3_3"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -259,6 +284,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_3_4"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -266,6 +292,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_3_5"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -273,6 +300,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_3_6"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -286,6 +314,7 @@
             android:layout_weight="1"
             android:orientation="vertical">
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_4_0"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -293,6 +322,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_4_1"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -300,6 +330,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_4_2"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -307,6 +338,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_4_3"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -314,6 +346,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_4_4"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -321,6 +354,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_4_5"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -328,6 +362,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_4_6"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -341,6 +376,7 @@
             android:layout_weight="1"
             android:orientation="vertical">
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_5_0"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -348,6 +384,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_5_1"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -355,6 +392,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_5_2"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -362,6 +400,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_5_3"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -369,6 +408,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_5_4"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -376,6 +416,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_5_5"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -383,6 +424,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_5_6"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -396,6 +438,7 @@
             android:layout_weight="1"
             android:orientation="vertical">
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_6_0"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -403,6 +446,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_6_1"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -410,6 +454,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_6_2"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -417,6 +462,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_6_3"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -424,6 +470,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_6_4"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -431,6 +478,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_6_5"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -438,6 +486,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_6_6"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -451,6 +500,7 @@
             android:layout_weight="1"
             android:orientation="vertical">
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_7_0"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -458,6 +508,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_7_1"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -465,6 +516,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_7_2"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -472,6 +524,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_7_3"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -479,6 +532,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_7_4"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -486,6 +540,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_7_5"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -493,6 +548,7 @@
                 android:layout_margin="1dp"
                 android:background="@drawable/widget_heat_0" />
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/wk_7_6"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
