@@ -283,6 +283,7 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                         onSettingsClick = { navController.navigate("settings") },
                         onGraphClick = { navController.navigate("graph") },
                         onInsightsClick = { navController.navigate("insights") },
+                        onDayClick = { day -> navController.navigate(if (day == null) "day" else "day?day=$day") },
                         onStartSessionClick = {
                             navController.navigate("timer") {
                                 navController.graph.startDestinationRoute?.let { startRoute -> popUpTo(startRoute) { saveState = true } }
@@ -301,6 +302,18 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
 
                 composable("insights") {
                     com.oblutack.timenote.feature_insights.presentation.InsightsScreen(
+                        onBackClick = { navController.popBackStack() },
+                        onTimenoteClick = { id -> navController.navigate("details/$id") }
+                    )
+                }
+
+                composable(
+                    "day?day={day}",
+                    arguments = listOf(androidx.navigation.navArgument("day") { type = androidx.navigation.NavType.IntType; defaultValue = Int.MIN_VALUE })
+                ) { backStackEntry ->
+                    val day = backStackEntry.arguments?.getInt("day")?.takeIf { it != Int.MIN_VALUE }
+                    com.oblutack.timenote.feature_history.presentation.DayScreen(
+                        startDay = day,
                         onBackClick = { navController.popBackStack() },
                         onTimenoteClick = { id -> navController.navigate("details/$id") }
                     )

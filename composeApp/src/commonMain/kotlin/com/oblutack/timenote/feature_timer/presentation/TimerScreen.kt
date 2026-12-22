@@ -52,6 +52,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import kotlinx.coroutines.launch
+import kotlinx.datetime.toLocalDateTime
 import com.oblutack.timenote.getCurrentTimeMillis
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -481,6 +482,10 @@ fun TimerScreen(
         var inboxOpen by remember { mutableStateOf(false) }
         var inboxAddOpen by remember { mutableStateOf(false) }
         val showInbox = shown(ShownItem.TimerInbox)
+        val showNextUp = shown(ShownItem.TimerNextUp)
+        val todayDay = remember(isIdle) { kotlinx.datetime.Instant.fromEpochMilliseconds(getCurrentTimeMillis()).toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault()).date.toEpochDays().toInt() }
+        val todayPage by container.dayPageRepository.page(todayDay).collectAsState(com.oblutack.timenote.feature_history.domain.DayPage(todayDay))
+        val plannedTitle = todayPage.planTitle?.takeIf { showNextUp && state.continuesId == null }
         var editingTemplate by remember { mutableStateOf<com.oblutack.timenote.feature_timer.domain.SessionTemplate?>(null) }
         var savingTemplate by remember { mutableStateOf(false) }
         val formHasContent = state.sessionTitle.isNotBlank() || state.selectedFolder != null || state.selectedCategories.isNotEmpty()
@@ -489,13 +494,29 @@ fun TimerScreen(
         val continueChips = if (showContinue && state.continuesId == null) state.continueChips else emptyList()
         val saveChip = showTemplates && state.continuesId == null && canSaveTemplate
         val inboxChip = showInbox && inboxItems.isNotEmpty()
-        if (isIdle && (templateChips.isNotEmpty() || continueChips.isNotEmpty() || saveChip || inboxChip)) {
+        if (isIdle && (templateChips.isNotEmpty() || continueChips.isNotEmpty() || saveChip || inboxChip || plannedTitle != null)) {
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (plannedTitle != null) {
+                    Text(
+                        "Next up: $plannedTitle",
+                        color = TnTheme.colors.onAccent, fontSize = TnType.Caption, fontWeight = FontWeight.Medium, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.clip(TnShape.Pill).background(TnTheme.colors.accent).widthIn(max = 260.dp)
+                            .clickable(role = Role.Button) {
+                                viewModel.onAction(TimerAction.ApplyTemplate(com.oblutack.timenote.feature_timer.domain.SessionTemplate(
+                                    id = "next-up", name = plannedTitle, title = plannedTitle, folderId = todayPage.planFolderId,
+                                    tagIds = emptyList(), focusMinutes = null, checklist = "", createdAt = 0L
+                                )))
+                                templateScope.launch { container.dayPageRepository.clearPlan(todayDay) }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
                 if (inboxChip) {
                     Text(
                         "Inbox \u00B7 ${inboxItems.size}",

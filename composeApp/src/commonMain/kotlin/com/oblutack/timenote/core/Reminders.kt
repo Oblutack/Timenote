@@ -21,14 +21,16 @@ data class ReminderSettings(
     val streakMinute: Int = 20 * 60,
     val weeklyOn: Boolean = false,
     val weeklyMinute: Int = 18 * 60,
+    val shutdownOn: Boolean = false,
+    val shutdownMinute: Int = 21 * 60,
     val quietOn: Boolean = false,
     val quietStartMinute: Int = 22 * 60,
     val quietEndMinute: Int = 8 * 60
 ) {
-    val anyOn: Boolean get() = streakOn || weeklyOn
+    val anyOn: Boolean get() = streakOn || weeklyOn || shutdownOn
 }
 
-enum class ReminderKind { STREAK, WEEKLY }
+enum class ReminderKind { STREAK, WEEKLY, SHUTDOWN }
 
 /** A reminder that is due at [atMillis]. */
 data class ReminderDue(val kind: ReminderKind, val atMillis: Long)
@@ -67,7 +69,8 @@ fun nextReminder(settings: ReminderSettings, nowMillis: Long, zone: TimeZone): R
     }
     return listOfNotNull(
         if (settings.streakOn) firstOf(ReminderKind.STREAK, settings.streakMinute) else null,
-        if (settings.weeklyOn) firstOf(ReminderKind.WEEKLY, settings.weeklyMinute) else null
+        if (settings.weeklyOn) firstOf(ReminderKind.WEEKLY, settings.weeklyMinute) else null,
+        if (settings.shutdownOn) firstOf(ReminderKind.SHUTDOWN, settings.shutdownMinute) else null
     ).minByOrNull { it.atMillis }
 }
 

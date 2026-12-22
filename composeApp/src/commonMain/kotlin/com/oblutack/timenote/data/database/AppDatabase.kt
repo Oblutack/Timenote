@@ -10,13 +10,13 @@ import androidx.room.RoomDatabaseConstructor
 
 // Bump this together with adding a MIGRATION_n_m below and listing it in ALL_MIGRATIONS.
 // MigrationsTest fails if the chain from version 2 to DATABASE_VERSION has a gap.
-const val DATABASE_VERSION = 15
+const val DATABASE_VERSION = 16
 
 @Database(
     entities = [
         TimenoteEntity::class, TagEntity::class, FolderEntity::class,
         FieldVersionEntity::class, SyncStateEntity::class, PendingRemoteDeleteEntity::class, NoteConflictEntity::class,
-        GoalEntity::class, TemplateEntity::class, InboxItemEntity::class
+        GoalEntity::class, TemplateEntity::class, InboxItemEntity::class, DayPageEntity::class
     ],
     version = DATABASE_VERSION
 )
@@ -26,6 +26,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun goalDao(): GoalDao
     abstract fun templateDao(): TemplateDao
     abstract fun inboxDao(): InboxDao
+    abstract fun dayPageDao(): DayPageDao
 }
 
 @Suppress("NO_ACTUAL_FOR_EXPECT")
@@ -170,6 +171,16 @@ val MIGRATION_14_15 = object : Migration(14, 15) {
     }
 }
 
+/** Version 16: the day pages (a note, tomorrow's plan, the shutdown mark), kept on this device. One new table; nothing existing is touched. */
+val MIGRATION_15_16 = object : Migration(15, 16) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `day_pages` (`day` INTEGER NOT NULL, `note` TEXT NOT NULL, `planTitle` TEXT, `planFolderId` TEXT, " +
+                "`shutdownAt` INTEGER, PRIMARY KEY(`day`))"
+        )
+    }
+}
+
 /** Every migration, registered in one place so a new one can't be forgotten in MainActivity. */
 val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_2_3,
@@ -185,4 +196,5 @@ val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_12_13,
     MIGRATION_13_14,
     MIGRATION_14_15,
+    MIGRATION_15_16,
 )

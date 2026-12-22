@@ -102,6 +102,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val (title, route) = when (kind) {
             ReminderKind.STREAK -> "Keep your streak" to "timer"
             ReminderKind.WEEKLY -> "Your weekly review" to "insights"
+            ReminderKind.SHUTDOWN -> "Wrap up your day" to "day"
         }
         val open = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP

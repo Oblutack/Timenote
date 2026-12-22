@@ -80,6 +80,7 @@ fun HistoryTopBar(
     onSettingsClick: () -> Unit,
     onGraphClick: () -> Unit,
     onInsightsClick: () -> Unit,
+    onDayClick: () -> Unit,
     onTrashClick: () -> Unit,
     onLogPastClick: () -> Unit,
     sortLabel: String,
@@ -120,6 +121,7 @@ fun HistoryTopBar(
                 Icon(Icons.Default.MoreVert, contentDescription = "More", tint = TextSecondary)
             }
             TnDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                TnMenuItem("Day page", onClick = { menuOpen = false; onDayClick() })
                 TnMenuItem("Insights", onClick = { menuOpen = false; onInsightsClick() })
                 TnMenuItem("Graph", onClick = { menuOpen = false; onGraphClick() })
                 TnMenuItem("Log past time", onClick = { menuOpen = false; onLogPastClick() })

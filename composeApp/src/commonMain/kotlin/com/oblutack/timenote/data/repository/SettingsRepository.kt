@@ -41,6 +41,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     private val REMINDER_STREAK_MINUTE = intPreferencesKey("reminder_streak_minute")
     private val REMINDER_WEEKLY_ON = booleanPreferencesKey("reminder_weekly_on")
     private val REMINDER_WEEKLY_MINUTE = intPreferencesKey("reminder_weekly_minute")
+    private val REMINDER_SHUTDOWN_ON = booleanPreferencesKey("reminder_shutdown_on")
+    private val REMINDER_SHUTDOWN_MINUTE = intPreferencesKey("reminder_shutdown_minute")
     private val QUIET_ON = booleanPreferencesKey("quiet_hours_on")
     private val QUIET_START = intPreferencesKey("quiet_hours_start")
     private val QUIET_END = intPreferencesKey("quiet_hours_end")
@@ -350,6 +352,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
             streakMinute = (this[REMINDER_STREAK_MINUTE] ?: d.streakMinute).coerceIn(0, MINUTES_PER_DAY - 1),
             weeklyOn = this[REMINDER_WEEKLY_ON] ?: d.weeklyOn,
             weeklyMinute = (this[REMINDER_WEEKLY_MINUTE] ?: d.weeklyMinute).coerceIn(0, MINUTES_PER_DAY - 1),
+            shutdownOn = this[REMINDER_SHUTDOWN_ON] ?: d.shutdownOn,
+            shutdownMinute = (this[REMINDER_SHUTDOWN_MINUTE] ?: d.shutdownMinute).coerceIn(0, MINUTES_PER_DAY - 1),
             quietOn = this[QUIET_ON] ?: d.quietOn,
             quietStartMinute = (this[QUIET_START] ?: d.quietStartMinute).coerceIn(0, MINUTES_PER_DAY - 1),
             quietEndMinute = (this[QUIET_END] ?: d.quietEndMinute).coerceIn(0, MINUTES_PER_DAY - 1)
@@ -366,6 +370,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
             p[REMINDER_STREAK_MINUTE] = n.streakMinute.coerceIn(0, MINUTES_PER_DAY - 1)
             p[REMINDER_WEEKLY_ON] = n.weeklyOn
             p[REMINDER_WEEKLY_MINUTE] = n.weeklyMinute.coerceIn(0, MINUTES_PER_DAY - 1)
+            p[REMINDER_SHUTDOWN_ON] = n.shutdownOn
+            p[REMINDER_SHUTDOWN_MINUTE] = n.shutdownMinute.coerceIn(0, MINUTES_PER_DAY - 1)
             p[QUIET_ON] = n.quietOn
             p[QUIET_START] = n.quietStartMinute.coerceIn(0, MINUTES_PER_DAY - 1)
             p[QUIET_END] = n.quietEndMinute.coerceIn(0, MINUTES_PER_DAY - 1)

@@ -71,6 +71,15 @@ fun RemindersCard(settings: ReminderSettings, onChange: ((ReminderSettings) -> R
 
         Spacer(modifier = Modifier.height(16.dp))
         ReminderSwitch(
+            title = "Wrap up the day",
+            hint = "An evening nudge on days you worked, with the open checklist items. Opens the Day page to plan tomorrow.",
+            checked = settings.shutdownOn,
+            onChecked = { on -> if (on) turnOn { it.copy(shutdownOn = true) } else onChange { it.copy(shutdownOn = false) } }
+        )
+        if (settings.shutdownOn) TimeStepper("Remind me at", settings.shutdownMinute) { m -> onChange { it.copy(shutdownMinute = m) } }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        ReminderSwitch(
             title = "Quiet hours",
             hint = "No reminder is sent inside these hours.",
             checked = settings.quietOn,

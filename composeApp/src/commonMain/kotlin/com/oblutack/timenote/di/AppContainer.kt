@@ -4,6 +4,7 @@ import com.oblutack.timenote.core.SessionSilencer
 import com.oblutack.timenote.core.DoNotDisturb
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.oblutack.timenote.data.repository.GoalRepository
+import com.oblutack.timenote.data.repository.DayPageRepository
 import com.oblutack.timenote.data.repository.InboxRepository
 import com.oblutack.timenote.data.repository.TemplateRepository
 import com.oblutack.timenote.data.repository.SessionRepository
@@ -35,6 +36,8 @@ class AppContainer(
     val templateRepository: TemplateRepository,
     /** The person's Inbox of quick notes (kept on this device). */
     val inboxRepository: InboxRepository,
+    /** The pages of the days (kept on this device). */
+    val dayPageRepository: DayPageRepository,
     val timerServiceManager: TimerServiceManager,
     val audioRecorder: AudioRecorder,
     val audioPlayer: AudioPlayer,

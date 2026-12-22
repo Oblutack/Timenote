@@ -114,6 +114,7 @@ fun HistoryScreen(
     onSettingsClick: () -> Unit,
     onGraphClick: () -> Unit,
     onInsightsClick: () -> Unit = {},
+    onDayClick: (Int?) -> Unit = {},
     onStartSessionClick: () -> Unit,
     onContinueClick: (String) -> Unit = {},
     viewModel: HistoryViewModel = historyViewModel()
@@ -266,6 +267,7 @@ fun HistoryScreen(
             onSettingsClick = onSettingsClick,
             onGraphClick = onGraphClick,
             onInsightsClick = onInsightsClick,
+            onDayClick = { onDayClick(selectedDate?.toEpochDays()?.toInt()) },
             onTrashClick = onTrashClick,
             onLogPastClick = { isLogPastOpen = true },
             sortLabel = sortOption.displayName.split(" ").first(),

@@ -2,6 +2,7 @@ package com.oblutack.timenote.core
 
 import com.oblutack.timenote.data.database.TimenoteDao
 import com.oblutack.timenote.data.repository.SettingsRepository
+import com.oblutack.timenote.feature_history.domain.shutdownReminderText
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
@@ -17,7 +18,7 @@ class ReminderCheck(
 ) {
     suspend fun textIfDue(kind: ReminderKind, plannedAt: Long, now: Long, zone: TimeZone): String? {
         val s = settings.reminderSettingsFlow.first()
-        val on = when (kind) { ReminderKind.STREAK -> s.streakOn; ReminderKind.WEEKLY -> s.weeklyOn }
+        val on = when (kind) { ReminderKind.STREAK -> s.streakOn; ReminderKind.WEEKLY -> s.weeklyOn; ReminderKind.SHUTDOWN -> s.shutdownOn }
         if (!on || now - plannedAt > REMINDER_MAX_LATE_MILLIS) return null
         val local = Instant.fromEpochMilliseconds(now).toLocalDateTime(zone)
         if (inQuietHours(local.hour * 60 + local.minute, s)) return null
@@ -31,6 +32,11 @@ class ReminderCheck(
                 streakReminderText(perDay, settings.streakRulesFlow.first(), local.date)
             }
             ReminderKind.WEEKLY -> weeklyReminderText(notes.map { WorkedSpan(it.createdAt, it.activeSeconds) }, local.date, zone)
+            ReminderKind.SHUTDOWN -> {
+                val today = notes.filter { Instant.fromEpochMilliseconds(it.createdAt).toLocalDateTime(zone).date == local.date }
+                val open = today.sumOf { n -> n.description.lineSequence().count { line -> line.trimStart().let { t -> t.startsWith("- [ ]") || t.startsWith("* [ ]") || t.startsWith("+ [ ]") } } }
+                shutdownReminderText(open, today.sumOf { it.activeSeconds })
+            }
         }
     }
 
