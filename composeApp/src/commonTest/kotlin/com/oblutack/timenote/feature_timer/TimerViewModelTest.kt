@@ -215,6 +215,129 @@ class TimerViewModelTest {
         }
     }
 
+    @Test fun endingFromTheNotificationOffersUndo() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            vm.onAction(TimerAction.UpdateSessionTitle("Deep work"))
+            advance(60_000)
+            vm.onAction(TimerAction.EndFromNotification)
+
+            assertEquals(1, sessions.timenotes.value.size)
+            assertEquals(listOf("Deep work" to "00:01:00"), service.endUndoOffers)
+        }
+    }
+
+    @Test fun undoBringsTheSessionBackAndCountsTheGapAsABreak() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            vm.onAction(TimerAction.UpdateSessionTitle("Deep work"))
+            vm.onAction(TimerAction.AddNoteText("an idea"))
+            advance(60_000)
+            vm.onAction(TimerAction.EndFromNotification)
+            advance(3_000)
+            vm.onAction(TimerAction.UndoEnd)
+            advance(1)
+
+            assertTrue(state.isRunning)
+            assertFalse(state.isPaused)
+            assertEquals("Deep work", state.sessionTitle)
+            assertEquals(0, sessions.timenotes.value.size, "the saved copy is gone, not in the trash")
+            assertTrue(state.timelineEvents.any { it.title.contains("an idea") })
+            assertTrue(state.timelineEvents.any { it.title.startsWith("Resumed (Break was 00:00:03") })
+            assertEquals(1, service.cancelEndUndoCalls)
+
+            advance(30_000)
+            vm.onAction(TimerAction.EndFromNotification)
+            val saved = sessions.timenotes.value.single()
+            assertEquals(90, saved.activeSeconds)
+            assertEquals(3, saved.pauseSeconds)
+            assertEquals("Deep work", saved.title)
+        }
+    }
+
+    @Test fun undoWorksFromTheNotificationButtonCommand() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(10_000)
+            commands.tryEmit(TimerServiceCommand.END)
+            advance(1_000)
+            commands.tryEmit(TimerServiceCommand.UNDO_END)
+            advance(1)
+
+            assertTrue(state.isRunning)
+            assertEquals(0, sessions.timenotes.value.size)
+        }
+    }
+
+    @Test fun undoOfAPausedSessionKeepsItPaused() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(60_000)
+            vm.onAction(TimerAction.Pause)
+            advance(20_000)
+            vm.onAction(TimerAction.EndFromNotification)
+            advance(2_000)
+            vm.onAction(TimerAction.UndoEnd)
+            advance(1)
+
+            assertTrue(state.isRunning)
+            assertTrue(state.isPaused)
+            advance(8_000)
+            vm.onAction(TimerAction.Resume)
+            advance(10_000)
+            vm.onAction(TimerAction.EndFromNotification)
+            val saved = sessions.timenotes.value.single()
+            assertEquals(70, saved.activeSeconds)
+            assertEquals(30, saved.pauseSeconds)
+        }
+    }
+
+    @Test fun undoTooLateDoesNothing() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(60_000)
+            vm.onAction(TimerAction.EndFromNotification)
+            advance(9_000)
+            vm.onAction(TimerAction.UndoEnd)
+            advance(1)
+
+            assertFalse(state.isRunning)
+            assertEquals(1, sessions.timenotes.value.size)
+        }
+    }
+
+    @Test fun undoAfterANewSessionStartedDoesNothing() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(60_000)
+            vm.onAction(TimerAction.EndFromNotification)
+            advance(2_000)
+            vm.onAction(TimerAction.Start)
+            vm.onAction(TimerAction.UndoEnd)
+            advance(1)
+
+            assertTrue(state.isRunning)
+            assertEquals(1, sessions.timenotes.value.size, "the first session stays saved")
+            assertEquals(1, state.timelineEvents.size, "the new session was not mixed with the old one")
+        }
+    }
+
+    @Test fun undoIsOnlyOfferedForEndFromTheNotification() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(60_000)
+            vm.onAction(TimerAction.End)
+            vm.onAction(TimerAction.SaveSession)
+            advance(1_000)
+            vm.onAction(TimerAction.UndoEnd)
+            advance(1)
+
+            assertTrue(service.endUndoOffers.isEmpty())
+            assertFalse(state.isRunning)
+            assertEquals(1, sessions.timenotes.value.size)
+        }
+    }
+
     @Test fun endingWithTagsSelectedStillShowsTheSummaryAndSavesThemOnSave() = runAppTest {
         timerTest {
             sessions.saveTag(testTag("focus", "Focus"))

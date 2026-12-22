@@ -140,6 +140,11 @@
             android:name="com.oblutack.timenote.TimerWidgetActionReceiver"
             android:exported="false" />
 
+        <!-- Undo on the "Session saved" notification after End from the notification -->
+        <receiver
+            android:name="com.oblutack.timenote.EndUndoReceiver"
+            android:exported="false" />
+
         <!-- The chime when a focus block is full -->
         <receiver
             android:name="com.oblutack.timenote.BlockEndReceiver"

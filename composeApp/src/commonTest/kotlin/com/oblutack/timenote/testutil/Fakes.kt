@@ -231,6 +231,11 @@ class FakeTimerServiceManager : TimerServiceManager {
     override fun cancelBreakEnd() { cancelBreakCalls++ }
     override fun announceBreakEnd(title: String, minutes: Int) { announcedBreaks += title to minutes }
 
+    val endUndoOffers = mutableListOf<Pair<String, String>>()
+    var cancelEndUndoCalls = 0
+    override fun offerEndUndo(title: String, activeText: String) { endUndoOffers += title to activeText }
+    override fun cancelEndUndo() { cancelEndUndoCalls++ }
+
     override fun startService() { startCalls++ }
     override fun stopService() { stopCalls++ }
     override fun updateNotification(notification: SessionNotification) {

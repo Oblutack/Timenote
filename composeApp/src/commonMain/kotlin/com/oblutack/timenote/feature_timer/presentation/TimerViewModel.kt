@@ -56,6 +56,9 @@ import kotlinx.coroutines.flow.Flow
 import com.oblutack.timenote.core.newId
 import com.oblutack.timenote.core.AudioFiles
 
+/** How long after End from the notification the Undo still works (the notification shows it for 5 seconds; a little slack). */
+private const val UNDO_END_MILLIS = 8_000L
+
 /** What the summary shows about a session that just ended. */
 data class SessionSummary(val activeSeconds: Int, val pauseSeconds: Int, val noteCount: Int) {
     val totalSeconds: Int get() = activeSeconds + pauseSeconds
@@ -177,6 +180,10 @@ class TimerViewModel(
     private var frozenPauseSeconds = 0
     // When End was pressed: "Keep going" counts the time since then as a break
     private var endedAtMillis = 0L
+
+    /** The session that End from the notification just saved, kept for a few seconds so Undo can bring it back. */
+    private class UndoableEnd(val backupJson: String, val savedId: String, val endedAtMillis: Long)
+    private var undoableEnd: UndoableEnd? = null
 
     // Folder/tag ids from a restored backup. The repository flows may not have emitted yet
     // when the backup is read, so these are resolved whenever the flows deliver data.
@@ -320,49 +327,7 @@ class TimerViewModel(
                     hasRestoredBackup = true
                     try {
                         val backup = jsonParser.decodeFromString<ActiveSessionBackup>(jsonString) // <-- USES NEW PARSER
-
-                        clock.restore(
-                            startMillis = backup.startTimeMillis,
-                            totalPauseMillis = backup.totalPauseMillis,
-                            pauseStartMillis = backup.lastPauseStartTimeMillis,
-                            isPaused = backup.isPaused
-                        )
-
-                        // Resolve against what the repository already has; anything not loaded yet
-                        // is picked up by the tag/folder collectors above.
-                        val knownTags = sessionRepository.tags.value
-                        val knownFolders = sessionRepository.folders.value
-                        val restoredTags = backup.selectedCategoryIds.mapNotNull { id -> knownTags.find { it.id == id } }
-                        val restoredFolder = knownFolders.find { it.id == backup.selectedFolderId }
-                        pendingRestoreCategoryIds = backup.selectedCategoryIds.filter { id -> knownTags.none { it.id == id } }
-                        pendingRestoreFolderId = backup.selectedFolderId?.takeIf { restoredFolder == null }
-
-                        _state.update { it.copy(
-                            isRunning = true,
-                            isPaused = backup.isPaused,
-                            sessionTitle = backup.sessionTitle,
-                            timelineEvents = backup.timelineEvents,
-                            selectedCategories = restoredTags,
-                            selectedFolder = restoredFolder,
-                            parentTimenoteId = backup.parentTimenoteId,
-                            parentWaypointId = backup.parentWaypointId,
-                            continuesId = backup.continuesTimenoteId,
-                            carriedDescription = backup.description,
-                            intention = backup.intention,
-                            energy = backup.energy,
-                            targetMinutes = backup.targetMinutes,
-                            blockReached = backup.targetMinutes != null &&
-                                blockRemainingMillis(backup.targetMinutes, clock.activeMillis(now())) <= 0L
-                        )}
-
-                        timerServiceManager.startService()
-                        silenceNotifications()
-                        scheduleForgottenCheck()
-                        scheduleBlockEnd()
-                        // a restored session counts its whole work as one stretch (the breaks before are not known any more)
-                        stretchStartActiveMillis = 0L
-                        if (backup.isPaused) beginBreakCoach()
-                        startTicking()
+                        applyBackup(backup)
                     } catch (e: Exception) {
                         // If anything goes wrong, safely clear the corrupted data without crashing!
                         com.oblutack.timenote.core.logError("TimerViewModel", "Discarding unreadable session backup", e)
@@ -384,9 +349,68 @@ class TimerViewModel(
                     TimerServiceCommand.PAUSE -> onAction(TimerAction.Pause)
                     TimerServiceCommand.RESUME -> onAction(TimerAction.Resume)
                     TimerServiceCommand.END -> onAction(TimerAction.EndFromNotification)
+                    TimerServiceCommand.UNDO_END -> onAction(TimerAction.UndoEnd)
                     is TimerServiceCommand.AddNote -> addNoteFromNotification(command.text)
                 }
             }
+        }
+    }
+
+    /**
+     * Makes the stored session the running one: the clock, title, notes, folder and tags. At app start it brings back a session
+     * that was running when the app was killed; after Undo ([endedAtMillis] is when End was pressed) the time since then counts
+     * as a break, or the pause simply goes on when the session had been paused.
+     */
+    private fun applyBackup(backup: ActiveSessionBackup, endedAtMillis: Long? = null) {
+        clock.restore(
+            startMillis = backup.startTimeMillis,
+            totalPauseMillis = backup.totalPauseMillis,
+            pauseStartMillis = backup.lastPauseStartTimeMillis,
+            isPaused = backup.isPaused
+        )
+
+        // Resolve against what the repository already has; anything not loaded yet
+        // is picked up by the tag/folder collectors above.
+        val knownTags = sessionRepository.tags.value
+        val knownFolders = sessionRepository.folders.value
+        val restoredTags = backup.selectedCategoryIds.mapNotNull { id -> knownTags.find { it.id == id } }
+        val restoredFolder = knownFolders.find { it.id == backup.selectedFolderId }
+        pendingRestoreCategoryIds = backup.selectedCategoryIds.filter { id -> knownTags.none { it.id == id } }
+        pendingRestoreFolderId = backup.selectedFolderId?.takeIf { restoredFolder == null }
+
+        _state.update { it.copy(
+            isRunning = true,
+            isPaused = backup.isPaused,
+            sessionTitle = backup.sessionTitle,
+            timelineEvents = backup.timelineEvents,
+            selectedCategories = restoredTags,
+            selectedFolder = restoredFolder,
+            parentTimenoteId = backup.parentTimenoteId,
+            parentWaypointId = backup.parentWaypointId,
+            continuesId = backup.continuesTimenoteId,
+            carriedDescription = backup.description,
+            intention = backup.intention,
+            energy = backup.energy,
+            targetMinutes = backup.targetMinutes,
+            blockReached = backup.targetMinutes != null &&
+                blockRemainingMillis(backup.targetMinutes, clock.activeMillis(now())) <= 0L
+        )}
+
+        timerServiceManager.startService()
+        silenceNotifications()
+        scheduleForgottenCheck()
+        scheduleBlockEnd()
+        // a restored session counts its whole work as one stretch (the breaks before are not known any more)
+        stretchStartActiveMillis = 0L
+        if (backup.isPaused) beginBreakCoach()
+        startTicking()
+        if (endedAtMillis != null) {
+            if (!backup.isPaused) {
+                clock.pause(endedAtMillis)
+                val gap = clock.resume(now())
+                addEventToTimeline("Resumed (Break was ${formatTime((gap / 1000).toInt())})", EventType.RESUME)
+            }
+            backupCurrentState()
         }
     }
 
@@ -396,7 +420,8 @@ class TimerViewModel(
             is TimerAction.Pause -> pauseTimer()
             is TimerAction.Resume -> resumeTimer()
             is TimerAction.End -> endTimer(forceSave = false)
-            is TimerAction.EndFromNotification -> endTimer(forceSave = true) // <-- ADDED
+            is TimerAction.EndFromNotification -> endFromNotification()
+            is TimerAction.UndoEnd -> undoEnd()
             is TimerAction.UpdateSessionTitle -> {
                 _state.update { it.copy(sessionTitle = action.text) }
                 if (_state.value.isRunning) backupCurrentState()
@@ -591,6 +616,7 @@ class TimerViewModel(
     }
 
     private fun startTimer() {
+        if (undoableEnd != null) { undoableEnd = null; timerServiceManager.cancelEndUndo() }
         if (_state.value.isRunning) return
 
         if (_state.value.timelineEvents.isNotEmpty()) {
@@ -736,6 +762,38 @@ class TimerViewModel(
         } else {
             _state.update { it.copy(summary = SessionSummary(frozenActiveSeconds, frozenPauseSeconds, noteCount(it.timelineEvents))) }
         }
+    }
+
+    /**
+     * End from the notification asks nothing and saves at once. For a few seconds the notification offers Undo, which deletes
+     * that saved session again and carries on with the running one (see [undoEnd]).
+     */
+    private fun endFromNotification() {
+        if (!_state.value.isRunning && !_state.value.isPaused) return
+        val json = currentBackupJson()
+        val endedAt = now()
+        endTimer(forceSave = true)
+        val id = lastSessionId ?: return
+        undoableEnd = UndoableEnd(json, id, endedAt)
+        timerServiceManager.offerEndUndo(_state.value.lastSessionTitle, formatTime(frozenActiveSeconds))
+    }
+
+    /** Takes back an End from the notification, if it was only a moment ago and nothing new has started since. */
+    private fun undoEnd() {
+        val undo = undoableEnd ?: return
+        undoableEnd = null
+        timerServiceManager.cancelEndUndo()
+        val current = _state.value
+        if (current.isRunning || current.isPaused || current.summary != null) return
+        if (now() - undo.endedAtMillis > UNDO_END_MILLIS) return
+        val backup = try {
+            jsonParser.decodeFromString<ActiveSessionBackup>(undo.backupJson)
+        } catch (e: Exception) {
+            com.oblutack.timenote.core.logError("TimerViewModel", "Could not read the session to bring back", e)
+            return
+        }
+        sessionRepository.hardDeleteTimenote(undo.savedId)
+        applyBackup(backup, undo.endedAtMillis)
     }
 
     private fun noteCount(events: List<TimelineEvent>): Int =
@@ -1225,6 +1283,11 @@ class TimerViewModel(
 
         if (!_state.value.isRunning && !_state.value.isPaused) return
 
+        val json = currentBackupJson()
+        viewModelScope.launch { settingsRepository.saveActiveSession(json) }
+    }
+
+    private fun currentBackupJson(): String {
         val backup = ActiveSessionBackup(
             sessionTitle = _state.value.sessionTitle,
             startTimeMillis = clock.startMillis,
@@ -1242,8 +1305,7 @@ class TimerViewModel(
             targetMinutes = _state.value.targetMinutes,
             energy = _state.value.energy
         )
-        val json = jsonParser.encodeToString(backup) // <-- USES NEW PARSER
-        viewModelScope.launch { settingsRepository.saveActiveSession(json) }
+        return jsonParser.encodeToString(backup) // <-- USES NEW PARSER
     }
 
     private fun formatTime(totalSeconds: Int): String = com.oblutack.timenote.core.formatDuration(totalSeconds)
@@ -1256,6 +1318,8 @@ sealed class TimerAction {
     data object Resume : TimerAction()
     data object End : TimerAction()
     data object EndFromNotification : TimerAction()
+    /** Takes back the End from the notification (its Undo button). */
+    data object UndoEnd : TimerAction()
     data class UpdateSessionTitle(val text: String) : TimerAction()
     data object OpenAddNoteDialog : TimerAction()
     /** Starts a session with [text] as its first note (an Inbox note used). */

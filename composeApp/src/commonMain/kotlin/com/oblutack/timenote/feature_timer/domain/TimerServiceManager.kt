@@ -35,6 +35,12 @@ interface TimerServiceManager {
 
     /** The break is over right now: shows the notification at once and takes back the scheduled one. */
     fun announceBreakEnd(title: String, minutes: Int) = Unit
+
+    /** The session was ended from the notification and saved: shows "Saved" with an Undo button for a few seconds. */
+    fun offerEndUndo(title: String, activeText: String) = Unit
+
+    /** The Undo is no longer offered (used, or a new session started). */
+    fun cancelEndUndo() = Unit
 }
 
 /** Actions the user can trigger from the timer notification buttons. */
@@ -42,6 +48,8 @@ sealed interface TimerServiceCommand {
     data object PAUSE : TimerServiceCommand
     data object RESUME : TimerServiceCommand
     data object END : TimerServiceCommand
+    /** The Undo button shown for a few seconds after End from the notification: the saved session comes back as a running one. */
+    data object UNDO_END : TimerServiceCommand
     /** A note typed into the notification's reply field. */
     data class AddNote(val text: String) : TimerServiceCommand
 }

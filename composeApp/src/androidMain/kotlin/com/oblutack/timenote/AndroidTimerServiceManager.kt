@@ -80,5 +80,9 @@ class AndroidTimerServiceManager(private val context: Context) : TimerServiceMan
         BreakEndScheduler.show(context, title, minutes)
     }
 
+    override fun offerEndUndo(title: String, activeText: String) = EndUndoNotification.show(context, title, activeText)
+
+    override fun cancelEndUndo() = EndUndoNotification.cancel(context)
+
     private companion object { const val TAG = "TimerService" }
 }
