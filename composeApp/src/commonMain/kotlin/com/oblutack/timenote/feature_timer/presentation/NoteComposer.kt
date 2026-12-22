@@ -93,8 +93,8 @@ fun NoteComposer(state: TimerState, onAction: (TimerAction) -> Unit, onFocusChan
                 modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused; onFocusChange(it.isFocused) },
                 shape = TnShape.Medium,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = SurfaceDark,
-                    unfocusedContainerColor = SurfaceDark,
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
                     focusedBorderColor = Color.Transparent,
                     unfocusedBorderColor = Color.Transparent,
                     focusedTextColor = TextPrimary,

@@ -2,6 +2,10 @@ package com.oblutack.timenote
 
 import com.oblutack.timenote.core.sharedNoteText
 import com.oblutack.timenote.core.TextSharer
+import com.oblutack.timenote.core.ScreenController
+import com.oblutack.timenote.core.LocalScreenController
+import android.content.pm.ActivityInfo
+import android.view.WindowManager
 import com.oblutack.timenote.core.LocalTextSharer
 import android.Manifest
 import android.content.pm.PackageManager
@@ -28,6 +32,23 @@ class MainActivity : ComponentActivity() {
     private var sharedText by mutableStateOf<String?>(null)
 
     private val platformTheme by lazy { AndroidPlatformTheme(this) }
+
+    /** Desk mode: the screen stays awake, turns to landscape and is dimmed; closing it puts everything back. */
+    private val screenController = object : ScreenController {
+        override fun setDeskMode(on: Boolean) {
+            val attributes = window.attributes
+            if (on) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                attributes.screenBrightness = DESK_MODE_BRIGHTNESS
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                attributes.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            }
+            window.attributes = attributes
+        }
+    }
 
     /** The phone's share sheet for a piece of text (a session exported as text or Markdown). */
     private val textSharer = object : TextSharer {
@@ -86,7 +107,7 @@ class MainActivity : ComponentActivity() {
         // only the first time: after a recreation the same intent comes back and must not be shared twice
         if (savedInstanceState == null) sharedText = sharedTextOf(intent)
         setContent {
-            CompositionLocalProvider(LocalPermissionAsker provides permissionAsker, LocalTextSharer provides textSharer) {
+            CompositionLocalProvider(LocalPermissionAsker provides permissionAsker, LocalTextSharer provides textSharer, LocalScreenController provides screenController) {
                 App(
                     container,
                     launchRoute = launchRoute,
@@ -110,5 +131,10 @@ class MainActivity : ComponentActivity() {
     private fun sharedTextOf(intent: Intent?): String? {
         if (intent?.action != Intent.ACTION_SEND || intent.type?.startsWith("text/") != true) return null
         return sharedNoteText(intent.getStringExtra(Intent.EXTRA_SUBJECT), intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString())
+    }
+
+    private companion object {
+        /** The screen brightness in Desk mode, 0 (darkest) to 1. */
+        const val DESK_MODE_BRIGHTNESS = 0.2f
     }
 }

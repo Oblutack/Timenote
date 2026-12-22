@@ -189,7 +189,6 @@ fun SessionSummaryRow(state: TimerState, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(TnShape.Medium)
-            .background(SurfaceDark)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {

@@ -1,6 +1,7 @@
 package com.oblutack.timenote.feature_timer.presentation
 
 import androidx.compose.material.icons.filled.PanTool
+import androidx.compose.material.icons.filled.Fullscreen
 import com.oblutack.timenote.ui.haptics.rememberHaptics
 import com.oblutack.timenote.ui.haptics.Beat
 import com.oblutack.timenote.feature_timer.domain.canEditWhileRunning
@@ -88,6 +89,11 @@ fun TimerScreen(
     @OptIn(ExperimentalLayoutApi::class)
     val keyboardUp = androidx.compose.foundation.layout.WindowInsets.isImeVisible
     val typingANote = composerFocused && keyboardUp && state.isRunning
+    // Desk mode: the clock alone on a dimmed screen. Remembered across the turn to landscape (the activity is recreated).
+    var deskMode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (deskMode && !state.isRunning && !state.isPaused) deskMode = false
+    val screenController = com.oblutack.timenote.core.LocalScreenController.current
+    androidx.compose.runtime.LaunchedEffect(deskMode) { screenController.setDeskMode(deskMode) }
 
     // 2. Check if ANY popup is open
     val isPopupOpen = showSessionSheet || state.isAddNoteDialogOpen || state.summary != null || state.isCreateTagDialogOpen || state.isManageTagsSheetOpen
@@ -281,6 +287,14 @@ fun TimerScreen(
             }
         } else {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                if (state.isRunning || state.isPaused) {
+                    androidx.compose.material3.IconButton(
+                        onClick = { deskMode = true },
+                        modifier = Modifier.align(Alignment.TopEnd)
+                    ) {
+                        Icon(Icons.Default.Fullscreen, contentDescription = "Desk mode: show only the clock", tint = TextSecondary)
+                    }
+                }
                 // The "Branched from" banner above takes room too, so the ring is smaller then and the timeline keeps a place
                 val fullRing = minOf(maxWidth, 260.dp, windowHeight * (if (state.parentSessionTitle != null || (state.continuesTitle != null && isIdle)) 0.17f else 0.21f))
                 // While a session runs the ring is smaller, so the timeline below has room to show several entries
@@ -653,6 +667,19 @@ fun TimerScreen(
 
     if (showSessionSheet && state.isRunning) {
         SessionDetailsSheet(state = state, onAction = viewModel::onAction, onDismiss = { showSessionSheet = false })
+    }
+
+    if (deskMode) {
+        DeskMode(
+            state = state,
+            onPauseResume = {
+                haptics.play(if (state.isPaused) Beat.Tick else Beat.Pause)
+                viewModel.onAction(if (state.isPaused) TimerAction.Resume else TimerAction.Pause)
+            },
+            // typing needs the whole screen: in landscape the keyboard would cover the note, so the note opens in portrait
+            onAddNote = { deskMode = false; viewModel.onAction(TimerAction.OpenAddNoteDialog) },
+            onClose = { deskMode = false }
+        )
     }
 
     if (state.isAddNoteDialogOpen) {
