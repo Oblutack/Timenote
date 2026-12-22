@@ -67,6 +67,8 @@ import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
@@ -195,13 +197,20 @@ fun TimenoteDetailScreen(
         if (optimisticDescription == cleanDescription) optimisticDescription = null
     }
     var isEditingDescription by remember { mutableStateOf(false) }
-    var descriptionText by remember(cleanDescription) {
-        mutableStateOf(
-            TextFieldValue(
-                text = cleanDescription,
-                selection = TextRange(cleanDescription.length) // <--- Places cursor at the very end!
-            )
-        )
+    // The text being edited in place. It follows the saved text only while nothing is being edited, so saving as you type
+    // never moves the cursor.
+    var descriptionText by remember(timenoteId) { mutableStateOf(TextFieldValue(text = cleanDescription, selection = TextRange(cleanDescription.length))) }
+    val editHistory = remember(timenoteId) { com.oblutack.timenote.feature_history.domain.EditHistory(now = { getCurrentTimeMillis() }) }
+    var historyTick by remember { mutableStateOf(0) } // changes when undo/redo availability may have changed
+    val startEditing = {
+        editHistory.reset(com.oblutack.timenote.feature_history.domain.TextEdit(descriptionText.text, descriptionText.selection.end, descriptionText.selection.start))
+        historyTick++
+        isEditingDescription = true
+    }
+    LaunchedEffect(cleanDescription, isEditingDescription) {
+        if (!isEditingDescription && descriptionText.text != cleanDescription) {
+            descriptionText = TextFieldValue(text = cleanDescription, selection = TextRange(cleanDescription.length))
+        }
     }
 
     val focusRequester = remember { FocusRequester() }
@@ -255,7 +264,7 @@ fun TimenoteDetailScreen(
     val enableBlur by settingsRepository.enableBackgroundBlurFlow.collectAsState(initial = true)
 
     // Check if ANY popup is open on the Details screen
-    val isPopupOpen = isFolderDialogOpen || isEditingDescription || isEditTagsSheetOpen
+    val isPopupOpen = isFolderDialogOpen || isEditTagsSheetOpen
 
     val blurRadius by androidx.compose.animation.core.animateDpAsState(
         targetValue = if (enableBlur && isPopupOpen) 16.dp else 0.dp,
@@ -267,10 +276,35 @@ fun TimenoteDetailScreen(
     val haptic = LocalHapticFeedback.current
 
 
+    // What is typed is saved shortly after the last key, and once more when editing ends or the screen is left
+    val latestText = androidx.compose.runtime.rememberUpdatedState(descriptionText.text)
+    val latestSaved = androidx.compose.runtime.rememberUpdatedState(cleanDescription)
+    val saveEdited = {
+        val typed = latestText.value
+        if (typed != latestSaved.value) {
+            sessionRepository.updateTimenoteDescription(timenoteId, typed)
+            optimisticDescription = typed
+        }
+    }
+    LaunchedEffect(descriptionText.text, isEditingDescription) {
+        if (isEditingDescription && descriptionText.text != cleanDescription) {
+            delay(600)
+            saveEdited()
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(timenoteId) { onDispose { if (isEditingDescription) saveEdited() } }
+    com.oblutack.timenote.ui.components.BackPress(enabled = isEditingDescription) { saveEdited(); isEditingDescription = false }
+
+    // The bottom navigation sits under this screen, so the keyboard's own height would lift the bar too far: lift it by the part of
+    // the keyboard that actually covers this screen
+    var boxBottomPx by remember { mutableStateOf(0) }
+    val imeBottomPx = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)
+    val windowHeightPx = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height
+    val keyboardOverlapPx = if (imeBottomPx == 0) 0 else (boxBottomPx - (windowHeightPx - imeBottomPx)).coerceAtLeast(0)
+    Box(modifier = Modifier.fillMaxSize().background(BackgroundDark).onGloballyPositioned { boxBottomPx = (it.positionInWindow().y + it.size.height).toInt() }) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BackgroundDark)
             .blur(radius = blurRadius)
             .verticalScroll(scrollState)
             .padding(top = 24.dp, start = 24.dp, end = 24.dp)
@@ -547,10 +581,29 @@ fun TimenoteDetailScreen(
                     role = Role.Button,
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
-                ) { isEditingDescription = true }
+                ) { if (!isEditingDescription) startEditing() }
                 .padding(vertical = 16.dp)
         ) {
-            if (displayDescription.isBlank()) {
+            if (isEditingDescription) {
+                InlineDescriptionEditor(
+                    value = descriptionText,
+                    onValueChange = { new ->
+                        val old = descriptionText
+                        var result = new
+                        val cursorNow = new.selection.end
+                        val fixed =
+                            if (new.selection.collapsed && com.oblutack.timenote.feature_history.domain.isEnterTyped(old.text, new.text, cursorNow))
+                                com.oblutack.timenote.feature_history.domain.continueListOnEnter(new.text, cursorNow)
+                            else com.oblutack.timenote.feature_history.domain.removeDamagedMention(old.text, new.text, cursorNow)
+                        if (fixed != null) result = TextFieldValue(fixed.text, TextRange(fixed.cursor))
+                        descriptionText = result
+                        editHistory.changed(com.oblutack.timenote.feature_history.domain.TextEdit(result.text, result.selection.end, result.selection.start))
+                        historyTick++
+                    },
+                    accent = timenote.tags.identityColor(DefaultAccentColor),
+                    focusRequester = focusRequester
+                )
+            } else if (displayDescription.isBlank()) {
                 Text("Tap to add a description...", color = TextSecondary)
             } else {
                 // links, mentions and ticked boxes are pressable, so without a tag they use the accent
@@ -602,7 +655,7 @@ fun TimenoteDetailScreen(
                                         onClick = { offset ->
                                             val annotations = annotatedText.getStringAnnotations(tag = "MENTION", start = offset, end = offset)
                                             if (annotations.isNotEmpty()) onTimenoteClick(annotations.first().item)
-                                            else isEditingDescription = true
+                                            else startEditing()
                                         }
                                     )
                                 }
@@ -621,7 +674,7 @@ fun TimenoteDetailScreen(
                                         onClick = { offset ->
                                             val annotations = annotatedText.getStringAnnotations(tag = "MENTION", start = offset, end = offset)
                                             if (annotations.isNotEmpty()) onTimenoteClick(annotations.first().item)
-                                            else isEditingDescription = true
+                                            else startEditing()
                                         }
                                     )
                                 }
@@ -637,7 +690,7 @@ fun TimenoteDetailScreen(
                                     onClick = { offset ->
                                         val annotations = annotatedText.getStringAnnotations(tag = "MENTION", start = offset, end = offset)
                                         if (annotations.isNotEmpty()) onTimenoteClick(annotations.first().item)
-                                        else isEditingDescription = true
+                                        else startEditing()
                                     }
                                 )
                             }
@@ -970,6 +1023,43 @@ fun TimenoteDetailScreen(
         Spacer(modifier = Modifier.height(8.dp))
     }
 
+    if (isEditingDescription) {
+        val apply: (com.oblutack.timenote.feature_history.domain.TextEdit) -> Unit = { e ->
+            descriptionText = TextFieldValue(e.text, TextRange(e.anchor, e.cursor))
+            editHistory.changed(e, separate = true)
+            historyTick++
+        }
+        val current = com.oblutack.timenote.feature_history.domain.TextEdit(descriptionText.text, descriptionText.selection.end, descriptionText.selection.start)
+        // "@" with some letters: the other sessions that match are offered
+        val cursor = descriptionText.selection.start.coerceIn(0, descriptionText.text.length)
+        val beforeCursor = descriptionText.text.substring(0, cursor)
+        val at = beforeCursor.lastIndexOf('@')
+        val mentionQuery = if (at != -1) beforeCursor.substring(at + 1).takeIf { !it.contains("\n") && !it.contains("]") && it.length < 30 } else null
+        val suggestions = if (mentionQuery == null) emptyList() else allTimenotes.filter { it.id != timenoteId && it.title.contains(mentionQuery, ignoreCase = true) }.take(4)
+        @Suppress("UNUSED_EXPRESSION") historyTick
+        EditorBar(
+            suggestions = suggestions,
+            canUndo = editHistory.canUndo,
+            canRedo = editHistory.canRedo,
+            onBold = { apply(com.oblutack.timenote.feature_history.domain.toggleWrap(current, "**")) },
+            onItalic = { apply(com.oblutack.timenote.feature_history.domain.toggleWrap(current, "_")) },
+            onHeading = { apply(com.oblutack.timenote.feature_history.domain.toggleLinePrefix(current, "# ")) },
+            onChecklist = { apply(com.oblutack.timenote.feature_history.domain.toggleLinePrefix(current, "- [ ] ")) },
+            onBullet = { apply(com.oblutack.timenote.feature_history.domain.toggleLinePrefix(current, "- ")) },
+            onUndo = { editHistory.undo()?.let { descriptionText = TextFieldValue(it.text, TextRange(it.anchor, it.cursor)); historyTick++ } },
+            onRedo = { editHistory.redo()?.let { descriptionText = TextFieldValue(it.text, TextRange(it.anchor, it.cursor)); historyTick++ } },
+            onPickSuggestion = { picked ->
+                val insert = "@[${picked.title}](${picked.id}) "
+                val t = descriptionText.text
+                val e = com.oblutack.timenote.feature_history.domain.TextEdit(t.substring(0, at) + insert + t.substring(cursor), at + insert.length)
+                apply(e)
+            },
+            onDone = { saveEdited(); isEditingDescription = false },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = with(androidx.compose.ui.platform.LocalDensity.current) { keyboardOverlapPx.toDp() })
+        )
+    }
+    } // Box
+
     if (sessionPendingDelete != null) {
         DeleteBranchSheet(
             descendantCount = descendantCount,
@@ -1030,36 +1120,6 @@ fun TimenoteDetailScreen(
                 isEditTagsSheetOpen = false
             },
             onDismiss = { isEditTagsSheetOpen = false }
-        )
-    }
-    if (isEditingDescription) {
-        DescriptionEditorSheet(
-            text = descriptionText,
-            onTextChange = { descriptionText = it },
-            otherTimenotes = allTimenotes.filter { it.id != timenote.id },
-            focusRequester = focusRequester,
-            enableHaptics = enableHaptics,
-            hasChanges = descriptionText.text != cleanDescription,
-            onDismiss = {
-                // Closed without choosing: keep what was typed
-                if (descriptionText.text != cleanDescription) {
-                    sessionRepository.updateTimenoteDescription(timenote.id, descriptionText.text)
-                    optimisticDescription = descriptionText.text
-                }
-                isEditingDescription = false
-            },
-            onCancel = {
-                isEditingDescription = false
-                descriptionText = TextFieldValue(
-                    text = cleanDescription,
-                    selection = TextRange(cleanDescription.length)
-                )
-            },
-            onSave = {
-                sessionRepository.updateTimenoteDescription(timenote.id, descriptionText.text)
-                optimisticDescription = descriptionText.text
-                isEditingDescription = false
-            }
         )
     }
 }
