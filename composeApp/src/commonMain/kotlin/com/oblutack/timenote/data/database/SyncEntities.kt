@@ -102,6 +102,9 @@ object FieldNames {
     const val RATING = "rating"
     const val REFLECTION = "reflection"
     const val ENERGY = "energy"
+
+    /** The corrected start, end and timeline of a session. Not in [NOTE_ALL]: only a corrected session has this stamp. */
+    const val TIMING = "timing"
     const val BUDGET_HOURS = "budgetHours"
     const val DEADLINE = "deadline"
     const val ARCHIVED = "archived"

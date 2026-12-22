@@ -44,7 +44,18 @@ data class SyncEvent(
     val label: String? = null         // quick label (NoteLabel name); only written when set, older apps ignore it
 )
 
-/** The recorded session. Immutable once the session has ended. */
+/**
+ * A session's times after the person corrected them (the end moved, a forgotten timer trimmed, a session split): the end of
+ * the session and its recorded timeline. It is versioned like every field, and when present it replaces the originally
+ * recorded session; the recording itself is never rewritten.
+ */
+@Serializable
+data class SyncTiming(
+    val createdAt: Long,
+    val session: SyncSession
+)
+
+/** The recorded session. Immutable once the session has ended, apart from a [SyncTiming] correction. */
 @Serializable
 data class SyncSession(
     val activeSeconds: Int,
@@ -81,7 +92,11 @@ data class SyncNoteFields(
     /** How energetic the person felt at the start (1 to 5). Unset in older files. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val energy: SyncField<Int?> = SyncField(null, 0L, "")
+    val energy: SyncField<Int?> = SyncField(null, 0L, ""),
+    /** The corrected times, when the person changed them. Unset (and not written) for a session that was never corrected. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val timing: SyncField<SyncTiming?> = SyncField(null, 0L, "")
 )
 
 @Serializable

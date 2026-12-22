@@ -2,6 +2,9 @@ package com.oblutack.timenote.data.repository
 
 import com.oblutack.timenote.core.TRASH_RETENTION_MS
 import com.oblutack.timenote.core.descendantIds
+import com.oblutack.timenote.core.newId
+import com.oblutack.timenote.feature_history.domain.retimeSession
+import com.oblutack.timenote.feature_history.domain.splitSession
 import com.oblutack.timenote.data.database.FieldNames
 import com.oblutack.timenote.data.database.FieldVersionEntity
 import com.oblutack.timenote.data.database.NoteConflictEntity
@@ -168,14 +171,45 @@ class SessionRepository(
     }
 
     fun saveTimenote(timenote: Timenote) {
+        write { insertWithStamps(timenote, now()) }
+    }
+
+    private suspend fun insertWithStamps(timenote: Timenote, time: Long) {
+        dao.insertTimenote(timenote.toEntity(updatedAt = time))
+        val fields = FieldNames.NOTE_ALL +
+            timenote.tags.map { FieldNames.tag(it.id) } +
+            timenote.voiceNotes.map { FieldNames.voice(it) } +
+            timenote.timelineEvents.filter { it.highlighted }.map { FieldNames.highlight(it.id) }
+        stamp(SyncKind.NOTE, timenote.id, time, fields)
+    }
+
+    /** Writes the corrected times of [changed] over the saved session and stamps the correction as one versioned field. */
+    private suspend fun applyTiming(before: Timenote, changed: Timenote, time: Long) {
+        dao.updateTimenoteTiming(
+            changed.id, changed.createdAt, changed.activeSeconds, changed.pauseSeconds, changed.duration,
+            Json.encodeToString(changed.timelineEvents), Json.encodeToString(changed.voiceNotes), time
+        )
+        stamp(SyncKind.NOTE, changed.id, time, listOf(FieldNames.TIMING), present = true)
+        stamp(SyncKind.NOTE, changed.id, time, (before.voiceNotes - changed.voiceNotes.toSet()).map { FieldNames.voice(it) }, present = false)
+    }
+
+    /** Moves the start and end of a saved session (see [retimeSession]); does nothing when the times make no sense. */
+    fun retimeTimenote(id: String, newStartMillis: Long, newEndMillis: Long) {
         write {
+            val note = getTimenoteById(id) ?: return@write
+            val changed = retimeSession(note, newStartMillis, newEndMillis) ?: return@write
+            applyTiming(note, changed, now())
+        }
+    }
+
+    /** Cuts a saved session in two (see [splitSession]); the second part is a new session. Does nothing when the cut is not possible. */
+    fun splitTimenote(id: String, atSeconds: Int) {
+        write {
+            val note = getTimenoteById(id) ?: return@write
+            val parts = splitSession(note, atSeconds, newId()) { newId() } ?: return@write
             val time = now()
-            dao.insertTimenote(timenote.toEntity(updatedAt = time))
-            val fields = FieldNames.NOTE_ALL +
-                timenote.tags.map { FieldNames.tag(it.id) } +
-                timenote.voiceNotes.map { FieldNames.voice(it) } +
-                timenote.timelineEvents.filter { it.highlighted }.map { FieldNames.highlight(it.id) }
-            stamp(SyncKind.NOTE, timenote.id, time, fields)
+            applyTiming(note, parts.first, time)
+            insertWithStamps(parts.second, time)
         }
     }
 

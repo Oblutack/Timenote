@@ -136,7 +136,8 @@ fun SyncNote.clampedTo(limit: Long): SyncNote = copy(
         intentionOutcome = fields.intentionOutcome.clamp(limit),
         rating = fields.rating.clamp(limit),
         reflection = fields.reflection.clamp(limit),
-        energy = fields.energy.clamp(limit)
+        energy = fields.energy.clamp(limit),
+        timing = fields.timing.clamp(limit)
     ),
     tags = tags.mapValues { it.value.clamp(limit) },
     voiceNotes = voiceNotes.mapValues { it.value.clamp(limit) },

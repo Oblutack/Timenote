@@ -80,6 +80,23 @@ fun TimenoteEntity.toSync(versions: List<FieldVersionEntity>, deviceId: String):
         highlights[id] = SyncSetEntry(false, v.updatedAt, v.deviceId)
     }
 
+    val sessionBlock = SyncSession(
+        activeSeconds = activeSeconds,
+        pauseSeconds = pauseSeconds,
+        events = domain.timelineEvents.map {
+            SyncEvent(
+                id = it.id,
+                title = it.title,
+                type = it.type.name,
+                offsetSeconds = parseDurationSeconds(it.timestamp),
+                color = it.color?.toRgbHex(),
+                audio = it.audioPath?.let(::audioFileName),
+                label = it.label?.name
+            )
+        }
+    )
+    val timingStamp = versions.firstOrNull { it.field == FieldNames.TIMING && it.present }
+
     return SyncNote(
         id = id,
         createdAt = createdAt,
@@ -96,26 +113,13 @@ fun TimenoteEntity.toSync(versions: List<FieldVersionEntity>, deviceId: String):
             intentionOutcome = stamps.field(FieldNames.INTENTION_OUTCOME, intentionOutcome),
             rating = stamps.field(FieldNames.RATING, rating),
             reflection = stamps.field(FieldNames.REFLECTION, reflection),
-            energy = stamps.field(FieldNames.ENERGY, energy)
+            energy = stamps.field(FieldNames.ENERGY, energy),
+            timing = timingStamp?.let { SyncField(SyncTiming(createdAt, sessionBlock), it.updatedAt, it.deviceId) } ?: SyncField(null, 0L, "")
         ),
         tags = tags,
         voiceNotes = voiceNotes,
         highlights = highlights,
-        session = SyncSession(
-            activeSeconds = activeSeconds,
-            pauseSeconds = pauseSeconds,
-            events = domain.timelineEvents.map {
-                SyncEvent(
-                    id = it.id,
-                    title = it.title,
-                    type = it.type.name,
-                    offsetSeconds = parseDurationSeconds(it.timestamp),
-                    color = it.color?.toRgbHex(),
-                    audio = it.audioPath?.let(::audioFileName),
-                    label = it.label?.name
-                )
-            }
-        )
+        session = sessionBlock
     )
 }
 
@@ -126,13 +130,16 @@ fun TimenoteEntity.toSync(versions: List<FieldVersionEntity>, deviceId: String):
 fun SyncNote.toEntity(tagLookup: (String) -> TimenoteFolder?): Pair<TimenoteEntity, List<FieldVersionEntity>> {
     val present = tags.filterValues { it.present }.keys.map { tagLookup(it) ?: TimenoteFolder(it, it, null, 0, Color.Gray) }
     val voice = voiceNotes.filterValues { it.present }.keys.toList()
-    val events = session.events.mapIndexed { index, e ->
+    val timing = fields.timing.value
+    val recorded = timing?.session ?: session
+    val endedAt = timing?.createdAt ?: createdAt
+    val events = recorded.events.mapIndexed { index, e ->
         TimelineEvent(
             id = e.id,
             title = e.title,
             timestamp = formatDuration(e.offsetSeconds),
             type = runCatching { EventType.valueOf(e.type) }.getOrDefault(EventType.NOTE),
-            isLastItem = index == session.events.lastIndex,
+            isLastItem = index == recorded.events.lastIndex,
             color = e.color?.let(::parseRgbHex),
             audioPath = e.audio,
             label = e.label?.let { name -> NoteLabel.entries.firstOrNull { it.name == name } },
@@ -157,6 +164,7 @@ fun SyncNote.toEntity(tagLookup: (String) -> TimenoteFolder?): Pair<TimenoteEnti
         fields.rating.let { add(FieldNames.RATING, it.t, it.d) }
         fields.reflection.let { add(FieldNames.REFLECTION, it.t, it.d) }
         fields.energy.let { add(FieldNames.ENERGY, it.t, it.d) }
+        if (timing != null) fields.timing.let { add(FieldNames.TIMING, it.t, it.d) }
         tags.forEach { (tagId, e) -> add(FieldNames.tag(tagId), e.t, e.d, e.present) }
         voiceNotes.forEach { (name, e) -> add(FieldNames.voice(name), e.t, e.d, e.present) }
         highlights.forEach { (eventId, e) -> add(FieldNames.highlight(eventId), e.t, e.d, e.present) }
@@ -170,10 +178,10 @@ fun SyncNote.toEntity(tagLookup: (String) -> TimenoteFolder?): Pair<TimenoteEnti
         description = fields.description.value,
         audioPath = null,
         voiceNotesJson = Json.encodeToString(voice),
-        duration = formatDuration(session.activeSeconds + session.pauseSeconds),
-        activeSeconds = session.activeSeconds,
-        pauseSeconds = session.pauseSeconds,
-        createdAt = createdAt,
+        duration = formatDuration(recorded.activeSeconds + recorded.pauseSeconds),
+        activeSeconds = recorded.activeSeconds,
+        pauseSeconds = recorded.pauseSeconds,
+        createdAt = endedAt,
         tagsJson = Json.encodeToString(present),
         timelineEventsJson = Json.encodeToString(events),
         parentTimenoteId = fields.parentId.value,

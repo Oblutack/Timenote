@@ -54,7 +54,8 @@ fun mergeNotes(a: SyncNote, b: SyncNote): SyncNote {
             intentionOutcome = newest(a.fields.intentionOutcome, b.fields.intentionOutcome),
             rating = newest(a.fields.rating, b.fields.rating),
             reflection = newest(a.fields.reflection, b.fields.reflection),
-            energy = newest(a.fields.energy, b.fields.energy)
+            energy = newest(a.fields.energy, b.fields.energy),
+            timing = newest(a.fields.timing, b.fields.timing)
         ),
         tags = mergeSet(a.tags, b.tags),
         voiceNotes = mergeSet(a.voiceNotes, b.voiceNotes),

@@ -171,6 +171,8 @@ fun TimenoteDetailScreen(
         }
     }
     var isMenuOpen by remember { mutableStateOf(false) }
+    var isAdjustOpen by remember { mutableStateOf(false) }
+    var isSplitOpen by remember { mutableStateOf(false) }
     val sharer = com.oblutack.timenote.core.LocalTextSharer.current
     val cardSharer = LocalCardSharer.current
     val cardStyle = CardStyle(
@@ -309,6 +311,14 @@ fun TimenoteDetailScreen(
                     TnMenuItem("Duplicate", onClick = {
                         isMenuOpen = false
                         viewModel.duplicateTimenote(timenote.id)?.let(onTimenoteClick)
+                    })
+                    TnMenuItem("Adjust times", onClick = {
+                        isMenuOpen = false
+                        isAdjustOpen = true
+                    })
+                    TnMenuItem("Split session", onClick = {
+                        isMenuOpen = false
+                        isSplitOpen = true
                     })
                     TnMenuDivider()
                     TnMenuItem("Delete", tone = TnMenuTone.Danger, onClick = {
@@ -966,6 +976,30 @@ fun TimenoteDetailScreen(
             onDeleteAll = { viewModel.confirmDelete(cascade = true); onBackClick() },
             onDeleteOnly = { viewModel.confirmDelete(cascade = false); onBackClick() },
             onCancel = { viewModel.cancelDelete() }
+        )
+    }
+
+    if (isAdjustOpen) {
+        AdjustTimesSheet(
+            session = timenote,
+            zone = TimeZone.currentSystemDefault(),
+            nowMillis = getCurrentTimeMillis(),
+            onSave = { start, end ->
+                sessionRepository.retimeTimenote(timenote.id, start, end)
+                isAdjustOpen = false
+            },
+            onDismiss = { isAdjustOpen = false }
+        )
+    }
+
+    if (isSplitOpen) {
+        SplitSessionSheet(
+            session = timenote,
+            onSplit = { at ->
+                sessionRepository.splitTimenote(timenote.id, at)
+                isSplitOpen = false
+            },
+            onDismiss = { isSplitOpen = false }
         )
     }
 
