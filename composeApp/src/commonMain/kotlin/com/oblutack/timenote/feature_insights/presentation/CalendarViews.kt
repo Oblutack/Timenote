@@ -1,5 +1,7 @@
 package com.oblutack.timenote.feature_insights.presentation
 
+import com.oblutack.timenote.ui.components.TnDropdownMenu
+import com.oblutack.timenote.ui.components.TnMenuItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,8 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -149,9 +149,9 @@ private fun FilterChip(label: String, active: Boolean, options: List<Pair<String
             Text(label, color = if (active) DefaultAccentColor else TextPrimary, fontSize = TnType.Body, maxLines = 1)
             Text("  \u25BE", color = TextSecondary, fontSize = TnType.Body)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = SurfaceDark) {
+        TnDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { (id, name) ->
-                DropdownMenuItem(text = { Text(name, color = TextPrimary) }, onClick = { open = false; onPick(id) })
+                TnMenuItem(name, onClick = { open = false; onPick(id) })
             }
         }
     }

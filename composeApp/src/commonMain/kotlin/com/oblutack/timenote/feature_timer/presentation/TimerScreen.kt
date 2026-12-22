@@ -1,4 +1,8 @@
 package com.oblutack.timenote.feature_timer.presentation
+import com.oblutack.timenote.ui.components.TnDropdownMenu
+import com.oblutack.timenote.ui.components.TnMenuDivider
+import com.oblutack.timenote.ui.components.TnMenuItem
+import com.oblutack.timenote.ui.components.TnMenuTone
 import com.oblutack.timenote.core.ShownItem
 import com.oblutack.timenote.core.shown
 
@@ -654,17 +658,12 @@ fun TimerScreen(
                                     }
                                 } else null
                             )
-                            DropdownMenu(expanded = menuFor == event.id, onDismissRequest = { menuFor = null }, containerColor = SurfaceDark) {
+                            TnDropdownMenu(expanded = menuFor == event.id, onDismissRequest = { menuFor = null }) {
                                 if (event.canEditWhileRunning()) {
-                                    DropdownMenuItem(
-                                        text = { Text("Edit", color = TextPrimary) },
-                                        onClick = { menuFor = null; viewModel.onAction(TimerAction.EditNote(event.id)) }
-                                    )
+                                    TnMenuItem("Edit", onClick = { menuFor = null; viewModel.onAction(TimerAction.EditNote(event.id)) })
+                                    TnMenuDivider()
                                 }
-                                DropdownMenuItem(
-                                    text = { Text("Delete", color = TnTheme.colors.danger) },
-                                    onClick = { menuFor = null; haptics.play(Beat.Tick); viewModel.onAction(TimerAction.DeleteWaypoint(event.id)) }
-                                )
+                                TnMenuItem("Delete", tone = TnMenuTone.Danger, onClick = { menuFor = null; haptics.play(Beat.Tick); viewModel.onAction(TimerAction.DeleteWaypoint(event.id)) })
                             }
                         }
                     }

@@ -1,4 +1,8 @@
 package com.oblutack.timenote.feature_history.presentation
+import com.oblutack.timenote.ui.components.TnDropdownMenu
+import com.oblutack.timenote.ui.components.TnMenuDivider
+import com.oblutack.timenote.ui.components.TnMenuItem
+import com.oblutack.timenote.ui.components.TnMenuTone
 import com.oblutack.timenote.core.ShownItem
 import com.oblutack.timenote.core.shown
 
@@ -277,37 +281,26 @@ fun TimenoteDetailScreen(
                 IconButton(onClick = { isMenuOpen = true }) {
                     Icon(Icons.Default.MoreVert, contentDescription = "More", tint = TextSecondary)
                 }
-                DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }, containerColor = SurfaceDark) {
-                    DropdownMenuItem(
-                        text = { Text("Share as text", color = TextPrimary) },
-                        onClick = {
-                            isMenuOpen = false
-                            sharer.share(timenote.title, sessionAsText(timenote, currentFolder?.name, header))
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Share as Markdown", color = TextPrimary) },
-                        onClick = {
-                            isMenuOpen = false
-                            sharer.share(timenote.title, sessionAsMarkdown(timenote, currentFolder?.name, header))
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Duplicate", color = TextPrimary) },
-                        onClick = {
-                            isMenuOpen = false
-                            viewModel.duplicateTimenote(timenote.id)?.let(onTimenoteClick)
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Delete", color = TnTheme.colors.danger) },
-                        onClick = {
-                            isMenuOpen = false
-                            viewModel.requestDelete(timenote)
-                            // With branches the screen first asks what should happen to them (below); otherwise it is done
-                            if (viewModel.sessionPendingDelete.value == null) onBackClick()
-                        }
-                    )
+                TnDropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
+                    TnMenuItem("Share as text", onClick = {
+                        isMenuOpen = false
+                        sharer.share(timenote.title, sessionAsText(timenote, currentFolder?.name, header))
+                    })
+                    TnMenuItem("Share as Markdown", onClick = {
+                        isMenuOpen = false
+                        sharer.share(timenote.title, sessionAsMarkdown(timenote, currentFolder?.name, header))
+                    })
+                    TnMenuItem("Duplicate", onClick = {
+                        isMenuOpen = false
+                        viewModel.duplicateTimenote(timenote.id)?.let(onTimenoteClick)
+                    })
+                    TnMenuDivider()
+                    TnMenuItem("Delete", tone = TnMenuTone.Danger, onClick = {
+                        isMenuOpen = false
+                        viewModel.requestDelete(timenote)
+                        // With branches the screen first asks what should happen to them (below); otherwise it is done
+                        if (viewModel.sessionPendingDelete.value == null) onBackClick()
+                    })
                 }
             }
         }

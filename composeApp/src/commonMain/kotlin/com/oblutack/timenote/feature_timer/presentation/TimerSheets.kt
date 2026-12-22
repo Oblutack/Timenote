@@ -1,4 +1,8 @@
 package com.oblutack.timenote.feature_timer.presentation
+import com.oblutack.timenote.ui.components.TnDropdownMenu
+import com.oblutack.timenote.ui.components.TnMenuDivider
+import com.oblutack.timenote.ui.components.TnMenuItem
+import com.oblutack.timenote.ui.components.TnMenuTone
 import com.oblutack.timenote.ui.haptics.rememberHaptics
 import com.oblutack.timenote.ui.haptics.Beat
 import com.oblutack.timenote.ui.theme.TnShape
@@ -222,15 +226,10 @@ fun SessionSummarySheet(
                         IconButton(onClick = { menuOpen = true }) {
                             Icon(Icons.Default.MoreVert, contentDescription = "More", tint = TextSecondary)
                         }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = SurfaceDark) {
-                            DropdownMenuItem(
-                                text = { Text("Keep going", color = TextPrimary) },
-                                onClick = { menuOpen = false; haptics.play(Beat.Tick); onAction(TimerAction.KeepGoing) }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Discard session", color = TnTheme.colors.danger) },
-                                onClick = { menuOpen = false; confirmDiscard = true }
-                            )
+                        TnDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            TnMenuItem("Keep going", onClick = { menuOpen = false; haptics.play(Beat.Tick); onAction(TimerAction.KeepGoing) })
+                            TnMenuDivider()
+                            TnMenuItem("Discard session", tone = TnMenuTone.Danger, onClick = { menuOpen = false; confirmDiscard = true })
                         }
                     }
                 }

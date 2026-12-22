@@ -1,5 +1,8 @@
 package com.oblutack.timenote.feature_timer.presentation
 
+import com.oblutack.timenote.ui.components.TnDropdownMenu
+import com.oblutack.timenote.ui.components.TnMenuItem
+import com.oblutack.timenote.ui.components.TnMenuTone
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,8 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -88,20 +89,18 @@ fun SessionChips(state: TimerState, onAction: (TimerAction) -> Unit) {
                     maxLines = 1
                 )
             }
-            DropdownMenu(expanded = folderMenuOpen, onDismissRequest = { folderMenuOpen = false }, containerColor = SurfaceDark) {
-                DropdownMenuItem(
-                    text = { Text("No folder", color = TextSecondary) },
+            TnDropdownMenu(expanded = folderMenuOpen, onDismissRequest = { folderMenuOpen = false }) {
+                TnMenuItem(
+                    "No folder",
+                    tone = TnMenuTone.Quiet,
+                    selected = state.selectedFolder == null,
                     onClick = { onAction(TimerAction.SelectFolder(null)); folderMenuOpen = false }
                 )
                 state.availableFolders.forEach { f ->
-                    DropdownMenuItem(
-                        text = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(modifier = Modifier.size(8.dp).background(f.color, CircleShape))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(f.name, color = TextPrimary)
-                            }
-                        },
+                    TnMenuItem(
+                        f.name,
+                        dotColor = f.color,
+                        selected = state.selectedFolder?.id == f.id,
                         onClick = {
                             // the action toggles when the same folder is tapped again; "pick" must not clear it
                             if (state.selectedFolder?.id != f.id) onAction(TimerAction.SelectFolder(f))
