@@ -50,6 +50,11 @@ class SettingsViewModel(private val settingsRepository: SettingsRepository) : Vi
     val breakSuggestions = settingsRepository.breakSuggestionsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
+    val appLock = settingsRepository.appLockFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    fun setAppLock(enabled: Boolean) { viewModelScope.launch { settingsRepository.setAppLock(enabled) } }
+
     fun setBreakCoach(enabled: Boolean) { viewModelScope.launch { settingsRepository.setBreakCoach(enabled) } }
 
     fun setBreakSuggestions(enabled: Boolean) { viewModelScope.launch { settingsRepository.setBreakSuggestions(enabled) } }

@@ -11,7 +11,14 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
+import com.oblutack.timenote.core.LocalAppLocker
+import com.oblutack.timenote.core.relockDue
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
@@ -23,7 +30,7 @@ import com.oblutack.timenote.backup.EXTRA_OPEN_ROUTE
 import com.oblutack.timenote.core.LocalPermissionAsker
 import com.oblutack.timenote.core.PermissionAsker
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     // A screen a tapped notification asked for; the app opens it once and clears this
     private var launchRoute by mutableStateOf<String?>(null)
@@ -32,6 +39,30 @@ class MainActivity : ComponentActivity() {
     private var sharedText by mutableStateOf<String?>(null)
 
     private val platformTheme by lazy { AndroidPlatformTheme(this) }
+
+    // App lock: whether it is on (null until the setting is read), whether the person has unlocked, and when the app was left
+    private var lockEnabled by mutableStateOf<Boolean?>(null)
+    private var unlocked by mutableStateOf(false)
+    private var leftAtMillis: Long? = null
+    private var unlockPromptKey by mutableStateOf(0)
+
+    // whoever just proved who they are (also when turning the lock on in Settings) is not asked again at once
+    private val appLocker by lazy { AndroidAppLocker(this, onAuthenticated = { unlocked = true }) }
+
+    private fun requestUnlock() {
+        appLocker.authenticate("Unlock Timenote") { }
+    }
+
+    /** The recents screen must not show the app's contents while the lock is on. */
+    private fun hideFromRecents(hide: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(!hide)
+        } else if (hide) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
 
     /** Desk mode: the screen stays awake, turns to landscape and is dimmed; closing it puts everything back. */
     private val screenController = object : ScreenController {
@@ -95,26 +126,63 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (unlocked && relockDue(leftAtMillis, System.currentTimeMillis())) unlocked = false
+        if (!unlocked) unlockPromptKey++
+
         // Coming to the foreground: sync, unless sync is off or it just happened
         (application as? TimenoteApplication)?.container?.syncManager?.onAppForeground()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        leftAtMillis = System.currentTimeMillis()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_UNLOCKED, unlocked)
+        leftAtMillis?.let { outState.putLong(STATE_LEFT_AT, it) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         val container = (application as TimenoteApplication).container
+        if (savedInstanceState != null) {
+            // turned or recreated: a person who unlocked a moment ago is not asked again
+            unlocked = savedInstanceState.getBoolean(STATE_UNLOCKED, false)
+            leftAtMillis = if (savedInstanceState.containsKey(STATE_LEFT_AT)) savedInstanceState.getLong(STATE_LEFT_AT) else null
+        }
+        lifecycleScope.launch {
+            container.settingsRepository.appLockFlow.collect { on ->
+                if (on && !appLocker.isAvailable()) {
+                    // the phone's screen lock was taken away: never lock the person out of their own notes
+                    container.settingsRepository.setAppLock(false)
+                } else {
+                    lockEnabled = on
+                    hideFromRecents(on)
+                }
+            }
+        }
         launchRoute = intent?.getStringExtra(EXTRA_OPEN_ROUTE)
         // only the first time: after a recreation the same intent comes back and must not be shared twice
         if (savedInstanceState == null) sharedText = sharedTextOf(intent)
         setContent {
-            CompositionLocalProvider(LocalPermissionAsker provides permissionAsker, LocalTextSharer provides textSharer, LocalScreenController provides screenController) {
-                App(
+            CompositionLocalProvider(LocalPermissionAsker provides permissionAsker, LocalTextSharer provides textSharer, LocalScreenController provides screenController, LocalAppLocker provides appLocker) {
+                val enabled = lockEnabled
+                if (enabled == null) {
+                    // the lock setting is being read: nothing of the app is shown yet
+                    Box(Modifier.fillMaxSize())
+                } else App(
                     container,
                     launchRoute = launchRoute,
                     onLaunchRouteHandled = { launchRoute = null },
                     sharedText = sharedText,
                     onSharedTextHandled = { sharedText = null },
-                    platformTheme = platformTheme
+                    platformTheme = platformTheme,
+                    locked = enabled && !unlocked,
+                    unlockPromptKey = unlockPromptKey,
+                    onUnlock = ::requestUnlock
                 )
             }
         }
@@ -134,6 +202,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val STATE_UNLOCKED = "unlocked"
+        const val STATE_LEFT_AT = "left_at"
+
         /** The screen brightness in Desk mode, 0 (darkest) to 1. */
         const val DESK_MODE_BRIGHTNESS = 0.2f
     }

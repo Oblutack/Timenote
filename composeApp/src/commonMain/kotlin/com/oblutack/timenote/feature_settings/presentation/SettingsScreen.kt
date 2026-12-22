@@ -227,6 +227,45 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        // --- APP LOCK ---
+        val appLock by viewModel.appLock.collectAsState()
+        val locker = com.oblutack.timenote.core.LocalAppLocker.current
+        var lockNotice by remember { mutableStateOf<String?>(null) }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(TnShape.Card)
+                .background(SurfaceDark)
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+                Text("App lock", color = TextPrimary, fontSize = TnType.BodyLarge)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    lockNotice ?: "Opening Timenote asks for your fingerprint, face or screen lock, after the app was out of sight for a minute. A running session keeps running.",
+                    color = if (lockNotice != null) TnTheme.colors.danger else TextSecondary,
+                    fontSize = TnType.Caption
+                )
+            }
+            Switch(
+                checked = appLock,
+                onCheckedChange = { want ->
+                    lockNotice = null
+                    if (want && !locker.isAvailable()) {
+                        lockNotice = "Set a screen lock (PIN, pattern, fingerprint or face) on your phone first."
+                    } else {
+                        // turning it on or off needs the phone's own unlock, so a borrowed open phone cannot change it
+                        locker.authenticate(if (want) "Turn on App lock" else "Turn off App lock") { ok -> if (ok) viewModel.setAppLock(want) }
+                    }
+                },
+                colors = SwitchDefaults.colors(checkedThumbColor = TnTheme.colors.onAccent, checkedTrackColor = DefaultAccentColor)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
         // --- BREAK COACH ---
         val breakCoach by viewModel.breakCoach.collectAsState()
         val breakSuggestions by viewModel.breakSuggestions.collectAsState()

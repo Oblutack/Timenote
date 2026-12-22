@@ -23,6 +23,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     private val ENABLE_HAPTICS = booleanPreferencesKey("enable_haptics")
     private val SESSION_ON_LOCK_SCREEN = booleanPreferencesKey("session_on_lock_screen")
     private val BREAK_COACH = booleanPreferencesKey("break_coach")
+    private val APP_LOCK = booleanPreferencesKey("app_lock")
     private val BREAK_SUGGESTIONS = booleanPreferencesKey("break_suggestions")
     private val SILENCE_DURING_SESSIONS = booleanPreferencesKey("silence_during_sessions")
     private val DND_SET_BY_SESSION = booleanPreferencesKey("dnd_set_by_session")
@@ -276,6 +277,12 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     /** One short suggestion on the break screen (on by default; only matters while the break coach is on). */
     val breakSuggestionsFlow: Flow<Boolean>
         get() = dataStore.data.catch { emit(emptyPreferences()) }.map { it[BREAK_SUGGESTIONS] ?: true }
+
+    /** App lock: the app asks for the phone's fingerprint, face or screen lock to open (off by default). */
+    val appLockFlow: Flow<Boolean>
+        get() = dataStore.data.catch { emit(emptyPreferences()) }.map { it[APP_LOCK] ?: false }
+
+    suspend fun setAppLock(enabled: Boolean) { dataStore.edit { it[APP_LOCK] = enabled } }
 
     suspend fun setBreakCoach(enabled: Boolean) { dataStore.edit { it[BREAK_COACH] = enabled } }
 

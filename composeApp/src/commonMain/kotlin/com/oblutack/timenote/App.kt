@@ -70,7 +70,11 @@ fun App(
     /** Text or a link another app shared into Timenote (null when nothing was). */
     sharedText: String? = null,
     onSharedTextHandled: () -> Unit = {},
-    platformTheme: PlatformTheme = NoPlatformTheme
+    platformTheme: PlatformTheme = NoPlatformTheme,
+    /** App lock: while true the lock screen is shown instead of the app; [unlockPromptKey] changes each time it should ask. */
+    locked: Boolean = false,
+    unlockPromptKey: Int = 0,
+    onUnlock: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     CompositionLocalProvider(
@@ -78,7 +82,11 @@ fun App(
         LocalSnackbarHost provides snackbarHostState,
         LocalPlatformTheme provides platformTheme
     ) {
-        AppContent(launchRoute, onLaunchRouteHandled, sharedText, onSharedTextHandled)
+        if (locked) {
+            TimenoteTheme(rememberTnColors()) { com.oblutack.timenote.core.LockScreen(unlockPromptKey, onUnlock) }
+        } else {
+            AppContent(launchRoute, onLaunchRouteHandled, sharedText, onSharedTextHandled)
+        }
     }
 }
 
