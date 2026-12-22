@@ -4,6 +4,7 @@ import com.oblutack.timenote.core.SessionSilencer
 import com.oblutack.timenote.core.DoNotDisturb
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.oblutack.timenote.data.repository.GoalRepository
+import com.oblutack.timenote.data.repository.InboxRepository
 import com.oblutack.timenote.data.repository.TemplateRepository
 import com.oblutack.timenote.data.repository.SessionRepository
 import com.oblutack.timenote.data.repository.SettingsRepository
@@ -32,6 +33,8 @@ class AppContainer(
     val goalRepository: GoalRepository,
     /** The person's session templates (kept on this device). */
     val templateRepository: TemplateRepository,
+    /** The person's Inbox of quick notes (kept on this device). */
+    val inboxRepository: InboxRepository,
     val timerServiceManager: TimerServiceManager,
     val audioRecorder: AudioRecorder,
     val audioPlayer: AudioPlayer,

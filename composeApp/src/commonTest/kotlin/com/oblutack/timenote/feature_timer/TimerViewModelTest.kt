@@ -1628,6 +1628,26 @@ class TimerViewModelTest {
         }
     }
 
+    @Test fun anInboxNoteCanStartASessionAsItsFirstNote() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.StartWithNote("call Sam"))
+            assertTrue(state.isRunning)
+            assertEquals(listOf("Note: call Sam"), state.timelineEvents.filter { it.type == com.oblutack.timenote.feature_timer.domain.EventType.NOTE }.map { it.title })
+            vm.onAction(TimerAction.StartWithNote("ignored"))
+            assertEquals(1, state.timelineEvents.count { it.type == com.oblutack.timenote.feature_timer.domain.EventType.NOTE }, "a running session is not restarted")
+        }
+    }
+
+    @Test fun anInboxNoteIsAddedToTheRunningSessionOnly() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.AddNoteText("too early"))
+            assertTrue(state.timelineEvents.none { it.title.contains("too early") })
+            vm.onAction(TimerAction.Start)
+            vm.onAction(TimerAction.AddNoteText("  buy milk "))
+            assertTrue(state.timelineEvents.any { it.title == "Note: buy milk" })
+        }
+    }
+
     @Test fun startContinuationStartsTheTimerInOneStep() = runAppTest {
         timerTest {
             savedSession()

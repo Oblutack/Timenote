@@ -11,6 +11,7 @@ import androidx.room.Room
 import com.oblutack.timenote.data.database.ALL_MIGRATIONS
 import com.oblutack.timenote.data.database.AppDatabase
 import com.oblutack.timenote.data.repository.GoalRepository
+import com.oblutack.timenote.data.repository.InboxRepository
 import com.oblutack.timenote.data.repository.TemplateRepository
 import com.oblutack.timenote.data.database.DATABASE_VERSION
 import com.oblutack.timenote.data.database.instantiateDatabase
@@ -97,6 +98,7 @@ class TimenoteApplication : Application() {
             settingsRepository = settingsRepository,
             goalRepository = GoalRepository(database.goalDao()),
             templateRepository = TemplateRepository(database.templateDao()),
+            inboxRepository = InboxRepository(database.inboxDao(), now = { System.currentTimeMillis() }),
             timerServiceManager = AndroidTimerServiceManager(this),
             doNotDisturb = AndroidDoNotDisturb(this),
             audioRecorder = AndroidAudioRecorder(this),

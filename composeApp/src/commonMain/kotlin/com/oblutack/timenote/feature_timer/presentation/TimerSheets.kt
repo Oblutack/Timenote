@@ -628,7 +628,7 @@ fun ManageTagsSheet(
 /** Text or a link shared from another app while no session runs. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SharedStartSheet(text: String, onStart: () -> Unit, onDismiss: () -> Unit) {
+fun SharedStartSheet(text: String, onStart: () -> Unit, onInbox: () -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceDark) {
         Column(modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 48.dp)) {
             Text("Start a session with this?", color = TextPrimary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -649,6 +649,8 @@ fun SharedStartSheet(text: String, onStart: () -> Unit, onDismiss: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = DefaultAccentColor, contentColor = TnTheme.colors.onAccent)
             ) { Text("Start session") }
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(onClick = onInbox, modifier = Modifier.fillMaxWidth()) { Text("Save to Inbox for later", color = TextPrimary) }
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Cancel", color = TextPrimary) }
         }

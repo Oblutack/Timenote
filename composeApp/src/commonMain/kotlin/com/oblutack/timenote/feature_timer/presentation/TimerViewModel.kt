@@ -414,6 +414,8 @@ class TimerViewModel(
             is TimerAction.AskStillWorking -> askStillWorking()
             is TimerAction.ReceiveShared -> receiveShared(action.text)
             is TimerAction.StartWithShared -> startWithShared()
+            is TimerAction.StartWithNote -> startWithText(action.text)
+            is TimerAction.AddNoteText -> addNoteFromNotification(action.text)
             is TimerAction.DismissShared -> _state.update { it.copy(sharedStart = null) }
             is TimerAction.StillWorkingKeepGoing -> stillWorkingKeepGoing()
             is TimerAction.StillWorkingEndNow -> { _state.update { it.copy(stillWorking = null) }; endTimer(forceSave = false) }
@@ -948,7 +950,11 @@ class TimerViewModel(
     private fun startWithShared() {
         val text = _state.value.sharedStart ?: return
         _state.update { it.copy(sharedStart = null) }
-        if (_state.value.isRunning || _state.value.summary != null) return
+        startWithText(text)
+    }
+
+    private fun startWithText(text: String) {
+        if (_state.value.isRunning || _state.value.isPaused || _state.value.summary != null) return
         startTimer()
         if (_state.value.isRunning) {
             addEventToTimeline("Note: $text", EventType.NOTE, Palette.Blue)
@@ -1252,6 +1258,10 @@ sealed class TimerAction {
     data object EndFromNotification : TimerAction()
     data class UpdateSessionTitle(val text: String) : TimerAction()
     data object OpenAddNoteDialog : TimerAction()
+    /** Starts a session with [text] as its first note (an Inbox note used). */
+    data class StartWithNote(val text: String) : TimerAction()
+    /** Adds [text] to the running session as a note at this moment (an Inbox note used). */
+    data class AddNoteText(val text: String) : TimerAction()
     data object CloseAddNoteDialog : TimerAction()
     data object DismissAddNoteDialog : TimerAction()
     data class UpdateDialogNoteText(val text: String) : TimerAction()

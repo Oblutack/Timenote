@@ -475,6 +475,12 @@ fun TimerScreen(
         val templateRepository = LocalAppContainer.current.templateRepository
         val templates by templateRepository.templates.collectAsState(emptyList())
         val templateScope = rememberCoroutineScope()
+        val container = LocalAppContainer.current
+        val inboxRepository = container.inboxRepository
+        val inboxItems by inboxRepository.items.collectAsState(emptyList())
+        var inboxOpen by remember { mutableStateOf(false) }
+        var inboxAddOpen by remember { mutableStateOf(false) }
+        val showInbox = shown(ShownItem.TimerInbox)
         var editingTemplate by remember { mutableStateOf<com.oblutack.timenote.feature_timer.domain.SessionTemplate?>(null) }
         var savingTemplate by remember { mutableStateOf(false) }
         val formHasContent = state.sessionTitle.isNotBlank() || state.selectedFolder != null || state.selectedCategories.isNotEmpty()
@@ -482,13 +488,21 @@ fun TimerScreen(
         val templateChips = if (showTemplates && state.continuesId == null) templates else emptyList()
         val continueChips = if (showContinue && state.continuesId == null) state.continueChips else emptyList()
         val saveChip = showTemplates && state.continuesId == null && canSaveTemplate
-        if (isIdle && (templateChips.isNotEmpty() || continueChips.isNotEmpty() || saveChip)) {
+        val inboxChip = showInbox && inboxItems.isNotEmpty()
+        if (isIdle && (templateChips.isNotEmpty() || continueChips.isNotEmpty() || saveChip || inboxChip)) {
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (inboxChip) {
+                    Text(
+                        "Inbox \u00B7 ${inboxItems.size}",
+                        color = TextPrimary, fontSize = TnType.Caption, fontWeight = FontWeight.Medium, maxLines = 1,
+                        modifier = Modifier.clip(TnShape.Pill).background(SurfaceDark).clickable(role = Role.Button) { inboxOpen = true }.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
                 TemplateChips(templateChips, onApply = { viewModel.onAction(TimerAction.ApplyTemplate(it)) }, onEdit = { editingTemplate = it })
                 continueChips.forEach { chip ->
                     Row(
@@ -543,6 +557,33 @@ fun TimerScreen(
                 onDismiss = { savingTemplate = false }
             )
         }
+        if (inboxAddOpen) {
+            InboxAddSheet(
+                onSave = { text -> templateScope.launch { inboxRepository.add(text) }; inboxAddOpen = false },
+                onDismiss = { inboxAddOpen = false }
+            )
+        }
+        if (inboxOpen) {
+            val recent = com.oblutack.timenote.feature_timer.domain.attachTargets(container.sessionRepository.timenotes.value)
+            InboxSheet(
+                items = inboxItems,
+                isRunning = state.isRunning,
+                recentSessions = recent,
+                onUse = { item ->
+                    if (state.isRunning) viewModel.onAction(TimerAction.AddNoteText(item.text))
+                    else permissions.notifications { viewModel.onAction(TimerAction.StartWithNote(item.text)) }
+                    templateScope.launch { inboxRepository.delete(item.id) }
+                    inboxOpen = false
+                },
+                onAttach = { item, session ->
+                    container.sessionRepository.updateTimenoteDescription(session.id, com.oblutack.timenote.feature_timer.domain.descriptionWithNote(session.description, item.text))
+                    templateScope.launch { inboxRepository.delete(item.id) }
+                    inboxOpen = false
+                },
+                onDelete = { item -> templateScope.launch { inboxRepository.delete(item.id) } },
+                onDismiss = { inboxOpen = false }
+            )
+        }
         editingTemplate?.let { t ->
             TemplateDialog(
                 existing = t, suggestedName = t.name,
@@ -567,7 +608,7 @@ fun TimerScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
-                    onClick = { viewModel.onAction(TimerAction.OpenAddNoteDialog) },
+                    onClick = { if (state.isRunning) viewModel.onAction(TimerAction.OpenAddNoteDialog) else inboxAddOpen = true },
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = TextSecondary
                     ),
@@ -575,6 +616,16 @@ fun TimerScreen(
                     contentPadding = capturePadding
                 ) {
                     Text(if (compactCapture) "+ Note" else "+ Add Note", maxLines = 1)
+                }
+
+                // Notes waiting in the Inbox can be added to the session that runs now
+                if (state.isRunning && showInbox && inboxItems.isNotEmpty()) {
+                    OutlinedButton(
+                        onClick = { inboxOpen = true },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = TextSecondary),
+                        border = BorderStroke(1.dp, TextSecondary.copy(alpha = 0.5f)),
+                        contentPadding = capturePadding
+                    ) { Text("Inbox \u00B7 ${inboxItems.size}", maxLines = 1) }
                 }
 
                 // A call, a colleague: noted at this moment, one tap, the clock keeps running
@@ -770,10 +821,16 @@ fun TimerScreen(
         }
     }
 
+    val shareScope = rememberCoroutineScope()
+    val shareInbox = LocalAppContainer.current.inboxRepository
     state.sharedStart?.let { shared ->
         SharedStartSheet(
             text = shared,
             onStart = { permissions.notifications { viewModel.onAction(TimerAction.StartWithShared) } },
+            onInbox = {
+                shareScope.launch { shareInbox.add(shared) }
+                viewModel.onAction(TimerAction.DismissShared)
+            },
             onDismiss = { viewModel.onAction(TimerAction.DismissShared) }
         )
     }
