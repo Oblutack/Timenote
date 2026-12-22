@@ -1,8 +1,5 @@
 package com.oblutack.timenote.ui.theme
 
-import timenote.composeapp.generated.resources.jetbrainsmono_regular
-import timenote.composeapp.generated.resources.jetbrainsmono_light
-import timenote.composeapp.generated.resources.jetbrainsmono_bold
 import timenote.composeapp.generated.resources.Res
 import org.jetbrains.compose.resources.Font
 import androidx.compose.ui.text.font.FontWeight
@@ -102,14 +99,14 @@ val LightTnColors = TnColors(
 
 val LocalTnColors = staticCompositionLocalOf { DarkTnColors }
 
-/** The face for every time value: all digits are equally wide, so a running clock never shakes. */
-val LocalTnMono = staticCompositionLocalOf<FontFamily> { FontFamily.Monospace }
+/** The face for every time value: the phone's own font, as in 1.1 (its digits are all equally wide, so a running clock does not shake). */
+val LocalTnMono = staticCompositionLocalOf<FontFamily> { FontFamily.Default }
 
 object TnTheme {
     val colors: TnColors
         @Composable @ReadOnlyComposable get() = LocalTnColors.current
 
-    /** Time values (clocks, durations, timestamps). Titles and other text keep the system font. */
+    /** Time values (clocks, durations, timestamps): the system font, like the titles. */
     val mono: FontFamily
         @Composable @ReadOnlyComposable get() = LocalTnMono.current
 }
@@ -170,15 +167,8 @@ private fun TnColors.toMaterial(): ColorScheme =
     )
 
 @Composable
-private fun rememberMonoFamily(): FontFamily = FontFamily(
-    Font(Res.font.jetbrainsmono_light, FontWeight.Light),
-    Font(Res.font.jetbrainsmono_regular, FontWeight.Normal),
-    Font(Res.font.jetbrainsmono_bold, FontWeight.Bold)
-)
-
-@Composable
 fun TimenoteTheme(colors: TnColors = DarkTnColors, content: @Composable () -> Unit) {
-    androidx.compose.runtime.CompositionLocalProvider(LocalTnColors provides colors, LocalTnMono provides rememberMonoFamily()) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalTnColors provides colors, LocalTnMono provides FontFamily.Default) {
         MaterialTheme(colorScheme = colors.toMaterial(), content = content)
     }
 }
