@@ -49,7 +49,11 @@ fun mergeNotes(a: SyncNote, b: SyncNote): SyncNote {
             deletedAt = newest(a.fields.deletedAt, b.fields.deletedAt),
             parentId = newest(a.fields.parentId, b.fields.parentId),
             parentWaypointId = newest(a.fields.parentWaypointId, b.fields.parentWaypointId),
-            continuesId = newest(a.fields.continuesId, b.fields.continuesId)
+            continuesId = newest(a.fields.continuesId, b.fields.continuesId),
+            intention = newest(a.fields.intention, b.fields.intention),
+            intentionOutcome = newest(a.fields.intentionOutcome, b.fields.intentionOutcome),
+            rating = newest(a.fields.rating, b.fields.rating),
+            reflection = newest(a.fields.reflection, b.fields.reflection)
         ),
         tags = mergeSet(a.tags, b.tags),
         voiceNotes = mergeSet(a.voiceNotes, b.voiceNotes),

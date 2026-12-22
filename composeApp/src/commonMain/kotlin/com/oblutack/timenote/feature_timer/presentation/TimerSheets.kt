@@ -267,6 +267,20 @@ fun SessionSummarySheet(
                 )
                 Spacer(modifier = Modifier.height(24.dp))
 
+                // How it went: the intention (if one was set) and whether it happened, a rating, one line. All optional.
+                com.oblutack.timenote.feature_history.presentation.ReviewFields(
+                    intention = state.intention,
+                    editableIntention = false,
+                    onIntentionChange = {},
+                    outcome = state.reviewOutcome,
+                    onOutcome = { onAction(TimerAction.SetReviewOutcome(it)) },
+                    rating = state.reviewRating,
+                    onRating = { onAction(TimerAction.SetReviewRating(it)) },
+                    reflection = state.reviewReflection,
+                    onReflection = { onAction(TimerAction.UpdateReviewReflection(it)) }
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+
                 // --- NEW: FOLDER SELECTION ---
                 if (state.availableFolders.isNotEmpty()) {
                     Text("Select a folder (Optional):", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)

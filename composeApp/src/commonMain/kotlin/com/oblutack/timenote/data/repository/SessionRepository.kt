@@ -14,6 +14,9 @@ import com.oblutack.timenote.data.database.toDomain
 import com.oblutack.timenote.data.database.toEntity
 import com.oblutack.timenote.feature_history.domain.ProjectFolder
 import com.oblutack.timenote.feature_history.domain.Timenote
+import com.oblutack.timenote.feature_history.domain.IntentionOutcome
+import com.oblutack.timenote.feature_history.domain.MAX_RATING
+import com.oblutack.timenote.feature_history.domain.orNullIfBlank
 import com.oblutack.timenote.feature_history.domain.TimenoteFolder
 import com.oblutack.timenote.feature_history.domain.mockFolders
 import com.oblutack.timenote.getCurrentTimeMillis
@@ -227,6 +230,26 @@ class SessionRepository(
             val time = now()
             dao.updateTimenoteDescription(timenoteId, newDescription, time)
             stamp(SyncKind.NOTE, timenoteId, time, listOf(FieldNames.DESCRIPTION))
+        }
+    }
+
+    /** Sets what a session says about itself afterwards; blank text is stored as nothing. Only the fields that changed are stamped. */
+    fun updateTimenoteReview(timenoteId: String, intention: String?, outcome: IntentionOutcome?, rating: Int?, reflection: String?) {
+        write {
+            val time = now()
+            val before = getTimenoteById(timenoteId) ?: return@write
+            val newIntention = intention.orNullIfBlank()
+            val newOutcome = outcome.takeIf { newIntention != null }
+            val newRating = rating?.takeIf { it in 1..MAX_RATING }
+            val newReflection = reflection.orNullIfBlank()
+            dao.updateTimenoteReview(timenoteId, newIntention, newOutcome?.name, newRating, newReflection, time)
+            val changed = buildList {
+                if (before.intention != newIntention) add(FieldNames.INTENTION)
+                if (before.intentionOutcome != newOutcome) add(FieldNames.INTENTION_OUTCOME)
+                if (before.rating != newRating) add(FieldNames.RATING)
+                if (before.reflection != newReflection) add(FieldNames.REFLECTION)
+            }
+            if (changed.isNotEmpty()) stamp(SyncKind.NOTE, timenoteId, time, changed)
         }
     }
 

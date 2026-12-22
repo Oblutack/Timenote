@@ -174,6 +174,33 @@ class SyncMapperTest {
         assertNull(back.fields.continuesId.value)
     }
 
+    @Test fun theReviewOfASessionTravelsThroughTheSyncFile() {
+        val note = fullNote().copy(
+            intention = "Finish ch 3", intentionOutcome = com.oblutack.timenote.feature_history.domain.IntentionOutcome.PARTLY,
+            rating = 4, reflection = "Slow start"
+        )
+        val sync = stamped(note).toSync(emptyList(), "dev")
+        assertEquals("Finish ch 3", sync.fields.intention.value)
+        assertEquals("PARTLY", sync.fields.intentionOutcome.value)
+        assertEquals(4, sync.fields.rating.value)
+        val back = sync.toEntity(lookup).first.toDomain()
+        assertEquals(note.intention, back.intention)
+        assertEquals(note.intentionOutcome, back.intentionOutcome)
+        assertEquals(4, back.rating)
+        assertEquals("Slow start", back.reflection)
+    }
+
+    @Test fun aSyncFileWithoutAReviewIsUnchangedAndStillReads() {
+        val sync = stamped(fullNote()).toSync(emptyList(), "dev")
+        val unset = sync.fields.copy(
+            intention = com.oblutack.timenote.sync.SyncField(null, 0L, ""), intentionOutcome = com.oblutack.timenote.sync.SyncField(null, 0L, ""),
+            rating = com.oblutack.timenote.sync.SyncField(null, 0L, ""), reflection = com.oblutack.timenote.sync.SyncField(null, 0L, "")
+        )
+        val text = com.oblutack.timenote.sync.SyncJson.encodeToString(sync.copy(fields = unset))
+        assertTrue("intention" !in text && "rating" !in text && "reflection" !in text, "unset review fields add nothing to the file")
+        assertNull(com.oblutack.timenote.sync.SyncJson.decodeFromString<com.oblutack.timenote.sync.SyncNote>(text).fields.rating.value)
+    }
+
     @Test fun foldersRoundTripIncludingTrashAndPin() {
         val folder = FolderEntity("f1", "Writing", "novel", Color(0xFF4CAF50).value.toLong(), 1_000, true, false, null, 5_000)
         val trashed = FolderEntity("f2", "Old", null, Color(0xFFFF9800).value.toLong(), 900, false, true, 8_000, 8_000)

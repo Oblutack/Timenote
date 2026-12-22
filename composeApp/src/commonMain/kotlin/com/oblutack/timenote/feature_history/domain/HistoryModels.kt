@@ -62,7 +62,12 @@ data class Timenote(
     val isDeleted: Boolean = false,
     val deletedAt: Long? = null,
     /** The earlier session this one continues, if any. */
-    val continuesId: String? = null
+    val continuesId: String? = null,
+    /** What the session set out to do, whether it did, how it went (1 to 5) and one line about it. */
+    val intention: String? = null,
+    val intentionOutcome: IntentionOutcome? = null,
+    val rating: Int? = null,
+    val reflection: String? = null
 )
 
 val mockFolders = listOf(

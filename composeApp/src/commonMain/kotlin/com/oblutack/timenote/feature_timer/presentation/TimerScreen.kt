@@ -208,6 +208,18 @@ fun TimerScreen(
         // The clock and what belongs under it. Shared by the ring layout and the plain layout used for large text.
         val clockColumn: @Composable (Modifier) -> Unit = { clockModifier ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // An invisible twin of the "SESSION" line below balances it, so the clock stays in the middle of the ring
+                if (!isIdle) {
+                    Text(
+                        text = "SESSION ${state.displayTime}",
+                        fontFamily = TnTheme.mono,
+                        fontSize = TnType.Caption,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.sp,
+                        maxLines = 1,
+                        modifier = Modifier.alpha(0f)
+                    )
+                }
                 if (isIdle) {
                     Text(
                         text = "Ready",
@@ -229,17 +241,20 @@ fun TimerScreen(
                         modifier = clockModifier
                     )
                 }
-                // On a break the session clock stays visible, smaller (it is frozen while paused)
-                Text(
-                    text = "SESSION ${state.displayTime}",
-                    fontFamily = TnTheme.mono,
-                    color = TextSecondary,
-                    fontSize = TnType.Caption,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 1.sp,
-                    maxLines = 1,
-                    modifier = Modifier.alpha(pauseAlpha)
-                )
+                // On a break the session clock stays visible, smaller (it is frozen while paused).
+                // Not while idle: its reserved line would push "Ready" above the middle of the ring.
+                if (!isIdle) {
+                    Text(
+                        text = "SESSION ${state.displayTime}",
+                        fontFamily = TnTheme.mono,
+                        color = TextSecondary,
+                        fontSize = TnType.Caption,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.sp,
+                        maxLines = 1,
+                        modifier = Modifier.alpha(pauseAlpha)
+                    )
+                }
             }
         }
         // With a large system font the ring would push the buttons off the screen, so the clock stands alone then.
@@ -645,6 +660,28 @@ private fun SessionControls(state: TimerState, onAction: (TimerAction) -> Unit, 
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }), // Done closes the keyboard
+            modifier = Modifier.fillMaxWidth(),
+            shape = TnShape.Medium,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = SurfaceDark,
+                unfocusedContainerColor = SurfaceDark,
+                focusedBorderColor = Color.Transparent,
+                unfocusedBorderColor = Color.Transparent,
+                focusedTextColor = TextPrimary,
+                unfocusedTextColor = TextPrimary
+            )
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // What the session is for: optional, asked again on the summary ("Did you?")
+        OutlinedTextField(
+            value = state.intention,
+            onValueChange = { onAction(TimerAction.UpdateIntention(it)) },
+            placeholder = { Text("Intention (optional)", color = TextSecondary) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
             modifier = Modifier.fillMaxWidth(),
             shape = TnShape.Medium,
             colors = OutlinedTextFieldDefaults.colors(

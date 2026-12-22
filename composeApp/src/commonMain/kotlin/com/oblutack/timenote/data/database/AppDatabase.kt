@@ -10,7 +10,7 @@ import androidx.room.RoomDatabaseConstructor
 
 // Bump this together with adding a MIGRATION_n_m below and listing it in ALL_MIGRATIONS.
 // MigrationsTest fails if the chain from version 2 to DATABASE_VERSION has a gap.
-const val DATABASE_VERSION = 9
+const val DATABASE_VERSION = 10
 
 @Database(
     entities = [
@@ -113,6 +113,16 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
     }
 }
 
+/** Version 10: a session can hold its intention, whether it was met, a rating and a reflection. Four new nullable columns. */
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE timenotes ADD COLUMN intention TEXT DEFAULT NULL")
+        connection.execSQL("ALTER TABLE timenotes ADD COLUMN intentionOutcome TEXT DEFAULT NULL")
+        connection.execSQL("ALTER TABLE timenotes ADD COLUMN rating INTEGER DEFAULT NULL")
+        connection.execSQL("ALTER TABLE timenotes ADD COLUMN reflection TEXT DEFAULT NULL")
+    }
+}
+
 /** Every migration, registered in one place so a new one can't be forgotten in MainActivity. */
 val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_2_3,
@@ -122,4 +132,5 @@ val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_6_7,
     MIGRATION_7_8,
     MIGRATION_8_9,
+    MIGRATION_9_10,
 )

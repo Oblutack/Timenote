@@ -26,5 +26,10 @@ data class TimenoteEntity(
     /** Last time any field of this note changed (epoch millis). Used by sync to find what needs uploading. */
     val updatedAt: Long = 0L,
     /** The session this one continues ("Continue" on the timer or on a session's details), or null. */
-    val continuesTimenoteId: String? = null
+    val continuesTimenoteId: String? = null,
+    /** "What do I want to get done?", whether it was (YES, PARTLY, NO), the 1 to 5 rating and one line of reflection. All optional. */
+    val intention: String? = null,
+    val intentionOutcome: String? = null,
+    val rating: Int? = null,
+    val reflection: String? = null
 )

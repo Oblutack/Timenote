@@ -59,6 +59,7 @@ data class ActiveSessionBackup(
     val parentWaypointId: String? = null,
     val continuesTimenoteId: String? = null,
     /** What the session starts with as its description (the open items of the session it continues). */
-    val description: String = ""
+    val description: String = "",
+    val intention: String = ""
 )
 

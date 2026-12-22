@@ -41,6 +41,9 @@ interface TimenoteDao {
     @Query("UPDATE timenotes SET description = :description, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateTimenoteDescription(id: String, description: String, updatedAt: Long)
 
+    @Query("UPDATE timenotes SET intention = :intention, intentionOutcome = :outcome, rating = :rating, reflection = :reflection, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateTimenoteReview(id: String, intention: String?, outcome: String?, rating: Int?, reflection: String?, updatedAt: Long)
+
     @Query("UPDATE timenotes SET folderId = :folderId, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateTimenoteFolder(id: String, folderId: String?, updatedAt: Long)
 

@@ -46,6 +46,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oblutack.timenote.ui.theme.BackgroundDark
+import com.oblutack.timenote.feature_history.domain.Timenote
+import com.oblutack.timenote.feature_history.domain.IntentionOutcome
+import com.oblutack.timenote.feature_history.domain.reviewLines
 import com.oblutack.timenote.ui.theme.DefaultAccentColor
 import com.oblutack.timenote.ui.theme.SurfaceDark
 import com.oblutack.timenote.ui.theme.TextPrimary
@@ -55,6 +58,7 @@ import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -435,6 +439,37 @@ fun TimenoteDetailScreen(
             Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
             Text("Continue this session")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // What the person said about the session: intention and whether it happened, rating, reflection (tap to change)
+        var reviewSheetOpen by remember { mutableStateOf(false) }
+        val hasReview = timenote.intention != null || timenote.rating != null || timenote.reflection != null
+        if (hasReview) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(TnShape.Medium)
+                    .background(SurfaceDark)
+                    .clickable { reviewSheetOpen = true }
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                reviewLines(timenote).forEach { line ->
+                    Text(line, color = TextPrimary, fontSize = TnType.Body)
+                }
+            }
+        } else {
+            androidx.compose.material3.TextButton(onClick = { reviewSheetOpen = true }) {
+                Text("+ Intention, rating, reflection", color = TextSecondary)
+            }
+        }
+        if (reviewSheetOpen) {
+            ReviewSheet(timenote = timenote, onDismiss = { reviewSheetOpen = false }, onSave = { intention, outcome, rating, reflection ->
+                sessionRepository.updateTimenoteReview(timenote.id, intention, outcome, rating, reflection)
+                reviewSheetOpen = false
+            })
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -932,5 +967,43 @@ fun TimenoteDetailScreen(
                 isEditingDescription = false
             }
         )
+    }
+}
+
+/** Add or change what a saved session says about itself: intention, whether it happened, a rating, a reflection. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReviewSheet(
+    timenote: Timenote,
+    onDismiss: () -> Unit,
+    onSave: (String?, IntentionOutcome?, Int?, String?) -> Unit
+) {
+    var intention by remember { mutableStateOf(timenote.intention ?: "") }
+    var outcome by remember { mutableStateOf(timenote.intentionOutcome) }
+    var rating by remember { mutableStateOf(timenote.rating) }
+    var reflection by remember { mutableStateOf(timenote.reflection ?: "") }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceDark) {
+        Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 32.dp).verticalScroll(rememberScrollState())) {
+            Text("How it went", color = TextPrimary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(16.dp))
+            ReviewFields(
+                intention = intention,
+                editableIntention = true,
+                onIntentionChange = { intention = it },
+                outcome = outcome,
+                onOutcome = { outcome = if (outcome == it) null else it },
+                rating = rating,
+                onRating = { rating = if (rating == it) null else it },
+                reflection = reflection,
+                onReflection = { reflection = it },
+                fieldBackground = BackgroundDark
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+            androidx.compose.material3.Button(
+                onClick = { onSave(intention, outcome, rating, reflection) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = TnTheme.colors.accent, contentColor = TnTheme.colors.onAccent)
+            ) { Text("Save") }
+        }
     }
 }

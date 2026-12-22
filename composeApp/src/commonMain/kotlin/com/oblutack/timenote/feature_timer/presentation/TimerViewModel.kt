@@ -13,6 +13,9 @@ import com.oblutack.timenote.feature_history.domain.TimenoteFolder
 import com.oblutack.timenote.feature_timer.domain.EventType
 import com.oblutack.timenote.feature_timer.domain.NoteLabel
 import com.oblutack.timenote.feature_timer.domain.ContinueChip
+import com.oblutack.timenote.feature_history.domain.IntentionOutcome
+import com.oblutack.timenote.feature_history.domain.MAX_RATING
+import com.oblutack.timenote.feature_history.domain.orNullIfBlank
 import com.oblutack.timenote.feature_timer.domain.continueChips
 import com.oblutack.timenote.feature_timer.domain.uncheckedItems
 import com.oblutack.timenote.feature_timer.domain.TimelineEvent
@@ -104,6 +107,12 @@ data class TimerState(
     val continuesId: String? = null,
     val continuesTitle: String? = null,
     val carriedDescription: String = "",
+    /** "What do I want to get done?": typed before starting (or during), saved with the session. */
+    val intention: String = "",
+    /** The answers on the summary: did the intention happen, the 1 to 5 rating, one line of reflection. */
+    val reviewOutcome: IntentionOutcome? = null,
+    val reviewRating: Int? = null,
+    val reviewReflection: String = "",
     /** Recent sessions offered as "Continue" chips while idle. */
     val continueChips: List<ContinueChip> = emptyList(),
 
@@ -300,7 +309,8 @@ class TimerViewModel(
                             parentTimenoteId = backup.parentTimenoteId,
                             parentWaypointId = backup.parentWaypointId,
                             continuesId = backup.continuesTimenoteId,
-                            carriedDescription = backup.description
+                            carriedDescription = backup.description,
+                            intention = backup.intention
                         )}
 
                         timerServiceManager.startService()
@@ -362,6 +372,10 @@ class TimerViewModel(
             is TimerAction.UpdateDialogNoteText -> _state.update { it.copy(dialogNoteText = action.text) }
             is TimerAction.UpdateDialogNoteColor -> _state.update { it.copy(dialogNoteColor = action.color) }
             is TimerAction.SaveNote -> saveNote()
+            is TimerAction.UpdateIntention -> { _state.update { it.copy(intention = action.text) }; backupCurrentState() }
+            is TimerAction.SetReviewOutcome -> _state.update { it.copy(reviewOutcome = if (it.reviewOutcome == action.outcome) null else action.outcome) }
+            is TimerAction.SetReviewRating -> _state.update { it.copy(reviewRating = if (it.reviewRating == action.rating) null else action.rating) }
+            is TimerAction.UpdateReviewReflection -> _state.update { it.copy(reviewReflection = action.text) }
             is TimerAction.Continue -> {
                 // Navigation can deliver the same request again (tab re-entry): apply each one once, by its token
                 if (action.token != null) {
@@ -540,6 +554,7 @@ class TimerViewModel(
                     continuesId = it.continuesId,
                     continuesTitle = it.continuesTitle,
                     carriedDescription = it.carriedDescription,
+                    intention = it.intention,
                     continueChips = it.continueChips
                 )
             }
@@ -674,7 +689,11 @@ class TimerViewModel(
             parentWaypointTitle = null,
             continuesId = null,
             continuesTitle = null,
-            carriedDescription = ""
+            carriedDescription = "",
+            intention = "",
+            reviewOutcome = null,
+            reviewRating = null,
+            reviewReflection = ""
         ) }
     }
 
@@ -689,6 +708,7 @@ class TimerViewModel(
             if (e.type == EventType.END) e.copy(title = "Session Ended: $title") else e
         }
 
+        val intention = _state.value.intention.orNullIfBlank()
         val timestampId = newId()
         lastSessionId = timestampId
         lastSessionSeen = false
@@ -708,7 +728,11 @@ class TimerViewModel(
             timelineEvents = events,
             parentTimenoteId = _state.value.parentTimenoteId,
             parentWaypointId = _state.value.parentWaypointId,
-            continuesId = _state.value.continuesId
+            continuesId = _state.value.continuesId,
+            intention = intention,
+            intentionOutcome = _state.value.reviewOutcome.takeIf { intention != null },
+            rating = _state.value.reviewRating?.takeIf { it in 1..MAX_RATING },
+            reflection = _state.value.reviewReflection.orNullIfBlank()
         )
 
         sessionRepository.saveTimenote(newTimenote)
@@ -727,7 +751,11 @@ class TimerViewModel(
             parentWaypointTitle = null,
             continuesId = null,
             continuesTitle = null,
-            carriedDescription = ""
+            carriedDescription = "",
+            intention = "",
+            reviewOutcome = null,
+            reviewRating = null,
+            reviewReflection = ""
         ) }
     }
 
@@ -1029,7 +1057,8 @@ class TimerViewModel(
             parentTimenoteId = _state.value.parentTimenoteId,
             parentWaypointId = _state.value.parentWaypointId,
             continuesTimenoteId = _state.value.continuesId,
-            description = _state.value.carriedDescription
+            description = _state.value.carriedDescription,
+            intention = _state.value.intention
         )
         val json = jsonParser.encodeToString(backup) // <-- USES NEW PARSER
         viewModelScope.launch { settingsRepository.saveActiveSession(json) }
@@ -1052,6 +1081,12 @@ sealed class TimerAction {
     data class UpdateDialogNoteText(val text: String) : TimerAction()
     data class UpdateDialogNoteColor(val color: Color) : TimerAction()
     data object SaveNote : TimerAction()
+    data class UpdateIntention(val text: String) : TimerAction()
+    /** Picks the answer to "Did you?"; picking the chosen one again clears it. */
+    data class SetReviewOutcome(val outcome: IntentionOutcome) : TimerAction()
+    /** Picks the 1 to 5 rating; tapping the chosen one again clears it. */
+    data class SetReviewRating(val rating: Int) : TimerAction()
+    data class UpdateReviewReflection(val text: String) : TimerAction()
     /** Prepares a new session that continues [sessionId]: its title, folder and tags, and its open checklist items. Does not start it. */
     data class Continue(val sessionId: String, val token: String? = null) : TimerAction()
     /** As [Continue], and starts the session. */

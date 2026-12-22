@@ -64,7 +64,20 @@ data class SyncNoteFields(
     /** The session this one continues. Files written before this existed have none: read as "not set, older than any edit". */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val continuesId: SyncField<String?> = SyncField(null, 0L, "")
+    val continuesId: SyncField<String?> = SyncField(null, 0L, ""),
+    /** What the session set out to do, how it turned out (YES, PARTLY, NO), the rating and the reflection. Unset in older files. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val intention: SyncField<String?> = SyncField(null, 0L, ""),
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val intentionOutcome: SyncField<String?> = SyncField(null, 0L, ""),
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val rating: SyncField<Int?> = SyncField(null, 0L, ""),
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val reflection: SyncField<String?> = SyncField(null, 0L, "")
 )
 
 @Serializable

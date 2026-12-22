@@ -1565,4 +1565,92 @@ class TimerViewModelTest {
             assertEquals(listOf("old"), state.continueChips.map { it.id })
         }
     }
+
+    // --- intention, rating and reflection (F28, F9) ---
+
+    private suspend fun Env.endAndSave(seconds: Long = 5_000) {
+        vm.onAction(TimerAction.Start)
+        advance(seconds)
+        vm.onAction(TimerAction.End)
+        vm.onAction(TimerAction.SaveSession)
+    }
+
+    @Test fun theIntentionAndTheAnswersAreSavedWithTheSession() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.UpdateIntention("  Finish chapter 3 "))
+            vm.onAction(TimerAction.Start)
+            advance(5_000)
+            vm.onAction(TimerAction.End)
+            vm.onAction(TimerAction.SetReviewOutcome(com.oblutack.timenote.feature_history.domain.IntentionOutcome.PARTLY))
+            vm.onAction(TimerAction.SetReviewRating(4))
+            vm.onAction(TimerAction.UpdateReviewReflection(" got distracted "))
+            vm.onAction(TimerAction.SaveSession)
+            val saved = sessions.timenotes.value.single()
+            assertEquals("Finish chapter 3", saved.intention)
+            assertEquals(com.oblutack.timenote.feature_history.domain.IntentionOutcome.PARTLY, saved.intentionOutcome)
+            assertEquals(4, saved.rating)
+            assertEquals("got distracted", saved.reflection)
+            assertEquals("", state.intention, "the next session starts without it")
+            assertNull(state.reviewRating)
+            assertEquals("", state.reviewReflection)
+        }
+    }
+
+    @Test fun savingWithNothingFilledInStoresNoReview() = runAppTest {
+        timerTest {
+            endAndSave()
+            val saved = sessions.timenotes.value.single()
+            assertNull(saved.intention); assertNull(saved.intentionOutcome); assertNull(saved.rating); assertNull(saved.reflection)
+        }
+    }
+
+    @Test fun anAnswerToDidYouIsDroppedWhenThereWasNoIntention() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(1_000)
+            vm.onAction(TimerAction.End)
+            vm.onAction(TimerAction.SetReviewOutcome(com.oblutack.timenote.feature_history.domain.IntentionOutcome.YES))
+            vm.onAction(TimerAction.SaveSession)
+            assertNull(sessions.timenotes.value.single().intentionOutcome)
+        }
+    }
+
+    @Test fun pickingTheChosenAnswerOrStarAgainClearsIt() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.SetReviewRating(3))
+            vm.onAction(TimerAction.SetReviewRating(3))
+            assertNull(state.reviewRating)
+            vm.onAction(TimerAction.SetReviewRating(2))
+            vm.onAction(TimerAction.SetReviewRating(5))
+            assertEquals(5, state.reviewRating)
+            val yes = com.oblutack.timenote.feature_history.domain.IntentionOutcome.YES
+            vm.onAction(TimerAction.SetReviewOutcome(yes))
+            vm.onAction(TimerAction.SetReviewOutcome(yes))
+            assertNull(state.reviewOutcome)
+        }
+    }
+
+    @Test fun theIntentionCanBeChangedWhileTheSessionRunsAndSurvivesAKill() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            vm.onAction(TimerAction.UpdateIntention("Plan the week"))
+            runCurrent()
+            val backup = settings.activeSessionBackupFlow.first()
+            assertTrue(backup != null && backup.contains("Plan the week"), backup)
+        }
+    }
+
+    @Test fun discardingTheSessionDropsTheIntentionAndTheAnswers() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.UpdateIntention("x"))
+            vm.onAction(TimerAction.Start)
+            advance(1_000)
+            vm.onAction(TimerAction.End)
+            vm.onAction(TimerAction.SetReviewRating(5))
+            vm.onAction(TimerAction.DiscardSession)
+            assertEquals("", state.intention)
+            assertNull(state.reviewRating)
+            assertTrue(sessions.timenotes.value.isEmpty())
+        }
+    }
 }

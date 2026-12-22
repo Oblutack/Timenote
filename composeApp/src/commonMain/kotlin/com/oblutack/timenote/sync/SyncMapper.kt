@@ -85,7 +85,11 @@ fun TimenoteEntity.toSync(versions: List<FieldVersionEntity>, deviceId: String):
             deletedAt = stamps.field(FieldNames.DELETED_AT, deletedAt.takeIf { isDeleted }),
             parentId = stamps.field(FieldNames.PARENT_ID, parentTimenoteId),
             parentWaypointId = stamps.field(FieldNames.PARENT_WAYPOINT_ID, parentWaypointId),
-            continuesId = stamps.field(FieldNames.CONTINUES_ID, continuesTimenoteId)
+            continuesId = stamps.field(FieldNames.CONTINUES_ID, continuesTimenoteId),
+            intention = stamps.field(FieldNames.INTENTION, intention),
+            intentionOutcome = stamps.field(FieldNames.INTENTION_OUTCOME, intentionOutcome),
+            rating = stamps.field(FieldNames.RATING, rating),
+            reflection = stamps.field(FieldNames.REFLECTION, reflection)
         ),
         tags = tags,
         voiceNotes = voiceNotes,
@@ -139,6 +143,10 @@ fun SyncNote.toEntity(tagLookup: (String) -> TimenoteFolder?): Pair<TimenoteEnti
         fields.parentId.let { add(FieldNames.PARENT_ID, it.t, it.d) }
         fields.parentWaypointId.let { add(FieldNames.PARENT_WAYPOINT_ID, it.t, it.d) }
         fields.continuesId.let { add(FieldNames.CONTINUES_ID, it.t, it.d) }
+        fields.intention.let { add(FieldNames.INTENTION, it.t, it.d) }
+        fields.intentionOutcome.let { add(FieldNames.INTENTION_OUTCOME, it.t, it.d) }
+        fields.rating.let { add(FieldNames.RATING, it.t, it.d) }
+        fields.reflection.let { add(FieldNames.REFLECTION, it.t, it.d) }
         tags.forEach { (tagId, e) -> add(FieldNames.tag(tagId), e.t, e.d, e.present) }
         voiceNotes.forEach { (name, e) -> add(FieldNames.voice(name), e.t, e.d, e.present) }
     }
@@ -160,6 +168,10 @@ fun SyncNote.toEntity(tagLookup: (String) -> TimenoteFolder?): Pair<TimenoteEnti
         parentTimenoteId = fields.parentId.value,
         parentWaypointId = fields.parentWaypointId.value,
         continuesTimenoteId = fields.continuesId.value,
+        intention = fields.intention.value,
+        intentionOutcome = fields.intentionOutcome.value,
+        rating = fields.rating.value,
+        reflection = fields.reflection.value,
         isPinned = fields.isPinned.value,
         isDeleted = deletedAt != null,
         deletedAt = deletedAt,
