@@ -49,5 +49,14 @@ class AndroidTimerServiceManager(private val context: Context) : TimerServiceMan
 
     override fun cancelForgottenCheck() = ForgottenTimerScheduler.cancel(context)
 
+    override fun scheduleBlockEnd(delayMillis: Long, title: String, minutes: Int) = BlockEndScheduler.schedule(context, delayMillis, title, minutes)
+
+    override fun cancelBlockEnd() = BlockEndScheduler.cancel(context)
+
+    override fun announceBlockEnd(title: String, minutes: Int) {
+        BlockEndScheduler.cancelAlarm(context)
+        BlockEndScheduler.show(context, title, minutes)
+    }
+
     private companion object { const val TAG = "TimerService" }
 }

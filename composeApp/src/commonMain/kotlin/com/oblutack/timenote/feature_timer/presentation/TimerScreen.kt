@@ -5,12 +5,16 @@ import androidx.compose.material.icons.filled.Bolt
 import com.oblutack.timenote.ui.haptics.rememberHaptics
 import com.oblutack.timenote.ui.haptics.Beat
 import com.oblutack.timenote.feature_timer.domain.canEditWhileRunning
+import com.oblutack.timenote.feature_timer.domain.blockFraction
+import com.oblutack.timenote.feature_timer.domain.blockLabel
 import com.oblutack.timenote.feature_timer.domain.canDeleteWhileRunning
 import com.oblutack.timenote.ui.theme.TnShape
 import com.oblutack.timenote.ui.theme.TnTheme
 import com.oblutack.timenote.ui.theme.TnType
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -198,6 +202,7 @@ fun TimerScreen(
         val ringColor = if (state.isPaused) TnTheme.colors.pause else state.selectedCategories.identityColor(TnTheme.colors.untagged)
         val ringProgress = when {
             state.isPaused -> ringFraction(state.pauseSeconds)
+            state.isRunning && state.targetMinutes != null -> blockFraction(state.targetMinutes!!, state.activeSeconds)
             state.isRunning -> ringFraction(state.elapsedSeconds)
             else -> null
         }
@@ -221,15 +226,17 @@ fun TimerScreen(
                     )
                 }
                 if (isIdle) {
+                    // Set like the "LAST SESSION" line above the ring: capitals, semibold, spaced out
                     Text(
-                        text = "Ready",
-                        fontSize = 48.sp,
-                        fontWeight = FontWeight.Light,
+                        text = "READY",
+                        fontSize = 40.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.5.sp,
                         color = TextSecondary,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         maxLines = 1,
                         softWrap = false,
-                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 48.sp),
+                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 40.sp),
                         modifier = clockModifier
                     )
                 } else {
@@ -276,7 +283,7 @@ fun TimerScreen(
         } else {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 // The "Branched from" banner above takes room too, so the ring is smaller then and the timeline keeps a place
-                val fullRing = minOf(maxWidth, 260.dp, windowHeight * (if (state.parentSessionTitle != null || (state.continuesTitle != null && isIdle)) 0.17f else 0.24f))
+                val fullRing = minOf(maxWidth, 260.dp, windowHeight * (if (state.parentSessionTitle != null || (state.continuesTitle != null && isIdle)) 0.17f else 0.21f))
                 // While a session runs the ring is smaller, so the timeline below has room to show several entries
                 val ringSize by androidx.compose.animation.core.animateDpAsState(
                     targetValue = if (state.isRunning) minOf(fullRing, COMPACT_RING_SIZE) else fullRing,
@@ -289,7 +296,21 @@ fun TimerScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(if (state.isRunning) 12.dp else 24.dp))
+        // A focus block: how much of it is used, then how far past it the session has gone
+        val blockTarget = state.targetMinutes
+        if (state.isRunning && blockTarget != null) {
+            Text(
+                text = blockLabel(blockTarget, state.activeSeconds),
+                color = if (state.blockReached) TnTheme.colors.success else TextSecondary,
+                fontFamily = TnTheme.mono,
+                fontSize = TnType.Caption,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.sp,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(if (state.isRunning) 12.dp else 16.dp))
 
         // Idle: the title, folder and tags in place. Running: one line (tap to change them), so the timeline has room.
         if (!state.isRunning) {
@@ -375,14 +396,20 @@ fun TimerScreen(
             }
         }
 
+        // Idle: an optional length for the session (a focus block), under Start
+        if (isIdle) {
+            Spacer(modifier = Modifier.height(12.dp))
+            FocusBlockChips(state = state, onAction = viewModel::onAction)
+        }
+
         // Idle: pick up where a recent session left off, in one tap
         if (isIdle && state.continuesId == null && state.continueChips.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(12.dp))
-            @OptIn(ExperimentalLayoutApi::class)
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
+            Spacer(modifier = Modifier.height(8.dp))
+            // One row that scrolls sideways, so the idle screen is no taller with two chips than with one
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 state.continueChips.forEach { chip ->
                     Row(
@@ -404,7 +431,7 @@ fun TimerScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(if (state.isRunning) 12.dp else 16.dp))
+        Spacer(modifier = Modifier.height(if (state.isRunning) 12.dp else 12.dp))
 
         // The quick-capture buttons. While a session runs they sit in one row with shorter labels; they wrap onto a
         // second line on narrow screens or with large text
@@ -603,6 +630,11 @@ fun TimerScreen(
             val result = snackbar.showSnackbar(message = "Waypoint deleted", actionLabel = "Undo", duration = SnackbarDuration.Long)
             if (result == SnackbarResult.ActionPerformed) viewModel.onAction(TimerAction.RestoreWaypoint(deleted))
         }
+    }
+
+    // A focus block is full: one distinct buzz (the notification chimes by itself)
+    LaunchedEffect(Unit) {
+        viewModel.blockEnded.collect { haptics.play(Beat.BlockEnd) }
     }
 
     // After "Interrupted": a short message with Undo, for a tap that was a mistake
@@ -807,6 +839,12 @@ private fun SessionDetailsSheet(state: TimerState, onAction: (TimerAction) -> Un
             Text("Session details", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(16.dp))
             SessionControls(state = state, onAction = onAction, focusManager = focusManager)
+            if (state.isRunning) {
+                Text("Focus block", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                Spacer(modifier = Modifier.height(8.dp))
+                FocusBlockChips(state = state, onAction = onAction)
+                Spacer(modifier = Modifier.height(16.dp))
+            }
             Button(
                 onClick = { focusManager.clearFocus(); onDismiss() },
                 modifier = Modifier.fillMaxWidth(),

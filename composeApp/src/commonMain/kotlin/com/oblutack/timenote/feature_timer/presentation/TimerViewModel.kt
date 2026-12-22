@@ -13,6 +13,8 @@ import com.oblutack.timenote.feature_history.domain.TimenoteFolder
 import com.oblutack.timenote.feature_timer.domain.EventType
 import com.oblutack.timenote.feature_timer.domain.NoteLabel
 import com.oblutack.timenote.feature_timer.domain.ContinueChip
+import com.oblutack.timenote.feature_timer.domain.blockRemainingMillis
+import com.oblutack.timenote.feature_timer.domain.cleanFocusBlockMinutes
 import com.oblutack.timenote.feature_history.domain.IntentionOutcome
 import com.oblutack.timenote.feature_history.domain.MAX_RATING
 import com.oblutack.timenote.feature_history.domain.orNullIfBlank
@@ -107,6 +109,11 @@ data class TimerState(
     val continuesId: String? = null,
     val continuesTitle: String? = null,
     val carriedDescription: String = "",
+    /** The focus block chosen for the session (minutes), and whether its time is already full. Null target means no block. */
+    val targetMinutes: Int? = null,
+    val blockReached: Boolean = false,
+    /** Time worked so far, in seconds (breaks not counted): what a focus block is measured by. */
+    val activeSeconds: Long = 0,
     /** "What do I want to get done?": typed before starting (or during), saved with the session. */
     val intention: String = "",
     /** The answers on the summary: did the intention happen, the 1 to 5 rating, one line of reflection. */
@@ -168,6 +175,10 @@ class TimerViewModel(
 
     // Completed once the stored session (if any) has been looked at, so a share that opened the app is judged correctly
     private val initialRestoreDone = kotlinx.coroutines.CompletableDeferred<Unit>()
+
+    /** Emits when a running focus block becomes full, so the screen can play its haptic. */
+    private val _blockEnded = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val blockEnded = _blockEnded.asSharedFlow()
 
     private val _interruptionLogged = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
     /** Emits the id of an entry the Interrupted button just added, so the screen can offer a short Undo. */
@@ -310,12 +321,16 @@ class TimerViewModel(
                             parentWaypointId = backup.parentWaypointId,
                             continuesId = backup.continuesTimenoteId,
                             carriedDescription = backup.description,
-                            intention = backup.intention
+                            intention = backup.intention,
+                            targetMinutes = backup.targetMinutes,
+                            blockReached = backup.targetMinutes != null &&
+                                blockRemainingMillis(backup.targetMinutes, clock.activeMillis(now())) <= 0L
                         )}
 
                         timerServiceManager.startService()
                         silenceNotifications()
                         scheduleForgottenCheck()
+                        scheduleBlockEnd()
                         startTicking()
                     } catch (e: Exception) {
                         // If anything goes wrong, safely clear the corrupted data without crashing!
@@ -372,6 +387,7 @@ class TimerViewModel(
             is TimerAction.UpdateDialogNoteText -> _state.update { it.copy(dialogNoteText = action.text) }
             is TimerAction.UpdateDialogNoteColor -> _state.update { it.copy(dialogNoteColor = action.color) }
             is TimerAction.SaveNote -> saveNote()
+            is TimerAction.SetFocusTarget -> setFocusTarget(action.minutes)
             is TimerAction.UpdateIntention -> { _state.update { it.copy(intention = action.text) }; backupCurrentState() }
             is TimerAction.SetReviewOutcome -> _state.update { it.copy(reviewOutcome = if (it.reviewOutcome == action.outcome) null else action.outcome) }
             is TimerAction.SetReviewRating -> _state.update { it.copy(reviewRating = if (it.reviewRating == action.rating) null else action.rating) }
@@ -555,6 +571,7 @@ class TimerViewModel(
                     continuesTitle = it.continuesTitle,
                     carriedDescription = it.carriedDescription,
                     intention = it.intention,
+                    targetMinutes = it.targetMinutes,
                     continueChips = it.continueChips
                 )
             }
@@ -563,6 +580,7 @@ class TimerViewModel(
         clock.start(now())
         hasRestoredBackup = true
         scheduleForgottenCheck()
+        _state.update { it.copy(blockReached = false, activeSeconds = 0) }
 
         addEventToTimeline("Session Started", EventType.START)
 
@@ -572,6 +590,7 @@ class TimerViewModel(
         }
 
         _state.update { it.copy(isRunning = true, isPaused = false) }
+        scheduleBlockEnd()
 
         timerServiceManager.startService()
         silenceNotifications()
@@ -583,6 +602,7 @@ class TimerViewModel(
         if (!_state.value.isRunning || _state.value.isPaused) return
 
         clock.pause(now())
+        timerServiceManager.cancelBlockEnd()
         addEventToTimeline("Paused", EventType.PAUSE)
 
         _state.update { it.copy(isPaused = true) }
@@ -598,6 +618,7 @@ class TimerViewModel(
         addEventToTimeline("Resumed (Break was $pauseDurationStr)", EventType.RESUME)
 
         _state.update { it.copy(isPaused = false) }
+        scheduleBlockEnd()
         backupCurrentState()
     }
 
@@ -608,6 +629,7 @@ class TimerViewModel(
         timerJob?.cancel()
         timerServiceManager.stopService()
         timerServiceManager.cancelForgottenCheck()
+        timerServiceManager.cancelBlockEnd()
         restoreNotifications()
 
         // --- THE FIX: Freeze the math right now, BEFORE we change the state! ---
@@ -656,6 +678,7 @@ class TimerViewModel(
         timerServiceManager.startService()
         silenceNotifications()
         scheduleForgottenCheck()
+        scheduleBlockEnd()
         backupCurrentState()
         startTicking()
     }
@@ -691,6 +714,8 @@ class TimerViewModel(
             continuesTitle = null,
             carriedDescription = "",
             intention = "",
+            targetMinutes = null,
+            blockReached = false,
             reviewOutcome = null,
             reviewRating = null,
             reviewReflection = ""
@@ -753,6 +778,8 @@ class TimerViewModel(
             continuesTitle = null,
             carriedDescription = "",
             intention = "",
+            targetMinutes = null,
+            blockReached = false,
             reviewOutcome = null,
             reviewRating = null,
             reviewReflection = ""
@@ -957,6 +984,38 @@ class TimerViewModel(
         backupCurrentState()
     }
 
+    /** Chooses (or clears) the focus block. A running block is measured from the time worked so far. */
+    private fun setFocusTarget(minutes: Int?) {
+        val clean = cleanFocusBlockMinutes(minutes)
+        val next = if (clean == _state.value.targetMinutes) null else clean
+        _state.update { it.copy(targetMinutes = next, blockReached = false) }
+        timerServiceManager.cancelBlockEnd()
+        if (_state.value.isRunning && !_state.value.isPaused) {
+            if (next != null && blockRemainingMillis(next, clock.activeMillis(now())) <= 0L) _state.update { it.copy(blockReached = true) }
+            else scheduleBlockEnd()
+        }
+        backupCurrentState()
+    }
+
+    /** Asks for the chime at the moment the block will be full (only while time is being worked). */
+    private fun scheduleBlockEnd() {
+        val target = _state.value.targetMinutes ?: return
+        if (_state.value.blockReached || !_state.value.isRunning || clock.isPaused) return
+        val remaining = blockRemainingMillis(target, clock.activeMillis(now()))
+        if (remaining <= 0L) return
+        timerServiceManager.scheduleBlockEnd(remaining, _state.value.sessionTitle.ifBlank { "Focus block" }, target)
+    }
+
+    /** Once per block: the time worked has reached the target, so the screen buzzes and the notification chimes. */
+    private fun checkBlockReached(now: Long) {
+        val target = _state.value.targetMinutes ?: return
+        if (_state.value.blockReached) return
+        if (blockRemainingMillis(target, clock.activeMillis(now)) > 0L) return
+        _state.update { it.copy(blockReached = true) }
+        _blockEnded.tryEmit(Unit)
+        timerServiceManager.announceBlockEnd(_state.value.sessionTitle.ifBlank { "Focus block" }, target)
+    }
+
     private fun startTicking() {
         timerJob?.cancel()
         lastNotificationKey = null
@@ -978,6 +1037,7 @@ class TimerViewModel(
                         currentPauseTime = formattedPause,
                         displayTime = formattedFrozenTotal, // <-- Now it stops moving!
                         elapsedSeconds = clock.displayElapsedMillis(now) / 1000,
+                        activeSeconds = clock.activeMillis(now) / 1000,
                         pauseSeconds = clock.currentPauseMillis(now) / 1000
                     ) }
 
@@ -993,7 +1053,8 @@ class TimerViewModel(
                     val totalElapsedMillis = clock.displayElapsedMillis(now)
                     val formattedTotal = formatTime((totalElapsedMillis / 1000).toInt())
 
-                    _state.update { it.copy(displayTime = formattedTotal, elapsedSeconds = totalElapsedMillis / 1000, pauseSeconds = 0) }
+                    _state.update { it.copy(displayTime = formattedTotal, elapsedSeconds = totalElapsedMillis / 1000, pauseSeconds = 0, activeSeconds = clock.activeMillis(now) / 1000) }
+                    checkBlockReached(now)
 
                     // NATIVE MATH: Tell Android OS to count the Total Time too!
                     val baseTimeForOS = now() - totalElapsedMillis
@@ -1058,7 +1119,8 @@ class TimerViewModel(
             parentWaypointId = _state.value.parentWaypointId,
             continuesTimenoteId = _state.value.continuesId,
             description = _state.value.carriedDescription,
-            intention = _state.value.intention
+            intention = _state.value.intention,
+            targetMinutes = _state.value.targetMinutes
         )
         val json = jsonParser.encodeToString(backup) // <-- USES NEW PARSER
         viewModelScope.launch { settingsRepository.saveActiveSession(json) }
@@ -1081,6 +1143,8 @@ sealed class TimerAction {
     data class UpdateDialogNoteText(val text: String) : TimerAction()
     data class UpdateDialogNoteColor(val color: Color) : TimerAction()
     data object SaveNote : TimerAction()
+    /** Picks the focus block length (minutes) before or during a session; picking the chosen one again, or null, clears it. */
+    data class SetFocusTarget(val minutes: Int?) : TimerAction()
     data class UpdateIntention(val text: String) : TimerAction()
     /** Picks the answer to "Did you?"; picking the chosen one again clears it. */
     data class SetReviewOutcome(val outcome: IntentionOutcome) : TimerAction()

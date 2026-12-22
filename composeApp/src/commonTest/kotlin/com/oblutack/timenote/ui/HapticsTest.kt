@@ -32,6 +32,15 @@ class HapticsTest {
         assertEquals(1, end.size)
     }
 
+    @Test fun aFullFocusBlockIsAFirmTapThenAConfirmAndFeelsLikeNoOtherMoment() {
+        val block = pulsesFor(Beat.BlockEnd)
+        assertEquals(2, block.size)
+        assertNotEquals(block, pulsesFor(Beat.Start))
+        assertNotEquals(block, pulsesFor(Beat.Pause))
+        assertNotEquals(block, pulsesFor(Beat.End))
+        assertEquals(true, block[1].afterMillis >= 160, "the second pulse waits for the first to finish")
+    }
+
     @Test fun startIsOneFirmTap() = runTest {
         val feedback = Recorder()
         Haptics(feedback, { true }, this).play(Beat.Start)

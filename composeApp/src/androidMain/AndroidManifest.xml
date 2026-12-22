@@ -54,6 +54,11 @@
                 android:value="Premium Productivity Timer" />
         </service>
 
+        <!-- The chime when a focus block is full -->
+        <receiver
+            android:name="com.oblutack.timenote.BlockEndReceiver"
+            android:exported="false" />
+
     </application>
 
 </manifest>

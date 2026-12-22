@@ -203,6 +203,14 @@ class FakeTimerServiceManager : TimerServiceManager {
     override fun scheduleForgottenCheck(delayMillis: Long) { scheduledChecks += delayMillis }
     override fun cancelForgottenCheck() { cancelCheckCalls++ }
 
+    data class BlockEnd(val delayMillis: Long, val title: String, val minutes: Int)
+    val scheduledBlockEnds = mutableListOf<BlockEnd>()
+    var cancelBlockCalls = 0
+    val announcedBlocks = mutableListOf<Pair<String, Int>>()
+    override fun scheduleBlockEnd(delayMillis: Long, title: String, minutes: Int) { scheduledBlockEnds += BlockEnd(delayMillis, title, minutes) }
+    override fun cancelBlockEnd() { cancelBlockCalls++ }
+    override fun announceBlockEnd(title: String, minutes: Int) { announcedBlocks += title to minutes }
+
     override fun startService() { startCalls++ }
     override fun stopService() { stopCalls++ }
     override fun updateNotification(title: String, timeText: String, baseMillis: Long, isPaused: Boolean) {

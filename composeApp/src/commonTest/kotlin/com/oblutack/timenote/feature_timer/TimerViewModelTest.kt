@@ -16,6 +16,7 @@ import com.oblutack.timenote.testutil.runAppTest
 import com.oblutack.timenote.testutil.testFolder
 import com.oblutack.timenote.testutil.testTag
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import kotlinx.coroutines.delay
@@ -47,7 +48,7 @@ import com.oblutack.timenote.testutil.FakeDeviceId
 private const val BASE = 1_000_000L
 
 /** Everything a TimerViewModel needs, wired to fakes and to the test scheduler's virtual clock. */
-private class Env(private val scope: TestScope) {
+private class Env(val scope: TestScope) {
     val clock: () -> Long = { BASE + scope.currentTime }
     val sessions = SessionRepository(FakeTimenoteDao(), scope.backgroundScope, FakeDefaultTagsState(), FakeDeviceId(), clock)
     val store = FakeDataStore()
@@ -1653,4 +1654,175 @@ class TimerViewModelTest {
             assertTrue(sessions.timenotes.value.isEmpty())
         }
     }
+
+    // --- focus blocks (F12) ---
+
+    @Test fun aChosenBlockSchedulesTheChimeWhenTheSessionStarts() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.SetFocusTarget(25))
+            assertEquals(25, state.targetMinutes)
+            assertTrue(service.scheduledBlockEnds.isEmpty(), "nothing is scheduled while idle")
+            vm.onAction(TimerAction.Start)
+            assertEquals(listOf(TimerFakeBlock(25 * 60_000L, "Focus block", 25)), service.scheduledBlockEnds.map { TimerFakeBlock(it.delayMillis, it.title, it.minutes) })
+        }
+    }
+
+    @Test fun aSessionWithoutABlockSchedulesNothing() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(60_000)
+            assertTrue(service.scheduledBlockEnds.isEmpty())
+            assertTrue(service.announcedBlocks.isEmpty())
+        }
+    }
+
+    @Test fun aBreakDoesNotUseTheBlockUpAndTheChimeMovesWithIt() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.SetFocusTarget(25))
+            vm.onAction(TimerAction.Start)
+            advance(10 * 60_000L)
+            val cancelsBefore = service.cancelBlockCalls
+            vm.onAction(TimerAction.Pause)
+            assertEquals(cancelsBefore + 1, service.cancelBlockCalls, "pausing takes the chime back")
+            advance(30 * 60_000L)
+            vm.onAction(TimerAction.Resume)
+            assertEquals(15 * 60_000L, service.scheduledBlockEnds.last().delayMillis, "15 of the 25 minutes are left")
+            advance(14 * 60_000L)
+            assertFalse(state.blockReached)
+            advance(60_000L)
+            assertTrue(state.blockReached)
+        }
+    }
+
+    @Test fun reachingTheBlockBuzzesAndAnnouncesOnceAndTheTimerKeepsRunning() = runAppTest {
+        timerTest {
+            var buzzes = 0
+            val job = scope.backgroundScope.launch { vm.blockEnded.collect { buzzes++ } }
+            vm.onAction(TimerAction.SetFocusTarget(1))
+            vm.onAction(TimerAction.Start)
+            advance(59_000)
+            assertEquals(0, buzzes)
+            advance(2_000)
+            assertTrue(state.blockReached)
+            assertEquals(1, buzzes)
+            assertEquals(listOf("Focus block" to 1), service.announcedBlocks)
+            advance(120_000)
+            assertEquals(1, buzzes, "only once")
+            assertEquals(1, service.announcedBlocks.size)
+            assertTrue(state.isRunning && !state.isPaused, "nothing stops by itself: the session goes into overtime")
+            assertEquals(181L, state.activeSeconds)
+            job.cancel()
+        }
+    }
+
+    @Test fun theSessionTitleIsInTheNotification() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.UpdateSessionTitle("Write chapter"))
+            vm.onAction(TimerAction.SetFocusTarget(1))
+            vm.onAction(TimerAction.Start)
+            advance(61_000)
+            assertEquals(listOf("Write chapter" to 1), service.announcedBlocks)
+        }
+    }
+
+    @Test fun pickingTheChosenLengthAgainClearsItAndAnUnusableOneToo() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.SetFocusTarget(50))
+            vm.onAction(TimerAction.SetFocusTarget(50))
+            assertNull(state.targetMinutes)
+            vm.onAction(TimerAction.SetFocusTarget(90))
+            vm.onAction(TimerAction.SetFocusTarget(5000))
+            assertNull(state.targetMinutes)
+            vm.onAction(TimerAction.SetFocusTarget(37))
+            assertEquals(37, state.targetMinutes)
+        }
+    }
+
+    @Test fun theBlockCanBeChosenOrChangedWhileTheSessionRuns() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(10 * 60_000L)
+            vm.onAction(TimerAction.SetFocusTarget(25))
+            assertEquals(15 * 60_000L, service.scheduledBlockEnds.last().delayMillis, "measured from the time already worked")
+            vm.onAction(TimerAction.SetFocusTarget(50))
+            assertEquals(40 * 60_000L, service.scheduledBlockEnds.last().delayMillis)
+            vm.onAction(TimerAction.SetFocusTarget(5))
+            assertTrue(state.blockReached, "a block shorter than what is already done counts as full at once")
+            assertTrue(service.announcedBlocks.isEmpty(), "but nothing sounds: the person just chose it")
+        }
+    }
+
+    @Test fun endingDiscardingAndSavingLeaveNoBlockBehind() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.SetFocusTarget(25))
+            vm.onAction(TimerAction.Start)
+            advance(5_000)
+            vm.onAction(TimerAction.End)
+            assertTrue(service.cancelBlockCalls >= 1, "End takes the chime back")
+            vm.onAction(TimerAction.SaveSession)
+            assertNull(state.targetMinutes)
+            assertFalse(state.blockReached)
+
+            vm.onAction(TimerAction.SetFocusTarget(50))
+            vm.onAction(TimerAction.Start)
+            advance(5_000)
+            vm.onAction(TimerAction.End)
+            vm.onAction(TimerAction.DiscardSession)
+            assertNull(state.targetMinutes)
+        }
+    }
+
+    @Test fun keepGoingBringsTheChimeBack() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.SetFocusTarget(25))
+            vm.onAction(TimerAction.Start)
+            advance(5 * 60_000L)
+            vm.onAction(TimerAction.End)
+            val before = service.scheduledBlockEnds.size
+            vm.onAction(TimerAction.KeepGoing)
+            assertEquals(before + 1, service.scheduledBlockEnds.size)
+            assertEquals(20 * 60_000L, service.scheduledBlockEnds.last().delayMillis)
+        }
+    }
+
+    @Test fun theBlockSurvivesTheAppBeingKilled() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.SetFocusTarget(25))
+            vm.onAction(TimerAction.Start)
+            advance(1_000)
+            val saved = settings.activeSessionBackupFlow.first()!!
+            assertTrue("\"targetMinutes\":25" in saved.replace(" ", ""), saved)
+        }
+    }
+
+    @Test fun aRestoredSessionPicksTheBlockUpAgain() = runAppTest {
+        timerTest {
+            val json = Json { encodeDefaults = true }.encodeToString(
+                ActiveSessionBackup(
+                    sessionTitle = "Deep work", startTimeMillis = BASE - 10 * 60_000L, totalPauseMillis = 0, lastPauseStartTimeMillis = null,
+                    isPaused = false, timelineEvents = emptyList(), selectedFolderId = null, selectedCategoryIds = emptyList(), targetMinutes = 25
+                )
+            )
+            settings.saveActiveSession(json)
+            assertEquals(25, state.targetMinutes)
+            assertFalse(state.blockReached)
+            assertEquals(15 * 60_000L, service.scheduledBlockEnds.single().delayMillis)
+        }
+    }
+
+    @Test fun aRestoredSessionPastItsBlockIsMarkedFullWithoutAnotherChime() = runAppTest {
+        timerTest {
+            val json = Json { encodeDefaults = true }.encodeToString(
+                ActiveSessionBackup(
+                    sessionTitle = "Deep work", startTimeMillis = BASE - 40 * 60_000L, totalPauseMillis = 0, lastPauseStartTimeMillis = null,
+                    isPaused = false, timelineEvents = emptyList(), selectedFolderId = null, selectedCategoryIds = emptyList(), targetMinutes = 25
+                )
+            )
+            settings.saveActiveSession(json)
+            assertTrue(state.blockReached)
+            assertTrue(service.scheduledBlockEnds.isEmpty())
+        }
+    }
 }
+
+private data class TimerFakeBlock(val delayMillis: Long, val title: String, val minutes: Int)

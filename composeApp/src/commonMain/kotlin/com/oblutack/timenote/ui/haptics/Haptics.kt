@@ -23,7 +23,9 @@ enum class Beat {
     /** A break ends, a session carries on, a note was saved or an entry removed: one light tick. */
     Tick,
     /** A session ends: the system's "confirmed" effect. */
-    End
+    End,
+    /** A focus block is full: a firm tap, then the "confirmed" effect, so it is told apart from the end of a session. */
+    BlockEnd
 }
 
 /** The three kinds of feedback the phone offers; [Haptics] maps them onto its own effects. */
@@ -41,6 +43,7 @@ fun pulsesFor(beat: Beat): List<Pulse> = when (beat) {
     Beat.Pause -> listOf(Pulse(Feel.Light), Pulse(Feel.Light, afterMillis = 160))
     Beat.Tick -> listOf(Pulse(Feel.Light))
     Beat.End -> listOf(Pulse(Feel.Confirm))
+    Beat.BlockEnd -> listOf(Pulse(Feel.Firm), Pulse(Feel.Confirm, afterMillis = 220))
 }
 
 /** Plays [Beat]s, unless the person turned haptics off in Settings. */
