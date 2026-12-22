@@ -200,6 +200,31 @@ fun SettingsScreen(
             )
         }
 
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // --- SESSION NOTIFICATION ON THE LOCK SCREEN ---
+        val showOnLockScreen by viewModel.showSessionOnLockScreen.collectAsState()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(TnShape.Card)
+                .background(SurfaceDark)
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Session details on the lock screen", color = TextPrimary, fontSize = TnType.BodyLarge)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text("Off: a locked phone only says a session is running, without its title.", color = TextSecondary, fontSize = TnType.Caption)
+            }
+            Switch(
+                checked = showOnLockScreen,
+                onCheckedChange = { viewModel.setShowSessionOnLockScreen(it) },
+                colors = SwitchDefaults.colors(checkedThumbColor = TnTheme.colors.onAccent, checkedTrackColor = DefaultAccentColor)
+            )
+        }
+
         Spacer(modifier = Modifier.height(32.dp))
 
         // --- TIMER (only where the phone has Do Not Disturb to control) ---

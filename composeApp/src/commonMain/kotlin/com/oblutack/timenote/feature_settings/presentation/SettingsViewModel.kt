@@ -41,6 +41,13 @@ class SettingsViewModel(private val settingsRepository: SettingsRepository) : Vi
         }
     }
 
+    val showSessionOnLockScreen = settingsRepository.showSessionOnLockScreenFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    fun setShowSessionOnLockScreen(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowSessionOnLockScreen(enabled) }
+    }
+
     val silenceDuringSessions = settingsRepository.silenceDuringSessionsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 

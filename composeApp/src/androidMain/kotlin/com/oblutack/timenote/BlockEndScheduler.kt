@@ -106,7 +106,7 @@ object BlockEndScheduler {
         }
         val contentIntent = PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_menu_recent_history)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title.ifBlank { "Focus block" })
             .setContentText(blockEndText(minutes))
             .setStyle(NotificationCompat.BigTextStyle().bigText(blockEndText(minutes)))

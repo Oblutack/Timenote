@@ -7,6 +7,9 @@ import com.oblutack.timenote.feature_timer.domain.DeletedWaypoint
 import kotlinx.coroutines.flow.asSharedFlow
 import com.oblutack.timenote.ui.theme.Palette
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import com.oblutack.timenote.feature_timer.domain.SessionNotification
+import com.oblutack.timenote.feature_timer.domain.buildSessionNotification
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oblutack.timenote.feature_history.domain.TimenoteFolder
@@ -202,7 +205,9 @@ class TimerViewModel(
     private var lastFolderToken: String? = null
 
     // Skips redundant notification updates (the loop ticks 4x/sec, the text changes 1x/sec)
-    private var lastNotificationKey: String? = null
+    private var lastNotification: SessionNotification? = null
+    /** Whether the notification may show the title on a locked screen (a Settings choice). */
+    private var showOnLockScreen = false
 
     // NATIVE JSON PARSER: Ignores unknown data and prevents crashes!
     private val jsonParser = Json {
@@ -342,6 +347,8 @@ class TimerViewModel(
             }
         }
 
+        viewModelScope.launch { settingsRepository.showSessionOnLockScreenFlow.collect { showOnLockScreen = it } }
+
         // 5. Listen for Android Notification Buttons
         viewModelScope.launch {
             serviceCommands.collect { command ->
@@ -349,6 +356,7 @@ class TimerViewModel(
                     TimerServiceCommand.PAUSE -> onAction(TimerAction.Pause)
                     TimerServiceCommand.RESUME -> onAction(TimerAction.Resume)
                     TimerServiceCommand.END -> onAction(TimerAction.EndFromNotification)
+                    is TimerServiceCommand.AddNote -> addNoteFromNotification(command.text)
                 }
             }
         }
@@ -959,6 +967,14 @@ class TimerViewModel(
         backupCurrentState()
     }
 
+    /** A note typed into the notification's reply field: a plain note, added to the running session. */
+    private fun addNoteFromNotification(text: String) {
+        val note = text.trim()
+        if (note.isEmpty() || !_state.value.isRunning) return
+        addEventToTimeline("Note: $note", EventType.NOTE, Palette.Blue)
+        backupCurrentState()
+    }
+
     private fun saveNote() {
         val noteText = _state.value.dialogNoteText
         if (noteText.isBlank() || !_state.value.isRunning) return
@@ -1016,9 +1032,30 @@ class TimerViewModel(
         timerServiceManager.announceBlockEnd(_state.value.sessionTitle.ifBlank { "Focus block" }, target)
     }
 
+    /** Posts the session notification again only when something besides its ticking clock changed (a note, a pause, block progress). */
+    private fun postNotification(isPaused: Boolean, clockBaseMillis: Long) {
+        val s = _state.value
+        val notification = buildSessionNotification(
+            title = s.sessionTitle,
+            folderName = s.selectedFolder?.name,
+            folderArgb = s.selectedFolder?.color?.toArgb(),
+            noteCount = s.timelineEvents.count { it.type == EventType.NOTE },
+            isPaused = isPaused,
+            clockBaseMillis = clockBaseMillis,
+            targetMinutes = s.targetMinutes,
+            blockReached = s.blockReached,
+            activeSeconds = s.activeSeconds,
+            showOnLockScreen = showOnLockScreen,
+        )
+        val comparable = notification.withoutClock()
+        if (comparable == lastNotification) return
+        lastNotification = comparable
+        timerServiceManager.updateNotification(notification)
+    }
+
     private fun startTicking() {
         timerJob?.cancel()
-        lastNotificationKey = null
+        lastNotification = null
         timerJob = viewModelScope.launch {
             while (true) {
                 delay(250L)
@@ -1041,13 +1078,7 @@ class TimerViewModel(
                         pauseSeconds = clock.currentPauseMillis(now) / 1000
                     ) }
 
-                    val pausedKey = "paused|$formattedPause"
-                    if (pausedKey != lastNotificationKey) {
-                        lastNotificationKey = pausedKey
-                        timerServiceManager.updateNotification(
-                            title = "Paused", timeText = formattedPause, baseMillis = 0L, isPaused = true
-                        )
-                    }
+                    postNotification(isPaused = true, clockBaseMillis = now - clock.currentPauseMillis(now))
                 } else {
                     // 1. The Main Timer (Ticking Total Time)
                     val totalElapsedMillis = clock.displayElapsedMillis(now)
@@ -1056,20 +1087,8 @@ class TimerViewModel(
                     _state.update { it.copy(displayTime = formattedTotal, elapsedSeconds = totalElapsedMillis / 1000, pauseSeconds = 0, activeSeconds = clock.activeMillis(now) / 1000) }
                     checkBlockReached(now)
 
-                    // NATIVE MATH: Tell Android OS to count the Total Time too!
-                    val baseTimeForOS = now() - totalElapsedMillis
-                    val notificationTitle = _state.value.sessionTitle.ifBlank { "Timenote Active" }
-
-                    val runningKey = "running|$notificationTitle|$formattedTotal"
-                    if (runningKey != lastNotificationKey) {
-                        lastNotificationKey = runningKey
-                        timerServiceManager.updateNotification(
-                            title = notificationTitle,
-                            timeText = formattedTotal,
-                            baseMillis = baseTimeForOS,
-                            isPaused = false
-                        )
-                    }
+                    // NATIVE MATH: the phone counts the clock itself from this moment
+                    postNotification(isPaused = false, clockBaseMillis = now - totalElapsedMillis)
                 }
             }
         }

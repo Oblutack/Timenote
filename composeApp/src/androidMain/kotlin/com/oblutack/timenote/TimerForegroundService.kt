@@ -1,5 +1,6 @@
 package com.oblutack.timenote
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -7,90 +8,202 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
+import androidx.core.app.RemoteInput
+import com.oblutack.timenote.feature_timer.domain.SessionNotification
 import com.oblutack.timenote.feature_timer.domain.TimerServiceCommand
 
+/**
+ * The notification of a running or paused session: title, folder, notes and focus block progress, a clock the phone ticks by
+ * itself, a reply field that adds a note without opening the app, and Pause or Resume and End.
+ */
 class TimerForegroundService : Service() {
-    private val CHANNEL_ID = "TimerServiceChannel"
+    private val handler = Handler(Looper.getMainLooper())
+    private val showNormalAgain = Runnable { current?.let { post(it) } }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onDestroy() {
+        handler.removeCallbacks(showNormalAgain)
+        super.onDestroy()
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == "STOP") {
+        if (intent?.action == ACTION_STOP) {
+            handler.removeCallbacks(showNormalAgain)
+            current = null
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
         val commands = (application as TimenoteApplication).container.serviceCommands
         when (intent?.action) {
-            "ACTION_PAUSE" -> commands.tryEmit(TimerServiceCommand.PAUSE)
-            "ACTION_RESUME" -> commands.tryEmit(TimerServiceCommand.RESUME)
-            "ACTION_END" -> commands.tryEmit(TimerServiceCommand.END)
+            ACTION_PAUSE -> commands.tryEmit(TimerServiceCommand.PAUSE)
+            ACTION_RESUME -> commands.tryEmit(TimerServiceCommand.RESUME)
+            ACTION_END -> commands.tryEmit(TimerServiceCommand.END)
+            ACTION_NOTE -> {
+                val text = intent.let { RemoteInput.getResultsFromIntent(it) }?.getCharSequence(KEY_NOTE)?.toString()?.trim().orEmpty()
+                // Without the app's screen there may be nobody listening: say so instead of pretending the note was added.
+                val heard = commands.subscriptionCount.value > 0
+                if (text.isNotEmpty() && heard && commands.tryEmit(TimerServiceCommand.AddNote(text))) {
+                    flash(NOTE_ADDED)
+                } else if (text.isNotEmpty()) {
+                    flash(OPEN_FIRST)
+                }
+            }
+            else -> intent?.let { readNotification(it) }?.let { current = it }
         }
-
-        val title = intent?.getStringExtra("TITLE") ?: "Timenote Active"
-        val timeText = intent?.getStringExtra("TIME") ?: "00:00:00"
-        val baseMillis = intent?.getLongExtra("BASE_MILLIS", System.currentTimeMillis()) ?: System.currentTimeMillis()
-        val isPaused = intent?.getBooleanExtra("IS_PAUSED", false) ?: false
 
         createNotificationChannel()
+        val shown = current ?: SessionNotification("Timenote", "", System.currentTimeMillis(), false, null, null, false)
+        post(shown)
+        return START_NOT_STICKY
+    }
 
-        // 1. FIX APP RESUME INTENT
-        val openAppIntent = Intent(this, MainActivity::class.java).apply {
-            // Adding NEW_TASK guarantees the app opens correctly even if swiped away!
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    /** Shows [message] in place of the details for two seconds (a note was added), then the normal details again. */
+    private fun flash(message: String) {
+        flashMessage = message
+        flashUntil = SystemClock.elapsedRealtime() + FLASH_MILLIS
+        handler.removeCallbacks(showNormalAgain)
+        handler.postDelayed(showNormalAgain, FLASH_MILLIS)
+    }
+
+    private fun post(n: SessionNotification) {
+        val notification = build(n)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
         }
-        val pendingIntent = PendingIntent.getActivity(
-            this, 0, openAppIntent,
+    }
+
+    private fun build(n: SessionNotification): Notification {
+        val open = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        val pauseResume = serviceAction(if (n.isPaused) ACTION_RESUME else ACTION_PAUSE, 1)
+        val end = serviceAction(ACTION_END, 2)
 
-        val pauseResumeIntent = Intent(this, TimerForegroundService::class.java).apply {
-            action = if (isPaused) "ACTION_RESUME" else "ACTION_PAUSE"
-        }
-        val pauseResumePending = PendingIntent.getService(this, 1, pauseResumeIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val pauseResumeAction = NotificationCompat.Action(
-            if (isPaused) android.R.drawable.ic_media_play else android.R.drawable.ic_media_pause,
-            if (isPaused) "Resume" else "Pause", pauseResumePending
-        )
+        val flashing = flashMessage != null && SystemClock.elapsedRealtime() < flashUntil
+        val details = if (flashing) flashMessage.orEmpty() else n.details
 
-        val endIntent = Intent(this, TimerForegroundService::class.java).apply { action = "ACTION_END" }
-        val endPending = PendingIntent.getService(this, 2, endIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val endAction = NotificationCompat.Action(android.R.drawable.ic_menu_close_clear_cancel, "End", endPending)
-
-        // 2. THE CHRONOMETER MAGIC
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(title)
-            .setSmallIcon(android.R.drawable.ic_menu_recent_history)
-            .setContentIntent(pendingIntent)
-            .setOngoing(!isPaused)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(n.title)
+            .setContentText(details)
+            .setContentIntent(open)
+            .setOngoing(!n.isPaused)
             .setOnlyAlertOnce(true)
-            .addAction(pauseResumeAction)
-            .addAction(endAction)
+            .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
+            .setShowWhen(true)
+            .setUsesChronometer(true) // counts up by itself: the session, or the break while paused
+            .setWhen(n.clockBaseMillis)
+            .addAction(
+                NotificationCompat.Action.Builder(android.R.drawable.ic_menu_edit, "Add note", noteIntent())
+                    .addRemoteInput(RemoteInput.Builder(KEY_NOTE).setLabel("Add a note").build())
+                    .setAllowGeneratedReplies(false)
+                    .build()
+            )
+            .addAction(
+                NotificationCompat.Action(
+                    if (n.isPaused) android.R.drawable.ic_media_play else android.R.drawable.ic_media_pause,
+                    if (n.isPaused) "Resume" else "Pause", pauseResume
+                )
+            )
+            .addAction(NotificationCompat.Action(android.R.drawable.ic_menu_close_clear_cancel, "End", end))
+        n.accentArgb?.let { builder.setColor(it) }
+        n.blockPercent?.let { builder.setProgress(100, it, false) }
 
-        // If running, OS handles ticking. If paused, we show the static text.
-        if (!isPaused) {
-            builder.setUsesChronometer(true)
-            builder.setWhen(baseMillis) // Starts counting natively from this exact time
+        // A locked screen only learns that a session runs, unless the person chose to show everything there.
+        if (n.showOnLockScreen) {
+            builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         } else {
-            builder.setUsesChronometer(false)
-            builder.setContentText(timeText)
+            builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            builder.setPublicVersion(
+                NotificationCompat.Builder(this, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle(if (n.isPaused) "Session on a break" else "Session running")
+                    .setUsesChronometer(true)
+                    .setWhen(n.clockBaseMillis)
+                    .setOnlyAlertOnce(true)
+                    .build()
+            )
         }
+        return builder.build()
+    }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(1, builder.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(1, builder.build())
-        }
+    private fun serviceAction(action: String, requestCode: Int): PendingIntent = PendingIntent.getService(
+        this, requestCode, Intent(this, TimerForegroundService::class.java).apply { this.action = action },
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
 
-        return START_NOT_STICKY
+    /** The reply field needs an intent the system can fill in, so this one is mutable (an explicit intent to this service only). */
+    private fun noteIntent(): PendingIntent {
+        val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+        return PendingIntent.getService(
+            this, 3, Intent(this, TimerForegroundService::class.java).apply { action = ACTION_NOTE },
+            mutable or PendingIntent.FLAG_UPDATE_CURRENT
+        )
     }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(CHANNEL_ID, "Timer", NotificationManager.IMPORTANCE_LOW)
+            val channel = NotificationChannel(CHANNEL_ID, "Active session", NotificationManager.IMPORTANCE_LOW)
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "TimerServiceChannel"
+        private const val NOTIFICATION_ID = 1
+        private const val ACTION_STOP = "STOP"
+        private const val ACTION_PAUSE = "ACTION_PAUSE"
+        private const val ACTION_RESUME = "ACTION_RESUME"
+        private const val ACTION_END = "ACTION_END"
+        private const val ACTION_NOTE = "ACTION_NOTE"
+        private const val KEY_NOTE = "note"
+        private const val NOTE_ADDED = "Note added"
+        private const val OPEN_FIRST = "Open Timenote to add notes"
+        private const val FLASH_MILLIS = 2_000L
+
+        private const val X_TITLE = "title"
+        private const val X_DETAILS = "details"
+        private const val X_BASE = "base"
+        private const val X_PAUSED = "paused"
+        private const val X_ACCENT = "accent"
+        private const val X_HAS_ACCENT = "hasAccent"
+        private const val X_PERCENT = "percent"
+        private const val X_LOCK = "lock"
+
+        /** The notification as it was last shown, so a reply or a pause can show it again. */
+        @Volatile private var current: SessionNotification? = null
+        @Volatile private var flashMessage: String? = null
+        @Volatile private var flashUntil = 0L
+
+        fun writeNotification(intent: Intent, n: SessionNotification) {
+            intent.putExtra(X_TITLE, n.title).putExtra(X_DETAILS, n.details).putExtra(X_BASE, n.clockBaseMillis)
+                .putExtra(X_PAUSED, n.isPaused).putExtra(X_LOCK, n.showOnLockScreen)
+                .putExtra(X_HAS_ACCENT, n.accentArgb != null).putExtra(X_ACCENT, n.accentArgb ?: 0)
+                .putExtra(X_PERCENT, n.blockPercent ?: -1)
+        }
+
+        private fun readNotification(intent: Intent): SessionNotification? {
+            if (!intent.hasExtra(X_TITLE)) return null
+            return SessionNotification(
+                title = intent.getStringExtra(X_TITLE).orEmpty(),
+                details = intent.getStringExtra(X_DETAILS).orEmpty(),
+                clockBaseMillis = intent.getLongExtra(X_BASE, System.currentTimeMillis()),
+                isPaused = intent.getBooleanExtra(X_PAUSED, false),
+                accentArgb = if (intent.getBooleanExtra(X_HAS_ACCENT, false)) intent.getIntExtra(X_ACCENT, 0) else null,
+                blockPercent = intent.getIntExtra(X_PERCENT, -1).takeIf { it >= 0 },
+                showOnLockScreen = intent.getBooleanExtra(X_LOCK, false),
+            )
         }
     }
 }

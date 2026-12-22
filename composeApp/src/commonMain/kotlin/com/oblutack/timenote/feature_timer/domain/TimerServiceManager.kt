@@ -3,8 +3,8 @@ package com.oblutack.timenote.feature_timer.domain
 interface TimerServiceManager {
     fun startService()
     fun stopService()
-    // baseMillis lets the OS tick the notification chronometer natively
-    fun updateNotification(title: String, timeText: String, baseMillis: Long, isPaused: Boolean)
+    /** Shows or refreshes the session notification; its clock ticks natively, so this is only needed when something else changed. */
+    fun updateNotification(notification: SessionNotification)
 
     /** Asks, [delayMillis] from now, whether the person is still working (replaces an earlier question). */
     fun scheduleForgottenCheck(delayMillis: Long)
@@ -26,4 +26,10 @@ interface TimerServiceManager {
 }
 
 /** Actions the user can trigger from the timer notification buttons. */
-enum class TimerServiceCommand { PAUSE, RESUME, END }
+sealed interface TimerServiceCommand {
+    data object PAUSE : TimerServiceCommand
+    data object RESUME : TimerServiceCommand
+    data object END : TimerServiceCommand
+    /** A note typed into the notification's reply field. */
+    data class AddNote(val text: String) : TimerServiceCommand
+}

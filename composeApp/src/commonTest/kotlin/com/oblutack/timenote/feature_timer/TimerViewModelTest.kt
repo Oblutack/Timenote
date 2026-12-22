@@ -866,12 +866,90 @@ class TimerViewModelTest {
         }
     }
 
-    @Test fun notificationIsUpdatedOncePerSecondNotEveryTick() = runAppTest {
+    @Test fun theNotificationIsNotPostedAgainForTheTickingClock() = runAppTest {
         timerTest {
             vm.onAction(TimerAction.Start)
             advance(10_000)
-            // the loop ticks 4x per second; without throttling this would be about 40
-            assertTrue(service.notifications.size in 10..12, "was ${service.notifications.size}")
+            // the phone ticks the clock by itself: only the start (and nothing else changing) posts
+            assertTrue(service.notifications.size <= 2, "was ${service.notifications.size}")
+            assertFalse(service.notifications.last().isPaused)
+        }
+    }
+
+    @Test fun theNotificationCarriesTitleFolderAndNotes() = runAppTest {
+        timerTest {
+            sessions.saveFolder(testFolder("writing", name = "Thesis"))
+            vm.onAction(TimerAction.UpdateSessionTitle("Chapter 3"))
+            vm.onAction(TimerAction.Start)
+            vm.onAction(TimerAction.SelectFolder(sessions.folders.value.single()))
+            advance(2_000)
+            assertEquals("Chapter 3", service.notifications.last().title)
+            assertEquals("Thesis", service.notifications.last().details)
+            assertEquals(0xFF4CAF50.toInt(), service.notifications.last().accentArgb)
+        }
+    }
+
+    @Test fun aNoteTypedInTheNotificationIsAddedAndShownThere() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(5_000)
+            commands.tryEmit(TimerServiceCommand.AddNote("  call Sam back  "))
+            advance(1_000)
+            assertEquals(listOf("Note: call Sam back"), state.timelineEvents.filter { it.type == EventType.NOTE }.map { it.title })
+            assertEquals("1 note", service.notifications.last().details)
+            assertNotNull(settings.activeSessionBackupFlow.first(), "the note is in the crash backup too")
+        }
+    }
+
+    @Test fun anEmptyOrLateNoteFromTheNotificationIsIgnored() = runAppTest {
+        timerTest {
+            commands.tryEmit(TimerServiceCommand.AddNote("nothing running"))
+            assertTrue(state.timelineEvents.none { it.type == EventType.NOTE })
+            vm.onAction(TimerAction.Start)
+            advance(1_000)
+            commands.tryEmit(TimerServiceCommand.AddNote("   "))
+            assertTrue(state.timelineEvents.none { it.type == EventType.NOTE })
+        }
+    }
+
+    @Test fun aBreakKeepsTheTitleAndCountsTheBreakFromItsStart() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.UpdateSessionTitle("Chapter 3"))
+            vm.onAction(TimerAction.Start)
+            advance(10_000)
+            vm.onAction(TimerAction.Pause)
+            advance(4_000)
+            val paused = service.notifications.last()
+            assertTrue(paused.isPaused)
+            assertEquals("Chapter 3", paused.title)
+            assertTrue(paused.details.startsWith("On break"))
+            assertEquals(BASE + 10_000, paused.clockBaseMillis, "the break clock counts from when the break began")
+            vm.onAction(TimerAction.Resume)
+            advance(1_000)
+            assertFalse(service.notifications.last().isPaused)
+        }
+    }
+
+    @Test fun theFocusBlockShowsInTheNotificationAndFlipsToDone() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.SetFocusTarget(1))
+            vm.onAction(TimerAction.Start)
+            advance(31_000)
+            assertEquals(true, service.notifications.last().blockPercent in 49..52, "about half of the minute")
+            advance(31_000)
+            assertNull(service.notifications.last().blockPercent)
+            assertTrue(service.notifications.last().details.contains("Block done"))
+        }
+    }
+
+    @Test fun theLockScreenStaysPrivateUnlessTheSettingIsOn() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(1_000)
+            assertFalse(service.notifications.last().showOnLockScreen)
+            settings.setShowSessionOnLockScreen(true)
+            advance(1_000)
+            assertTrue(service.notifications.last().showOnLockScreen)
         }
     }
 

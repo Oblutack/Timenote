@@ -14,6 +14,7 @@ import com.oblutack.timenote.feature_history.domain.Timenote
 import com.oblutack.timenote.feature_history.domain.TimenoteFolder
 import com.oblutack.timenote.feature_timer.domain.AudioPlayer
 import com.oblutack.timenote.feature_timer.domain.AudioRecorder
+import com.oblutack.timenote.feature_timer.domain.SessionNotification
 import com.oblutack.timenote.feature_timer.domain.TimerServiceManager
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -192,11 +193,9 @@ class FakeDefaultTagsState(var seeded: Boolean = false) : DefaultTagsState {
 }
 
 class FakeTimerServiceManager : TimerServiceManager {
-    data class Notification(val title: String, val timeText: String, val baseMillis: Long, val isPaused: Boolean)
-
     var startCalls = 0
     var stopCalls = 0
-    val notifications = mutableListOf<Notification>()
+    val notifications = mutableListOf<SessionNotification>()
     val scheduledChecks = mutableListOf<Long>()
     var cancelCheckCalls = 0
 
@@ -213,8 +212,8 @@ class FakeTimerServiceManager : TimerServiceManager {
 
     override fun startService() { startCalls++ }
     override fun stopService() { stopCalls++ }
-    override fun updateNotification(title: String, timeText: String, baseMillis: Long, isPaused: Boolean) {
-        notifications += Notification(title, timeText, baseMillis, isPaused)
+    override fun updateNotification(notification: SessionNotification) {
+        notifications += notification
     }
 }
 

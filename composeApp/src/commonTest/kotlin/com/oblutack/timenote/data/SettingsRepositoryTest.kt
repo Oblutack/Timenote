@@ -23,6 +23,13 @@ class SettingsRepositoryTest {
         assertNull(repo.activeSessionBackupFlow.first())
     }
 
+    @Test fun theLockScreenHidesTheSessionUntilThePersonSaysOtherwise() = runAppTest {
+        val repo = newRepository()
+        assertEquals(false, repo.showSessionOnLockScreenFlow.first())
+        repo.setShowSessionOnLockScreen(true)
+        assertEquals(true, repo.showSessionOnLockScreenFlow.first())
+    }
+
     @Test fun noThemeIsStoredUntilTheFirstRun() = runAppTest {
         assertNull(newRepository().themeModeFlow.first())
     }

@@ -21,6 +21,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     private val USE_MONOCHROME_NODES = booleanPreferencesKey("use_monochrome_nodes")
     private val ENABLE_BACKGROUND_BLUR = booleanPreferencesKey("enable_background_blur")
     private val ENABLE_HAPTICS = booleanPreferencesKey("enable_haptics")
+    private val SESSION_ON_LOCK_SCREEN = booleanPreferencesKey("session_on_lock_screen")
     private val SILENCE_DURING_SESSIONS = booleanPreferencesKey("silence_during_sessions")
     private val DND_SET_BY_SESSION = booleanPreferencesKey("dnd_set_by_session")
     private val CUSTOM_COLORS_JSON = stringPreferencesKey("custom_colors_json")
@@ -217,6 +218,12 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
         get() = dataStore.data
             .catch { emit(emptyPreferences()) }
             .map { it[ENABLE_HAPTICS] ?: true }
+    /** Show the session title and details on a locked screen (off by default: the lock screen only says a session is running). */
+    val showSessionOnLockScreenFlow: Flow<Boolean>
+        get() = dataStore.data
+            .catch { emit(emptyPreferences()) }
+            .map { it[SESSION_ON_LOCK_SCREEN] ?: false }
+
     /** Turn Do Not Disturb on while a session runs (off by default; needs the phone's Do Not Disturb access). */
     val silenceDuringSessionsFlow: Flow<Boolean>
         get() = dataStore.data
@@ -258,6 +265,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
 
     suspend fun setHaptics(enabled: Boolean) { // <-- NEW
         dataStore.edit { it[ENABLE_HAPTICS] = enabled }
+    }
+
+    suspend fun setShowSessionOnLockScreen(enabled: Boolean) {
+        dataStore.edit { it[SESSION_ON_LOCK_SCREEN] = enabled }
     }
 
     suspend fun setSilenceDuringSessions(enabled: Boolean) {

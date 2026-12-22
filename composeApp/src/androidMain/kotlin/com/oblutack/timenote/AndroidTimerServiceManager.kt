@@ -4,6 +4,7 @@ import com.oblutack.timenote.core.logError
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import com.oblutack.timenote.feature_timer.domain.SessionNotification
 import com.oblutack.timenote.feature_timer.domain.TimerServiceManager
 
 class AndroidTimerServiceManager(private val context: Context) : TimerServiceManager {
@@ -29,14 +30,10 @@ class AndroidTimerServiceManager(private val context: Context) : TimerServiceMan
         } catch (e: Exception) { logError(TAG, "Could not stop timer service", e) }
     }
 
-    override fun updateNotification(title: String, timeText: String, baseMillis: Long, isPaused: Boolean) {
+    override fun updateNotification(notification: SessionNotification) {
         try {
-            val intent = Intent(context, TimerForegroundService::class.java).apply {
-                putExtra("TITLE", title)
-                putExtra("TIME", timeText)
-                putExtra("BASE_MILLIS", baseMillis)
-                putExtra("IS_PAUSED", isPaused)
-            }
+            val intent = Intent(context, TimerForegroundService::class.java)
+            TimerForegroundService.writeNotification(intent, notification)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
             } else {
