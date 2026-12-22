@@ -287,7 +287,7 @@ class HistoryViewModelTest {
         val vm = env.vm
         assertTrue(!vm.filter.value.isActive)
 
-        vm.toggleHasNotes(); vm.toggleHasVoice(); vm.toggleHasBranches(); vm.togglePinnedOnly()
+        vm.toggleHasNotes(); vm.toggleHasVoice(); vm.toggleHasBranches(); vm.togglePinnedOnly(); vm.cycleMinRating()
         vm.setFolderFilter("f1")
         vm.setDateFilter(com.oblutack.timenote.feature_history.domain.DateFilter.Last7Days)
         val on = vm.filter.value

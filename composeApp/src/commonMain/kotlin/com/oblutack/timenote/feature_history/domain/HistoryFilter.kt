@@ -25,12 +25,17 @@ data class HistoryFilter(
     val hasNotes: Boolean = false,
     val hasVoice: Boolean = false,
     val hasBranches: Boolean = false,
-    val pinnedOnly: Boolean = false
+    val pinnedOnly: Boolean = false,
+    /** Only sessions rated at least this (1 to 5); 0 means any. */
+    val minRating: Int = 0
 ) {
     /** True when any filter is on (the search words do not count here). */
     val isActive: Boolean
-        get() = date != DateFilter.Any || folderId != null || tagIds.isNotEmpty() || hasNotes || hasVoice || hasBranches || pinnedOnly
+        get() = date != DateFilter.Any || folderId != null || tagIds.isNotEmpty() || hasNotes || hasVoice || hasBranches || pinnedOnly || minRating > 0
 }
+
+/** The next step of the rating chip: any, then 3 or more stars, 4 or more, 5, and back to any. */
+fun nextMinRating(current: Int): Int = when (current) { 0 -> 3; 3 -> 4; 4 -> 5; else -> 0 }
 
 /** The notes a person wrote: not the clock's entries and not the line that says where a branch came from. */
 fun noteCountOf(session: Timenote): Int =
@@ -52,6 +57,8 @@ private fun matchesQuery(session: Timenote, query: String): Boolean =
     session.title.contains(query, ignoreCase = true) ||
         session.description.contains(query, ignoreCase = true) ||
         session.tags.any { it.name.contains(query, ignoreCase = true) } ||
+        (session.intention?.contains(query, ignoreCase = true) ?: false) ||
+        (session.reflection?.contains(query, ignoreCase = true) ?: false) ||
         writtenNoteTexts(session).any { it.contains(query, ignoreCase = true) }
 
 private fun matchesDate(filter: DateFilter, date: LocalDate, today: LocalDate): Boolean = when (filter) {
@@ -64,7 +71,7 @@ private fun matchesDate(filter: DateFilter, date: LocalDate, today: LocalDate): 
 }
 
 /**
- * The sessions that pass every filter and contain the [query] words (in the title, the description, a tag name or a note). A
+ * The sessions that pass every filter and contain the [query] words (in the title, the description, a tag name, a note, the intention or the reflection). A
  * session passes the tag filter when it has any of the chosen tags. The order of [all] is kept.
  */
 fun filterSessions(
@@ -85,6 +92,7 @@ fun filterSessions(
             (!filter.hasVoice || hasVoice(session)) &&
             (!filter.hasBranches || session.id in parentIds) &&
             (!filter.pinnedOnly || session.isPinned) &&
+            (filter.minRating == 0 || (session.rating ?: 0) >= filter.minRating) &&
             (query.isBlank() || matchesQuery(session, query))
     }
 }

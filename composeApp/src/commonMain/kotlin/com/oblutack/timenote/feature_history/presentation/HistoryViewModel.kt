@@ -1,6 +1,7 @@
 package com.oblutack.timenote.feature_history.presentation
 
 import com.oblutack.timenote.feature_history.domain.HistoryFilter
+import com.oblutack.timenote.feature_history.domain.nextMinRating
 import com.oblutack.timenote.feature_history.domain.DateFilter
 import com.oblutack.timenote.feature_history.domain.BulkDelete
 import com.oblutack.timenote.feature_history.domain.branchesOutside
@@ -177,6 +178,8 @@ class HistoryViewModel(
     fun toggleHasVoice() { _filter.value = _filter.value.copy(hasVoice = !_filter.value.hasVoice) }
 
     fun toggleHasBranches() { _filter.value = _filter.value.copy(hasBranches = !_filter.value.hasBranches) }
+
+    fun cycleMinRating() { _filter.value = _filter.value.copy(minRating = nextMinRating(_filter.value.minRating)) }
 
     fun togglePinnedOnly() { _filter.value = _filter.value.copy(pinnedOnly = !_filter.value.pinnedOnly) }
 
