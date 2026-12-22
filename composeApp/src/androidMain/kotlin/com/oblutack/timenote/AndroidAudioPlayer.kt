@@ -5,7 +5,9 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
+import android.media.PlaybackParams
 import android.os.Build
 import com.oblutack.timenote.feature_timer.domain.AudioPlayer
 
@@ -16,6 +18,7 @@ class AndroidAudioPlayer(private val context: Context) : AudioPlayer {
     private var player: MediaPlayer? = null
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var focusRequest: AudioFocusRequest? = null
+    private var speed = 1f
 
     // 1. REQUEST FOCUS
     private fun requestAudioFocus() {
@@ -55,6 +58,7 @@ class AndroidAudioPlayer(private val context: Context) : AudioPlayer {
                 if (!existing.isPlaying) {
                     requestAudioFocus() // Re-grab focus if resuming
                     player?.start()
+                    applySpeed()
                     return
                 }
             } catch (e: Exception) { }
@@ -69,6 +73,7 @@ class AndroidAudioPlayer(private val context: Context) : AudioPlayer {
                 setDataSource(filePath)
                 prepare()
                 start()
+                applySpeed()
 
                 setOnCompletionListener {
                     safeRelease()
@@ -115,5 +120,35 @@ class AndroidAudioPlayer(private val context: Context) : AudioPlayer {
 
     override fun isPlaying(): Boolean {
         return try { player?.isPlaying ?: false } catch (e: Exception) { false }
+    }
+
+    override fun positionMillis(): Int = try { player?.currentPosition ?: 0 } catch (e: Exception) { 0 }
+
+    override fun durationMillis(): Int = try { player?.duration?.coerceAtLeast(0) ?: 0 } catch (e: Exception) { 0 }
+
+    override fun seekTo(millis: Int) {
+        try { player?.seekTo(millis) } catch (e: Exception) { logError(TAG, "Could not seek", e) }
+    }
+
+    override fun setSpeed(speed: Float) {
+        this.speed = speed
+        // a paused clip keeps its speed for later: setting playback params on a paused player can start it
+        if (isPlaying()) applySpeed()
+    }
+
+    private fun applySpeed() {
+        try { player?.playbackParams = PlaybackParams().setSpeed(speed) } catch (e: Exception) { logError(TAG, "Could not change speed", e) }
+    }
+
+    override fun lengthOf(filePath: String): Int? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(filePath)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toIntOrNull()
+        } catch (e: Exception) {
+            null
+        } finally {
+            try { retriever.release() } catch (e: Exception) { }
+        }
     }
 }

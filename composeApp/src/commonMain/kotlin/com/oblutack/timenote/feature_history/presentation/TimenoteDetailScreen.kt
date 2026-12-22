@@ -106,6 +106,25 @@ fun TimenoteDetailScreen(
     val timenote = allTimenotes.find { it.id == timenoteId }
     val childTimenotes = allTimenotes.filter { it.parentTimenoteId == timenote?.id }
     val playingAudioPath by viewModel.playingAudioPath.collectAsState()
+    val activeAudioPath by viewModel.activeAudioPath.collectAsState()
+    val playbackProgress by viewModel.playbackProgress.collectAsState()
+    val playbackSpeed by viewModel.playbackSpeed.collectAsState()
+    val clipLengths by viewModel.clipLengths.collectAsState()
+    val playbackState = VoicePlaybackState(activeAudioPath, playbackProgress, playbackSpeed, clipLengths)
+    val playbackActions = remember(viewModel) {
+        VoicePlaybackActions(
+            onSeek = { viewModel.seekAudio(it) },
+            onCycleSpeed = { viewModel.cyclePlaybackSpeed() },
+            onNeedLength = { viewModel.loadClipLength(it) }
+        )
+    }
+    // the scrubber follows the clip while it plays
+    LaunchedEffect(playingAudioPath) {
+        while (playingAudioPath != null) {
+            viewModel.refreshPlaybackProgress()
+            delay(200)
+        }
+    }
     val recordingTimenoteId by viewModel.recordingTimenoteId.collectAsState()
     val micUnavailable by viewModel.micUnavailable.collectAsState()
     val downloadingAudio by viewModel.downloadingAudio.collectAsState()
@@ -615,7 +634,9 @@ fun TimenoteDetailScreen(
             micUnavailable = micUnavailable,
             downloadingAudio = downloadingAudio,
             audioMessage = audioMessage,
-            onDismissAudioMessage = { viewModel.dismissAudioMessage() }
+            onDismissAudioMessage = { viewModel.dismissAudioMessage() },
+            playback = playbackState,
+            playbackActions = playbackActions
         )
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -785,7 +806,9 @@ fun TimenoteDetailScreen(
                                     onBranchClick(timenote.id, event.id)
                                 },
                                 childNotes = childTimenotes,
-                                onChildClick = onTimenoteClick
+                                onChildClick = onTimenoteClick,
+                                playback = playbackState,
+                                playbackActions = playbackActions
                             )
                             }
                         }

@@ -36,6 +36,8 @@ import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import com.oblutack.timenote.feature_timer.domain.AudioPlayer
+import com.oblutack.timenote.feature_timer.domain.PlaybackProgress
+import com.oblutack.timenote.feature_timer.domain.nextPlaybackSpeed
 import com.oblutack.timenote.feature_timer.domain.AudioRecorder
 import com.oblutack.timenote.core.newId
 import com.oblutack.timenote.core.AudioFiles
@@ -245,6 +247,44 @@ class HistoryViewModel(
 
     fun dismissAudioMessage() { _audioMessage.value = null }
 
+    // The clip that is loaded (playing or paused), how far it is, the speed and the lengths of clips seen so far
+    private val _activeAudioPath = MutableStateFlow<String?>(null)
+    val activeAudioPath = _activeAudioPath.asStateFlow()
+    private val _playbackProgress = MutableStateFlow(PlaybackProgress())
+    val playbackProgress = _playbackProgress.asStateFlow()
+    private val _playbackSpeed = MutableStateFlow(1f)
+    val playbackSpeed = _playbackSpeed.asStateFlow()
+    private val _clipLengths = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val clipLengths = _clipLengths.asStateFlow()
+
+    /** Called by the screen a few times a second while a clip plays. */
+    fun refreshPlaybackProgress() {
+        if (_activeAudioPath.value == null) return
+        _playbackProgress.value = PlaybackProgress(audioPlayer.positionMillis(), audioPlayer.durationMillis())
+    }
+
+    /** [fraction] 0..1 of the loaded clip. */
+    fun seekAudio(fraction: Float) {
+        if (_activeAudioPath.value == null) return
+        val duration = audioPlayer.durationMillis()
+        if (duration <= 0) return
+        audioPlayer.seekTo((duration * fraction.coerceIn(0f, 1f)).toInt())
+        refreshPlaybackProgress()
+    }
+
+    fun cyclePlaybackSpeed() {
+        val next = nextPlaybackSpeed(_playbackSpeed.value)
+        _playbackSpeed.value = next
+        audioPlayer.setSpeed(next)
+    }
+
+    /** Reads a clip's length for the label on its button (only for files that are on this device). */
+    fun loadClipLength(audioRef: String) {
+        if (audioRef in _clipLengths.value || !audioFiles.isPresent(audioRef)) return
+        val length = audioPlayer.lengthOf(audioFiles.resolve(audioRef)) ?: return
+        _clipLengths.update { it + (audioRef to length) }
+    }
+
     /** [audioRef] is what the database stores (a file name, or a legacy absolute path). */
     fun playAudio(audioRef: String) {
         val player = audioPlayer
@@ -282,15 +322,26 @@ class HistoryViewModel(
     private fun startPlayback(audioRef: String) {
         // Marked BEFORE starting: a file that cannot be played reports "finished" straight away, and that must
         // be what the screen ends up showing (otherwise it would stay on "pause" for a memo that never played)
+        // another clip than the loaded one: drop the loaded one first, so a paused clip is never resumed by mistake
+        if (_activeAudioPath.value != audioRef) {
+            audioPlayer.stop()
+            _playbackProgress.value = PlaybackProgress()
+        }
         _playingAudioPath.value = audioRef
+        _activeAudioPath.value = audioRef
+        audioPlayer.setSpeed(_playbackSpeed.value)
         audioPlayer.play(audioFiles.resolve(audioRef)) {
             _playingAudioPath.value = null // Resets the UI back to "Play" when finished!
+            _activeAudioPath.value = null
+            _playbackProgress.value = PlaybackProgress()
         }
     }
 
     fun stopAudio() {
         audioPlayer.stop()
         _playingAudioPath.value = null
+        _activeAudioPath.value = null
+        _playbackProgress.value = PlaybackProgress()
     }
 
     // True after a recording could not start (e.g. no microphone permission); cleared on the next attempt
@@ -315,6 +366,7 @@ class HistoryViewModel(
     }
 
     fun deleteVoiceNote(timenoteId: String, pathToDelete: String) {
+        if (_activeAudioPath.value == pathToDelete) stopAudio()
         sessionRepository.removeVoiceNote(timenoteId, pathToDelete)
     }
 

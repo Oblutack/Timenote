@@ -290,7 +290,7 @@ fun TimerScreen(
                     label = "ringSize"
                 )
                 TimerRing(progress = ringProgress, color = ringColor, breathing = state.isRunning && !state.isPaused, size = ringSize) {
-                    clockColumn(Modifier.width(ringSize * (if (state.isRunning) 0.84f else 0.74f)))
+                    clockColumn(Modifier.width(ringSize * (if (state.isRunning) 0.78f else 0.70f)))
                 }
             }
         }
@@ -825,7 +825,7 @@ private fun SessionControls(state: TimerState, onAction: (TimerAction) -> Unit, 
 }
 
 /** The ring's size while a session runs. */
-val COMPACT_RING_SIZE = 160.dp
+val COMPACT_RING_SIZE = 176.dp
 
 /** The running session's title, folder and tags, in a sheet opened from the summary line. */
 @OptIn(ExperimentalMaterial3Api::class)

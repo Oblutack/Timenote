@@ -20,8 +20,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import com.oblutack.timenote.ui.theme.LocalPlatformTheme
 import com.oblutack.timenote.ui.theme.TnTheme
+
+/** The ring's line: as thin as the strokes of the light clock digits. */
+val RING_STROKE = 3.dp
 
 /** One lap of the ring is one hour: without a goal it shows where you are inside the hour, then starts over. */
 const val RING_LAP_SECONDS = 3600L
@@ -66,19 +72,32 @@ fun TimerRing(
 
     Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.size(size)) {
-            val stroke = 6.dp.toPx()
-            val inset = stroke / 2f
-            val arcSize = Size(this.size.width - stroke, this.size.height - stroke)
+            // As thin as the strokes of the light clock digits, with room for the knob at the end of the arc
+            val stroke = RING_STROKE.toPx()
+            val knob = stroke * 1.9f
+            val inset = knob / 2f
+            val arcSize = Size(this.size.width - knob, this.size.height - knob)
             drawArc(color = track, startAngle = 0f, sweepAngle = 360f, useCenter = false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(stroke))
             if (progress != null) {
+                val sweep = 360f * progress.coerceIn(0f, 1f)
+                val arcColor = color.copy(alpha = breath)
                 drawArc(
-                    color = color.copy(alpha = breath),
+                    color = arcColor,
                     startAngle = -90f,
-                    sweepAngle = 360f * progress.coerceIn(0f, 1f),
+                    sweepAngle = sweep,
                     useCenter = false,
                     topLeft = Offset(inset, inset),
                     size = arcSize,
                     style = Stroke(stroke, cap = StrokeCap.Round)
+                )
+                // a small knob where the arc ends, like the head of a clock hand
+                val centre = Offset(this.size.width / 2f, this.size.height / 2f)
+                val radius = arcSize.width / 2f
+                val angle = (-90f + sweep) * (PI / 180.0)
+                drawCircle(
+                    color = arcColor,
+                    radius = knob / 2f,
+                    center = Offset(centre.x + radius * cos(angle).toFloat(), centre.y + radius * sin(angle).toFloat())
                 )
             }
         }

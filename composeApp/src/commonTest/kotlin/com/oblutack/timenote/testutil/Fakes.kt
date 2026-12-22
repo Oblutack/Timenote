@@ -250,8 +250,18 @@ class FakeAudioPlayer : AudioPlayer {
         if (failImmediately) { playing = false; onComplete() }
     }
     override fun pause() { playing = false }
-    override fun stop() { playing = false }
+    override fun stop() { playing = false; position = 0; stops++ }
     override fun isPlaying() = playing
+    var position = 0
+    var duration = 60_000
+    var currentSpeed = 1f
+    val lengths = mutableMapOf<String, Int>()
+    override fun positionMillis() = position
+    override fun durationMillis() = duration
+    override fun seekTo(millis: Int) { position = millis }
+    override fun setSpeed(speed: Float) { currentSpeed = speed }
+    override fun lengthOf(filePath: String): Int? = lengths[filePath]
+    var stops = 0
 
     fun finishPlayback() {
         playing = false

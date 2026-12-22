@@ -76,7 +76,9 @@ fun VoiceNotesSection(
     /** Voice notes being downloaded from the cloud right now. */
     downloadingAudio: Set<String> = emptySet(),
     audioMessage: String? = null,
-    onDismissAudioMessage: () -> Unit = {}
+    onDismissAudioMessage: () -> Unit = {},
+    playback: VoicePlaybackState = VoicePlaybackState(),
+    playbackActions: VoicePlaybackActions = VoicePlaybackActions()
 ) {
     val haptic = LocalHapticFeedback.current
     var voiceNoteToDelete by remember { mutableStateOf<String?>(null) }
@@ -103,6 +105,7 @@ fun VoiceNotesSection(
         displayedNotes.forEachIndexed { index, path ->
             val absoluteIndex = voiceNotes.indexOf(path).takeIf { it != -1 }?.plus(1) ?: (index + 1)
             val isPlaying = playingAudioPath == path
+            LaunchedEffect(path) { playbackActions.onNeedLength(path) }
 
             Row(
                 modifier = Modifier
@@ -130,7 +133,7 @@ fun VoiceNotesSection(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Voice Note $absoluteIndex",
+                    text = clipLabel("Voice Note $absoluteIndex", playback.lengths[path]),
                     color = DefaultAccentColor,
                     fontSize = TnType.Body,
                     fontWeight = FontWeight.Medium
@@ -152,6 +155,13 @@ fun VoiceNotesSection(
                         modifier = Modifier.size(16.dp) // Tiny trash icon
                     )
                 }
+            }
+            if (playback.activePath == path) {
+                VoiceClipControls(
+                    progress = playback.progress, speed = playback.speed,
+                    onSeek = playbackActions.onSeek, onCycleSpeed = playbackActions.onCycleSpeed,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
             }
             Spacer(modifier = Modifier.height(8.dp))
         }

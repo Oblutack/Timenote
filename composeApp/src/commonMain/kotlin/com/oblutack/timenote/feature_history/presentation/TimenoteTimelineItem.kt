@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,7 +46,9 @@ fun TimenoteTimelineItem(
     onPlayAudioClick: (String) -> Unit,
     onBranchClick: () -> Unit,
     childNotes: List<Timenote> = emptyList(),
-    onChildClick: (String) -> Unit = {}
+    onChildClick: (String) -> Unit = {},
+    playback: VoicePlaybackState = VoicePlaybackState(),
+    playbackActions: VoicePlaybackActions = VoicePlaybackActions()
 ) {
     Row(
         modifier = Modifier
@@ -128,6 +131,7 @@ fun TimenoteTimelineItem(
             if (event.audioPath != null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 val isPlaying = playingAudioPath == event.audioPath
+                LaunchedEffect(event.audioPath) { event.audioPath?.let(playbackActions.onNeedLength) }
                 Row(
                     modifier = Modifier
                         .clip(TnShape.Pill)
@@ -145,10 +149,17 @@ fun TimenoteTimelineItem(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (isPlaying) "Pause" else "Play Voice Memo",
+                        text = if (isPlaying) "Pause" else clipLabel("Play Voice Memo", playback.lengths[event.audioPath]),
                         color = DefaultAccentColor,
                         fontSize = TnType.Caption,
                         fontWeight = FontWeight.Medium
+                    )
+                }
+                if (playback.activePath == event.audioPath) {
+                    VoiceClipControls(
+                        progress = playback.progress, speed = playback.speed,
+                        onSeek = playbackActions.onSeek, onCycleSpeed = playbackActions.onCycleSpeed,
+                        modifier = Modifier.padding(top = 6.dp)
                     )
                 }
             }
