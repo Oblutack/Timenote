@@ -1,7 +1,6 @@
 package com.oblutack.timenote.feature_timer.presentation
 
-import com.oblutack.timenote.ui.theme.Palette
-import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.PanTool
 import com.oblutack.timenote.ui.haptics.rememberHaptics
 import com.oblutack.timenote.ui.haptics.Beat
 import com.oblutack.timenote.feature_timer.domain.canEditWhileRunning
@@ -463,9 +462,8 @@ fun TimerScreen(
                     contentPadding = capturePadding
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Bolt,
+                        imageVector = Icons.Default.PanTool,
                         contentDescription = null,
-                        tint = Palette.Coral,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))

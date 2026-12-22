@@ -27,15 +27,25 @@ data class HistoryFilter(
     val hasBranches: Boolean = false,
     val pinnedOnly: Boolean = false,
     /** Only sessions rated at least this (1 to 5); 0 means any. */
-    val minRating: Int = 0
+    val minRating: Int = 0,
+    /** Only sessions whose intention was kept this way ("Did it?"); null means any. Sessions without an answer never pass. */
+    val outcome: IntentionOutcome? = null
 ) {
     /** True when any filter is on (the search words do not count here). */
     val isActive: Boolean
-        get() = date != DateFilter.Any || folderId != null || tagIds.isNotEmpty() || hasNotes || hasVoice || hasBranches || pinnedOnly || minRating > 0
+        get() = date != DateFilter.Any || folderId != null || tagIds.isNotEmpty() || hasNotes || hasVoice || hasBranches || pinnedOnly || minRating > 0 || outcome != null
 }
 
 /** The next step of the rating chip: any, then 3 or more stars, 4 or more, 5, and back to any. */
 fun nextMinRating(current: Int): Int = when (current) { 0 -> 3; 3 -> 4; 4 -> 5; else -> 0 }
+
+/** The next step of the "Did it" chip: any, then Yes, Partly, No, and back to any. */
+fun nextOutcomeFilter(current: IntentionOutcome?): IntentionOutcome? = when (current) {
+    null -> IntentionOutcome.YES
+    IntentionOutcome.YES -> IntentionOutcome.PARTLY
+    IntentionOutcome.PARTLY -> IntentionOutcome.NO
+    IntentionOutcome.NO -> null
+}
 
 /** The notes a person wrote: not the clock's entries and not the line that says where a branch came from. */
 fun noteCountOf(session: Timenote): Int =
@@ -93,6 +103,7 @@ fun filterSessions(
             (!filter.hasBranches || session.id in parentIds) &&
             (!filter.pinnedOnly || session.isPinned) &&
             (filter.minRating == 0 || (session.rating ?: 0) >= filter.minRating) &&
+            (filter.outcome == null || session.intentionOutcome == filter.outcome) &&
             (query.isBlank() || matchesQuery(session, query))
     }
 }

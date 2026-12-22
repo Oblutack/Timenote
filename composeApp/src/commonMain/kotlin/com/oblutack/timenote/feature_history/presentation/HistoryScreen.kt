@@ -265,6 +265,7 @@ fun HistoryScreen(
                     onToggleBranches = { viewModel.toggleHasBranches() },
                     onTogglePinned = { viewModel.togglePinnedOnly() },
                     onCycleRating = { viewModel.cycleMinRating() },
+                    onCycleOutcome = { viewModel.cycleOutcomeFilter() },
                     onClearAll = { isCalendarView = false; viewModel.clearAllFilters() }
                 )
 
