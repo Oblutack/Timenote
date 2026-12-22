@@ -1,5 +1,6 @@
 package com.oblutack.timenote.feature_history.presentation
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -68,7 +69,7 @@ fun SmartFoldersRow(searches: List<SavedSearch>, countOf: (SavedSearch) -> Int, 
     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(searches, key = { it.id }) { search ->
             val count = countOf(search)
-            Box(modifier = Modifier.width(190.dp).clip(TnShape.Card).background(SurfaceDark).clickable { onOpen(search) }.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)) {
+            Box(modifier = Modifier.width(190.dp).clip(TnShape.Card).background(SurfaceDark).clickable(role = Role.Button) { onOpen(search) }.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)) {
                 Column(modifier = Modifier.padding(end = 36.dp)) {
                     Text(search.name, color = TextPrimary, fontSize = TnType.BodyLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(modifier = Modifier.height(2.dp))

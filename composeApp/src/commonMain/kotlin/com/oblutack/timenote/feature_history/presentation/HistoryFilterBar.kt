@@ -1,5 +1,8 @@
 package com.oblutack.timenote.feature_history.presentation
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.oblutack.timenote.ui.components.TnDropdownMenu
@@ -96,7 +99,7 @@ fun HistoryTopBar(
                         .fillMaxHeight()
                         .clip(TnShape.Pill)
                         .background(if (selectedTab == index) TnTheme.colors.surfaceRaised else Color.Transparent)
-                        .clickable { onTabSelected(index) },
+                        .clickable(role = Role.Button) { onTabSelected(index) },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -170,9 +173,10 @@ fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(TnShape.Pill)
+            .semantics { this.selected = selected }
             .background(if (selected) DefaultAccentColor.copy(alpha = 0.15f) else SurfaceDark)
             .border(1.dp, if (selected) DefaultAccentColor else TextSecondary.copy(alpha = 0.3f), TnShape.Pill)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         Text(
@@ -216,7 +220,7 @@ fun HistoryFilterChips(
         if (filter.isActive || searchActive) {
             item {
                 Box(
-                    modifier = Modifier.clip(TnShape.Pill).clickable(onClick = onClearAll).padding(horizontal = 12.dp, vertical = 8.dp)
+                    modifier = Modifier.clip(TnShape.Pill).clickable(role = Role.Button, onClick = onClearAll).padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text("Clear all", color = TextSecondary, fontSize = TnType.Label, fontWeight = FontWeight.Medium)
                 }
@@ -272,8 +276,9 @@ private fun SheetOption(label: String, selected: Boolean, dot: Color? = null, on
         modifier = Modifier
             .fillMaxWidth()
             .clip(TnShape.Small)
+            .semantics { this.selected = selected }
             .background(if (selected) DefaultAccentColor.copy(alpha = 0.15f) else Color.Transparent)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

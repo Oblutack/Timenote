@@ -1,4 +1,5 @@
 package com.oblutack.timenote.feature_insights.presentation
+import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.launch
 import com.oblutack.timenote.core.ShownItem
 import com.oblutack.timenote.core.shown
@@ -128,7 +129,7 @@ fun InsightsScreen(onBackClick: () -> Unit, onTimenoteClick: (String) -> Unit) {
                         .weight(1f)
                         .clip(TnShape.Pill)
                         .background(if (selected) TnTheme.colors.surfaceRaised else Color.Transparent)
-                        .clickable { tab = index }
+                        .clickable(role = Role.Button) { tab = index }
                         .padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -362,7 +363,7 @@ private fun HighlightsCard(review: WeeklyReview, streaks: Pair<Int, Int>, onTime
     Card {
         SectionLabel("Highlights")
         review.longest?.let { longest ->
-            Row(modifier = Modifier.fillMaxWidth().clickable { onTimenoteClick(longest.id) }, verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onTimenoteClick(longest.id) }, verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Longest session", color = TextSecondary, fontSize = TnType.Caption)
                     Text(longest.title, color = TextPrimary, fontSize = TnType.Body, maxLines = 1)
@@ -391,7 +392,7 @@ private fun MarkedNotesCard(review: WeeklyReview, onTimenoteClick: (String) -> U
         SectionLabel("Ideas and blockers")
         review.markedNotes.forEachIndexed { index, note ->
             if (index > 0) Spacer(modifier = Modifier.height(12.dp))
-            Column(modifier = Modifier.fillMaxWidth().clickable { onTimenoteClick(note.sessionId) }) {
+            Column(modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onTimenoteClick(note.sessionId) }) {
                 Text("${note.label.displayName} · ${note.sessionTitle}", color = TextSecondary, fontSize = TnType.Caption, maxLines = 1)
                 Text(note.text, color = TextPrimary, fontSize = TnType.Body, maxLines = 3)
             }

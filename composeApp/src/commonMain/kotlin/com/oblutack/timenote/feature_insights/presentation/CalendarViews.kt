@@ -1,5 +1,10 @@
 package com.oblutack.timenote.feature_insights.presentation
 
+import androidx.compose.ui.semantics.Role
+import com.oblutack.timenote.core.dayDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.oblutack.timenote.ui.components.TnDropdownMenu
 import com.oblutack.timenote.ui.components.TnMenuItem
 import androidx.compose.foundation.background
@@ -142,7 +147,7 @@ private fun FilterChip(label: String, active: Boolean, options: List<Pair<String
             modifier = Modifier
                 .clip(TnShape.Pill)
                 .background(SurfaceDark)
-                .clickable { open = true }
+                .clickable(role = Role.Button) { open = true }
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -199,7 +204,7 @@ private fun YearGrid(
                                     color = TextPrimary, fontSize = TnType.Micro, fontWeight = FontWeight.Medium, softWrap = false, maxLines = 2, lineHeight = 12.sp,
                                     modifier = Modifier
                                         .wrapContentSize(align = Alignment.TopStart, unbounded = true)
-                                        .clickable { onOpenMonth(label.year, label.monthNumber) }
+                                        .clickable(role = Role.Button) { onOpenMonth(label.year, label.monthNumber) }
                                 )
                             }
                         }
@@ -214,7 +219,8 @@ private fun YearGrid(
                                         .clip(RoundedCornerShape(4.dp))
                                         .background(dayColor(level))
                                         .then(if (day == selectedDay) Modifier.border(1.dp, TnTheme.colors.onBackground, RoundedCornerShape(4.dp)) else Modifier)
-                                        .clickable { onSelectDay(if (day == selectedDay) null else day) }
+                                        .semantics { contentDescription = dayDescription(day, totals[day] ?: 0); this.selected = day == selectedDay }
+                                        .clickable(role = Role.Button) { onSelectDay(if (day == selectedDay) null else day) }
                                 )
                             }
                         }
@@ -311,6 +317,14 @@ private fun MonthGrid(
 private fun MonthCell(
     day: LocalDate, future: Boolean, isToday: Boolean, selected: Boolean, seconds: Int,
     parts: List<com.oblutack.timenote.feature_insights.domain.ColorPart>, limits: List<Int>, onClick: () -> Unit
+) = com.oblutack.timenote.ui.components.LimitFontScale {
+    MonthCellContent(day, future, isToday, selected, seconds, parts, limits, onClick)
+}
+
+@Composable
+private fun MonthCellContent(
+    day: LocalDate, future: Boolean, isToday: Boolean, selected: Boolean, seconds: Int,
+    parts: List<com.oblutack.timenote.feature_insights.domain.ColorPart>, limits: List<Int>, onClick: () -> Unit
 ) {
     val shape = TnShape.Small
     val level = intensityLevel(seconds, limits)
@@ -321,7 +335,8 @@ private fun MonthCell(
             .clip(shape)
             .background(if (level == 0) TnTheme.colors.surfaceRaised.copy(alpha = if (future) 0.35f else 0.7f) else DefaultAccentColor.copy(alpha = LEVEL_ALPHA[level - 1] * 0.35f))
             .then(if (selected) Modifier.border(1.dp, TnTheme.colors.onBackground, shape) else Modifier)
-            .then(if (future) Modifier else Modifier.clickable(onClick = onClick))
+            .semantics { contentDescription = dayDescription(day, seconds); this.selected = selected }
+            .then(if (future) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
             .padding(horizontal = 4.dp, vertical = 3.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
@@ -363,7 +378,7 @@ private fun DayDetails(sessions: List<Timenote>, day: LocalDate?, zone: TimeZone
         list.forEach { s ->
             Spacer(modifier = Modifier.height(12.dp))
             val saved = Instant.fromEpochMilliseconds(s.createdAt).toLocalDateTime(zone)
-            Row(modifier = Modifier.fillMaxWidth().clickable { onTimenoteClick(s.id) }, verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onTimenoteClick(s.id) }, verticalAlignment = Alignment.CenterVertically) {
                 Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(s.tags.firstOrNull()?.color ?: TnTheme.colors.untagged))
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {

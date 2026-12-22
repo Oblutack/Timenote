@@ -1,4 +1,5 @@
 package com.oblutack.timenote.feature_history.presentation
+import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.feature_history.domain.SavedSearch
 import com.oblutack.timenote.feature_history.domain.searchSuggestions
 import com.oblutack.timenote.feature_history.domain.HistoryFilter
@@ -454,7 +455,7 @@ fun HistoryScreen(
                         .fillMaxWidth()
                         .height(56.dp)
                         .clip(TnShape.Card)
-                        .clickable { openNewFolder() }
+                        .clickable(role = Role.Button) { openNewFolder() }
                         .drawBehind {
                             drawRoundRect(
                                 color = dashColor.copy(alpha = 0.5f),

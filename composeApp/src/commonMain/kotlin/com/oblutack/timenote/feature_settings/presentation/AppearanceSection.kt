@@ -1,5 +1,8 @@
 package com.oblutack.timenote.feature_settings.presentation
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,9 +57,10 @@ fun AppearanceSection(
                     modifier = Modifier
                         .weight(1f)
                         .clip(TnShape.Pill)
+                        .semantics { this.selected = selected }
                         .background(if (selected) DefaultAccentColor.copy(alpha = 0.15f) else TnTheme.colors.surfaceRaised)
                         .then(if (selected) Modifier.border(1.dp, DefaultAccentColor, TnShape.Pill) else Modifier)
-                        .clickable { onThemeMode(mode) }
+                        .clickable(role = Role.Button) { onThemeMode(mode) }
                         .padding(vertical = 10.dp)
                 ) {
                     Text(

@@ -1,5 +1,6 @@
 package com.oblutack.timenote.feature_history.presentation
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -112,7 +113,7 @@ fun VoiceClipControls(
             modifier = Modifier
                 .clip(TnShape.Pill)
                 .background(SurfaceDark)
-                .clickable(onClickLabel = "Change playback speed", onClick = onCycleSpeed)
+                .clickable(role = Role.Button, onClickLabel = "Change playback speed", onClick = onCycleSpeed)
                 .semantics { contentDescription = "Playback speed ${formatPlaybackSpeed(speed)}" }
                 .padding(horizontal = 10.dp, vertical = 6.dp)
         )

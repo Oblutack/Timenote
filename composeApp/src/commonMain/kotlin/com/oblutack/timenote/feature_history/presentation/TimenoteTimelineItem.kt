@@ -1,4 +1,5 @@
 package com.oblutack.timenote.feature_history.presentation
+import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.ui.theme.TnShape
 import com.oblutack.timenote.ui.theme.TnTheme
 import com.oblutack.timenote.ui.theme.TnType
@@ -137,7 +138,7 @@ fun TimenoteTimelineItem(
                         .clip(TnShape.Pill)
                         .background(SurfaceDark)
                         .border(1.dp, DefaultAccentColor, TnShape.Pill)
-                        .clickable { event.audioPath?.let(onPlayAudioClick) }
+                        .clickable(role = Role.Button) { event.audioPath?.let(onPlayAudioClick) }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -174,7 +175,7 @@ fun TimenoteTimelineItem(
                             .clip(TnShape.Small)
                             .background(DefaultAccentColor.copy(alpha = 0.1f))
                             .border(1.dp, DefaultAccentColor.copy(alpha = 0.3f), TnShape.Small)
-                            .clickable { onChildClick(child.id) }
+                            .clickable(role = Role.Button) { onChildClick(child.id) }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

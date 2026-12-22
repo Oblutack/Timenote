@@ -1,5 +1,10 @@
 package com.oblutack.timenote.feature_history.presentation
 
+import androidx.compose.ui.semantics.Role
+import com.oblutack.timenote.core.dayDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -55,12 +60,25 @@ fun DayStrip(
     goalMet: Map<LocalDate, Boolean> = emptyMap(),
     onDayClick: (LocalDate) -> Unit,
     onOpenInsights: () -> Unit
+) = com.oblutack.timenote.ui.components.LimitFontScale(max = 1.15f) {
+    DayStripContent(totals, today, selectedDate, currentStreak, goalMet, onDayClick, onOpenInsights)
+}
+
+@Composable
+private fun DayStripContent(
+    totals: Map<String, Int>,
+    today: LocalDate,
+    selectedDate: LocalDate?,
+    currentStreak: Int,
+    goalMet: Map<LocalDate, Boolean> = emptyMap(),
+    onDayClick: (LocalDate) -> Unit,
+    onOpenInsights: () -> Unit
 ) {
     val days = remember(today) { (DAYS_SHOWN - 1 downTo 0).map { today.minus(DatePeriod(days = it)) } }
     val limits = remember(totals) { intensityLimits(totals.values) }
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(TnShape.Card).background(SurfaceDark).padding(12.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth().clip(TnShape.Small).clickable(onClick = onOpenInsights),
+            modifier = Modifier.fillMaxWidth().clip(TnShape.Small).clickable(role = Role.Button, onClick = onOpenInsights),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -83,7 +101,8 @@ fun DayStrip(
                             .clip(TnShape.Small)
                             .background(if (level == 0) TnTheme.colors.surfaceRaised else DefaultAccentColor.copy(alpha = LEVEL_ALPHA[level - 1]))
                             .then(if (selected) Modifier.border(1.dp, TnTheme.colors.onBackground, TnShape.Small) else Modifier)
-                            .clickable { onDayClick(day) },
+                            .semantics { contentDescription = dayDescription(day, totals[day.toString()] ?: 0); this.selected = selected }
+                            .clickable(role = Role.Button) { onDayClick(day) },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(

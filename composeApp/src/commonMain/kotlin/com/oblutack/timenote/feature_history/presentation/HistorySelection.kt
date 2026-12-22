@@ -1,5 +1,6 @@
 package com.oblutack.timenote.feature_history.presentation
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -95,7 +96,7 @@ fun SelectionBar(
 @Composable
 private fun SelectionAction(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
     Column(
-        modifier = Modifier.clip(TnShape.Small).clickable { onClick() }.padding(horizontal = 14.dp, vertical = 6.dp),
+        modifier = Modifier.clip(TnShape.Small).clickable(role = Role.Button) { onClick() }.padding(horizontal = 14.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
@@ -129,7 +130,7 @@ fun BulkTagSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(TnShape.Small)
-                            .clickable { onToggle(tag) }
+                            .clickable(role = Role.Button) { onToggle(tag) }
                             .padding(vertical = 12.dp, horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween

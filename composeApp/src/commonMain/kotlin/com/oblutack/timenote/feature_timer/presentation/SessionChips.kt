@@ -1,5 +1,6 @@
 package com.oblutack.timenote.feature_timer.presentation
 
+import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.ui.components.TnDropdownMenu
 import com.oblutack.timenote.ui.components.TnMenuItem
 import com.oblutack.timenote.ui.components.TnMenuTone
@@ -74,7 +75,7 @@ fun SessionChips(state: TimerState, onAction: (TimerAction) -> Unit) {
                     .clip(TnShape.Pill)
                     .background(if (folder != null) folder.color.copy(alpha = 0.2f) else Color.Transparent)
                     .border(1.dp, folder?.color ?: TextSecondary.copy(alpha = 0.5f), TnShape.Pill)
-                    .clickable { folderMenuOpen = true }
+                    .clickable(role = Role.Button) { folderMenuOpen = true }
                     .padding(horizontal = 14.dp, vertical = 8.dp)
             ) {
                 if (folder != null) {
@@ -119,7 +120,7 @@ fun SessionChips(state: TimerState, onAction: (TimerAction) -> Unit) {
                     .clip(TnShape.Pill)
                     .background(tag.color.copy(alpha = 0.2f))
                     .border(1.dp, tag.color, TnShape.Pill)
-                    .clickable { onAction(TimerAction.ToggleTagsRowVisibility) }
+                    .clickable(role = Role.Button) { onAction(TimerAction.ToggleTagsRowVisibility) }
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Box(modifier = Modifier.size(8.dp).background(tag.color, CircleShape))
@@ -133,7 +134,7 @@ fun SessionChips(state: TimerState, onAction: (TimerAction) -> Unit) {
                 color = TextSecondary,
                 fontSize = TnType.Caption,
                 fontWeight = FontWeight.Medium,
-                modifier = Modifier.align(Alignment.CenterVertically).clickable { onAction(TimerAction.ToggleTagsRowVisibility) }.padding(4.dp)
+                modifier = Modifier.align(Alignment.CenterVertically).clickable(role = Role.Button) { onAction(TimerAction.ToggleTagsRowVisibility) }.padding(4.dp)
             )
         }
 
@@ -143,7 +144,7 @@ fun SessionChips(state: TimerState, onAction: (TimerAction) -> Unit) {
                 .clip(TnShape.Pill)
                 .background(if (state.selectedCategories.isNotEmpty()) TnTheme.colors.surface else Color.Transparent)
                 .border(1.dp, TextSecondary.copy(alpha = 0.5f), TnShape.Pill)
-                .clickable { onAction(TimerAction.ToggleTagsRowVisibility) }
+                .clickable(role = Role.Button) { onAction(TimerAction.ToggleTagsRowVisibility) }
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
             Text(
@@ -188,7 +189,7 @@ fun SessionSummaryRow(state: TimerState, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(TnShape.Medium)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
         Box(modifier = Modifier.size(10.dp).background(state.selectedCategories.identityColor(TnTheme.colors.untagged), CircleShape))

@@ -1,5 +1,10 @@
 package com.oblutack.timenote.feature_history.presentation
 
+import androidx.compose.ui.semantics.Role
+import com.oblutack.timenote.feature_history.domain.cardDuration
+import com.oblutack.timenote.core.formatDuration
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
@@ -39,7 +44,10 @@ fun SessionStripBar(
     val total = strip.totalSeconds.coerceAtLeast(1).toFloat()
     val dotColor = TnTheme.colors.onBackground
     BoxWithConstraints(modifier = modifier.fillMaxWidth().height(if (markers.isEmpty()) 8.dp else 32.dp)) {
-        Row(modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().height(8.dp).clip(TnShape.Pill)) {
+        val work = strip.segments.filter { it.kind == StripKind.WORK }.sumOf { it.seconds }
+        val breaks = strip.segments.filter { it.kind == StripKind.BREAK }.sumOf { it.seconds }
+        val summary = "Session: ${cardDuration(work)} of work" + if (breaks > 0) ", ${cardDuration(breaks)} of breaks" else ""
+        Row(modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().height(8.dp).clip(TnShape.Pill).semantics { contentDescription = summary }) {
             strip.segments.forEach { segment ->
                 Box(
                     modifier = Modifier
@@ -57,7 +65,8 @@ fun SessionStripBar(
                     .offset(x = centre - 12.dp, y = 0.dp)
                     .size(24.dp)
                     .clip(CircleShape)
-                    .clickable(onClickLabel = "Go to this note") { onMarkerClick(marker.eventId) },
+                    .semantics { contentDescription = (if (marker.isVoice) "Voice memo at " else "Note at ") + formatDuration(marker.atSeconds) }
+                    .clickable(role = Role.Button, onClickLabel = "Go to this note") { onMarkerClick(marker.eventId) },
                 contentAlignment = Alignment.Center
             ) {
                 Box(modifier = Modifier.size(if (marker.isVoice) 10.dp else 8.dp).clip(CircleShape).background(dotColor))

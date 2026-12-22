@@ -1,5 +1,6 @@
 package com.oblutack.timenote.feature_history.presentation
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.filled.Folder
 import com.oblutack.timenote.ui.components.EmptyState
 import com.oblutack.timenote.ui.theme.TnTheme
@@ -253,7 +254,7 @@ fun FolderDetailScreen(
                                     .clip(TnShape.Medium)
                                     // Premium ghost border
                                     .border(1.dp, TextSecondary.copy(alpha = 0.3f), TnShape.Medium)
-                                    .clickable {
+                                    .clickable(role = Role.Button) {
                                         sessionRepository.assignFolderToTimenote(session.id, folder.id)
                                     }
                                     .padding(16.dp),

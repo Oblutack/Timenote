@@ -1,5 +1,8 @@
 package com.oblutack.timenote.feature_history.presentation
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -93,9 +96,10 @@ fun ReviewFields(
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier
                             .clip(TnShape.Pill)
+                            .semantics { this.selected = selected }
                             .background(if (selected) TnTheme.colors.accent else SurfaceDark)
                             .border(1.dp, if (selected) TnTheme.colors.accent else TextSecondary.copy(alpha = 0.3f), TnShape.Pill)
-                            .clickable { onOutcome(option) }
+                            .clickable(role = Role.Button) { onOutcome(option) }
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                 }
@@ -111,7 +115,7 @@ fun ReviewFields(
                     imageVector = if (filled) Icons.Default.Star else Icons.Default.StarBorder,
                     contentDescription = "$star of $MAX_RATING",
                     tint = if (filled) Palette.Sand else TextSecondary,
-                    modifier = Modifier.size(36.dp).clip(TnShape.Small).clickable { onRating(star) }.padding(2.dp)
+                    modifier = Modifier.size(44.dp).clip(TnShape.Small).clickable(role = Role.RadioButton) { onRating(star) }.padding(8.dp)
                 )
             }
         }

@@ -1,4 +1,5 @@
 package com.oblutack.timenote.feature_insights.presentation
+import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.core.ShownItem
 import com.oblutack.timenote.core.shown
 
@@ -48,7 +49,7 @@ fun TrendsContent(sessions: List<Timenote>, folders: List<ProjectFolder>, today:
         TrendCard("On this day") {
             memories.forEachIndexed { index, item ->
                 if (index > 0) Spacer(modifier = Modifier.height(12.dp))
-                Column(modifier = Modifier.fillMaxWidth().clickable { onTimenoteClick(item.session.id) }) {
+                Column(modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onTimenoteClick(item.session.id) }) {
                     Text(if (item.yearsAgo == 1) "One year ago" else "${item.yearsAgo} years ago", color = TextSecondary, fontSize = TnType.Caption)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(item.session.title.ifBlank { "Untitled Session" }, color = TextPrimary, fontSize = TnType.Body, maxLines = 1, modifier = Modifier.weight(1f))

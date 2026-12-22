@@ -1,4 +1,5 @@
 package com.oblutack.timenote.feature_timer.presentation
+import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.ui.components.TnDropdownMenu
 import com.oblutack.timenote.ui.components.TnMenuDivider
 import com.oblutack.timenote.ui.components.TnMenuItem
@@ -162,7 +163,7 @@ fun TimerScreen(
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                androidx.compose.material3.IconButton(onClick = { viewModel.onAction(TimerAction.ClearContinuation) }, modifier = Modifier.size(36.dp)) {
+                androidx.compose.material3.IconButton(onClick = { viewModel.onAction(TimerAction.ClearContinuation) }, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Default.Close, contentDescription = "Do not continue that session", tint = TextSecondary, modifier = Modifier.size(16.dp))
                 }
             }
@@ -468,7 +469,7 @@ fun TimerScreen(
                         modifier = Modifier
                             .clip(TnShape.Pill)
                             .background(SurfaceDark)
-                            .clickable {
+                            .clickable(role = Role.Button) {
                                 haptics.play(Beat.Start)
                                 permissions.notifications { viewModel.onAction(TimerAction.StartContinuation(chip.id)) }
                             }
@@ -815,7 +816,7 @@ private fun SessionControls(state: TimerState, onAction: (TimerAction) -> Unit, 
                         .clip(TnShape.Pill)
                         .background(SurfaceDark)
                         .border(1.dp, TextSecondary, TnShape.Pill)
-                        .clickable { onAction(TimerAction.OpenCreateTagDialog) }
+                        .clickable(role = Role.Button) { onAction(TimerAction.OpenCreateTagDialog) }
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text(
@@ -830,7 +831,7 @@ private fun SessionControls(state: TimerState, onAction: (TimerAction) -> Unit, 
                         .clip(TnShape.Pill)
                         .background(SurfaceDark)
                         .border(1.dp, TextSecondary, TnShape.Pill)
-                        .clickable { onAction(TimerAction.OpenManageTagsSheet) }
+                        .clickable(role = Role.Button) { onAction(TimerAction.OpenManageTagsSheet) }
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text(
@@ -851,7 +852,7 @@ private fun SessionControls(state: TimerState, onAction: (TimerAction) -> Unit, 
                                 if (isSelected) Modifier.border(1.dp, folder.color, TnShape.Pill)
                                 else Modifier
                             )
-                            .clickable { onAction(TimerAction.ToggleCategory(folder)) }
+                            .clickable(role = Role.Button) { onAction(TimerAction.ToggleCategory(folder)) }
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -876,7 +877,7 @@ private fun SessionControls(state: TimerState, onAction: (TimerAction) -> Unit, 
                             .clip(TnShape.Pill)
                             .background(SurfaceDark)
                             .border(1.dp, TextSecondary, TnShape.Pill)
-                            .clickable { onAction(TimerAction.ToggleTagMenu) }
+                            .clickable(role = Role.Button) { onAction(TimerAction.ToggleTagMenu) }
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Text(

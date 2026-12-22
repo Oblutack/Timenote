@@ -1,5 +1,6 @@
 package com.oblutack.timenote.feature_timer.presentation
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -77,7 +78,7 @@ private fun BlockChip(label: String, selected: Boolean, onClick: () -> Unit) {
             .clip(TnShape.Pill)
             .background(if (selected) accent.copy(alpha = 0.16f) else SurfaceDark)
             .border(1.dp, if (selected) accent else TextSecondary.copy(alpha = 0.3f), TnShape.Pill)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 6.dp)
     )
 }

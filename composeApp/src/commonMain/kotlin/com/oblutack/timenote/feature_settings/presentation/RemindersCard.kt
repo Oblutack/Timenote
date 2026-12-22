@@ -1,10 +1,13 @@
 package com.oblutack.timenote.feature_settings.presentation
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -97,20 +100,32 @@ private fun ReminderSwitch(title: String, hint: String, checked: Boolean, onChec
 }
 
 /** A time of day with minus and plus in quarter-hour steps; it wraps around midnight. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun TimeStepper(label: String, minute: Int, onChange: (Int) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = TextSecondary, fontSize = TnType.Body, modifier = Modifier.weight(1f))
-        StepChip("\u2212") { onChange((minute - STEP_MINUTES + MINUTES_PER_DAY) % MINUTES_PER_DAY) }
-        Text(clockText(minute), color = TextPrimary, fontSize = TnType.BodyLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.width(72.dp))
-        StepChip("+") { onChange((minute + STEP_MINUTES) % MINUTES_PER_DAY) }
+    // with a large font the label and the stepper do not fit side by side: the stepper goes to the next line
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = TextSecondary, fontSize = TnType.Body)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StepChip("\u2212") { onChange((minute - STEP_MINUTES + MINUTES_PER_DAY) % MINUTES_PER_DAY) }
+            Text(
+                clockText(minute), color = TextPrimary, fontSize = TnType.BodyLarge, fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 72.dp).padding(horizontal = 8.dp)
+            )
+            StepChip("+") { onChange((minute + STEP_MINUTES) % MINUTES_PER_DAY) }
+        }
     }
 }
 
 @Composable
 private fun StepChip(label: String, onClick: () -> Unit) {
     Box(
-        modifier = Modifier.clip(TnShape.Pill).background(TnTheme.colors.surfaceRaised).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 6.dp),
+        modifier = Modifier.clip(TnShape.Pill).background(TnTheme.colors.surfaceRaised).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) { Text(label, color = TextPrimary, fontSize = TnType.Body) }
 }

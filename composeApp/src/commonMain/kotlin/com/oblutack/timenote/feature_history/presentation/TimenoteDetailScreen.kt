@@ -1,4 +1,5 @@
 package com.oblutack.timenote.feature_history.presentation
+import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.ui.components.TnDropdownMenu
 import com.oblutack.timenote.ui.components.TnMenuDivider
 import com.oblutack.timenote.ui.components.TnMenuItem
@@ -332,7 +333,7 @@ fun TimenoteDetailScreen(
                 fontSize = TnType.Body,
                 modifier = Modifier
                     .padding(bottom = 16.dp)
-                    .then(if (parent != null) Modifier.clickable { onTimenoteClick(parent.id) } else Modifier)
+                    .then(if (parent != null) Modifier.clickable(role = Role.Button) { onTimenoteClick(parent.id) } else Modifier)
             )
         }
 
@@ -346,7 +347,7 @@ fun TimenoteDetailScreen(
                 fontSize = TnType.Body,
                 modifier = Modifier
                     .padding(bottom = 16.dp)
-                    .then(if (earlier != null) Modifier.clickable { onTimenoteClick(earlier.id) } else Modifier)
+                    .then(if (earlier != null) Modifier.clickable(role = Role.Button) { onTimenoteClick(earlier.id) } else Modifier)
             )
         }
 
@@ -361,7 +362,7 @@ fun TimenoteDetailScreen(
                     fontSize = 32.sp,
                     lineHeight = 38.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.fillMaxWidth().sharedAcrossScreens(sessionTitleKey(timenote.id)).clickable { isEditingTitle = true }
+                    modifier = Modifier.fillMaxWidth().sharedAcrossScreens(sessionTitleKey(timenote.id)).clickable(role = Role.Button) { isEditingTitle = true }
                 )
             } else {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -397,7 +398,7 @@ fun TimenoteDetailScreen(
         Box(
             modifier = Modifier
                 .clip(TnShape.Pill)
-                .clickable { isFolderDialogOpen = true }
+                .clickable(role = Role.Button) { isFolderDialogOpen = true }
                 .background(currentFolder?.color?.copy(alpha = 0.2f) ?: SurfaceDark)
                 .padding(horizontal = 12.dp, vertical = 6.dp)
         ) {
@@ -496,7 +497,7 @@ fun TimenoteDetailScreen(
                     .fillMaxWidth()
                     .clip(TnShape.Medium)
                     .background(SurfaceDark)
-                    .clickable { reviewSheetOpen = true }
+                    .clickable(role = Role.Button) { reviewSheetOpen = true }
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -532,6 +533,7 @@ fun TimenoteDetailScreen(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 80.dp)
                 .clickable(
+                    role = Role.Button,
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
                 ) { isEditingDescription = true }
@@ -564,6 +566,7 @@ fun TimenoteDetailScreen(
                                         modifier = Modifier
                                             .size(22.dp)
                                             .clickable(
+                                                role = Role.Checkbox,
                                                 interactionSource = remember { MutableInteractionSource() },
                                                 indication = null
                                             ) {
@@ -677,7 +680,7 @@ fun TimenoteDetailScreen(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(SurfaceDark)
-                        .clickable {
+                        .clickable(role = Role.Button) {
                             tempSelectedTags = timenote.tags // Reset temp state
                             isEditTagsSheetOpen = true
                         }
@@ -699,7 +702,7 @@ fun TimenoteDetailScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(TnShape.Small)
-                .clickable { isTimelineExpanded = !isTimelineExpanded }
+                .clickable(role = Role.Button) { isTimelineExpanded = !isTimelineExpanded }
                 .padding(horizontal = 8.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -753,7 +756,7 @@ fun TimenoteDetailScreen(
                             .weight(1f)
                             .clip(TnShape.Pill)
                             .background(if (!isNotesOnlyView) activeBg else Color.Transparent)
-                            .clickable {
+                            .clickable(role = Role.Button) {
                                 if (enableHaptics) haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                                 isNotesOnlyView = false
                             }
@@ -772,7 +775,7 @@ fun TimenoteDetailScreen(
                             .weight(1f)
                             .clip(TnShape.Pill)
                             .background(if (isNotesOnlyView) activeBg else Color.Transparent)
-                            .clickable {
+                            .clickable(role = Role.Button) {
                                 if (enableHaptics) haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                                 isNotesOnlyView = true
                             }
@@ -881,7 +884,7 @@ fun TimenoteDetailScreen(
                         .padding(bottom = 8.dp)
                         .clip(TnShape.Small)
                         .background(SurfaceDark)
-                        .clickable { onTimenoteClick(child.id) }
+                        .clickable(role = Role.Button) { onTimenoteClick(child.id) }
                         .padding(12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -909,7 +912,7 @@ fun TimenoteDetailScreen(
                         .padding(bottom = 8.dp)
                         .clip(TnShape.Small)
                         .background(SurfaceDark)
-                        .clickable { onTimenoteClick(next.id) }
+                        .clickable(role = Role.Button) { onTimenoteClick(next.id) }
                         .padding(12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -939,7 +942,7 @@ fun TimenoteDetailScreen(
                         .padding(bottom = 8.dp)
                         .clip(TnShape.Small)
                         .background(SurfaceDark)
-                        .clickable { onTimenoteClick(link.sessionId) }
+                        .clickable(role = Role.Button) { onTimenoteClick(link.sessionId) }
                         .padding(12.dp)
                 ) {
                     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {

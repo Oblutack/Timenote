@@ -1,5 +1,8 @@
 package com.oblutack.timenote.feature_history.presentation
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -209,8 +212,9 @@ private fun PastChip(label: String, selected: Boolean, enabled: Boolean = true, 
     Box(
         modifier = Modifier
             .clip(TnShape.Pill)
+            .semantics { this.selected = selected }
             .background(if (selected) DefaultAccentColor else TnTheme.colors.surfaceRaised)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(role = Role.Button, enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {

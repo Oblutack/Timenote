@@ -1,5 +1,8 @@
 package com.oblutack.timenote.feature_settings.presentation
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.ui.theme.TnShape
 import com.oblutack.timenote.ui.theme.Palette
 import com.oblutack.timenote.ui.theme.TnTheme
@@ -124,7 +127,7 @@ fun SettingsScreen(
 
         // --- CUSTOMIZE: what each screen shows ---
         Row(
-            modifier = Modifier.fillMaxWidth().clip(TnShape.Card).background(SurfaceDark).clickable(onClick = onCustomizeClick).padding(16.dp),
+            modifier = Modifier.fillMaxWidth().clip(TnShape.Card).background(SurfaceDark).clickable(role = Role.Button, onClick = onCustomizeClick).padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -375,7 +378,7 @@ fun SettingsScreen(
                         .clip(CircleShape)
                         .background(SurfaceDark)
                         .border(1.dp, TextSecondary.copy(alpha = 0.5f), CircleShape)
-                        .clickable { isColorPickerOpen = true },
+                        .clickable(role = Role.Button) { isColorPickerOpen = true },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Default.Add, contentDescription = "Add Color", tint = TextSecondary)
@@ -421,7 +424,7 @@ fun SettingsScreen(
                     .padding(8.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().clickable { backupLauncher.export() }.padding(12.dp),
+                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { backupLauncher.export() }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.Default.Share, contentDescription = null, tint = TextPrimary)
@@ -436,7 +439,7 @@ fun SettingsScreen(
                 Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(BackgroundDark))
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().clickable { isExportSheetOpen = true }.padding(12.dp),
+                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { isExportSheetOpen = true }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.Default.Share, contentDescription = null, tint = TextPrimary)
@@ -451,7 +454,7 @@ fun SettingsScreen(
                 Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(BackgroundDark))
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().clickable { isImportSheetOpen = true }.padding(12.dp),
+                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { isImportSheetOpen = true }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, tint = TextPrimary)
@@ -466,7 +469,7 @@ fun SettingsScreen(
                 Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(BackgroundDark))
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().clickable { backupLauncher.import() }.padding(12.dp),
+                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { backupLauncher.import() }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, tint = TextPrimary)
@@ -504,7 +507,7 @@ fun SettingsScreen(
                 ) {
                     // 1. Help & Tutorials
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable { isHelpSheetOpen = true }.padding(12.dp),
+                        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { isHelpSheetOpen = true }.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Default.Info, contentDescription = "Help", tint = TextPrimary)
@@ -516,7 +519,7 @@ fun SettingsScreen(
 
                     // 2. Report a Bug
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable {
+                        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) {
                             // the email already says which app and system version it is about
                             uriHandler.openUri(bugReportLink(appInfo))
                         }.padding(12.dp),
@@ -551,7 +554,7 @@ fun SettingsScreen(
                     if (PRIVACY_POLICY_URL.isNotBlank()) {
                         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(BackgroundDark))
                         Row(
-                            modifier = Modifier.fillMaxWidth().clickable { uriHandler.openUri(PRIVACY_POLICY_URL) }.padding(12.dp),
+                            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { uriHandler.openUri(PRIVACY_POLICY_URL) }.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("Privacy policy", color = TextPrimary, fontSize = TnType.BodyLarge)
@@ -559,7 +562,7 @@ fun SettingsScreen(
                     }
                     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(BackgroundDark))
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable { isLicensesOpen = true }.padding(12.dp),
+                        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { isLicensesOpen = true }.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("Open-source libraries", color = TextPrimary, fontSize = TnType.BodyLarge)
@@ -797,6 +800,7 @@ private val STREAK_MINUTE_CHOICES = listOf(0 to "Any session", 15 to "15 min", 3
 private val WEEKDAY_NAMES = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 /** How a streak is counted: the least work per day, and the days off that do not break it. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun StreakRulesCard(rules: com.oblutack.timenote.core.StreakRules, onMinMinutes: (Int) -> Unit, onToggleRestDay: (Int) -> Unit) {
     Column(modifier = Modifier.fillMaxWidth().clip(TnShape.Card).background(SurfaceDark).padding(16.dp)) {
@@ -804,7 +808,7 @@ private fun StreakRulesCard(rules: com.oblutack.timenote.core.StreakRules, onMin
         Spacer(modifier = Modifier.height(4.dp))
         Text("A day counts when you worked at least this much:", color = TextSecondary, fontSize = TnType.Caption)
         Spacer(modifier = Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             STREAK_MINUTE_CHOICES.forEach { (minutes, label) ->
                 StreakChip(label, selected = rules.minMinutes == minutes) { onMinMinutes(minutes) }
             }
@@ -812,11 +816,14 @@ private fun StreakRulesCard(rules: com.oblutack.timenote.core.StreakRules, onMin
         Spacer(modifier = Modifier.height(16.dp))
         Text("Days off that do not break a streak:", color = TextSecondary, fontSize = TnType.Caption)
         Spacer(modifier = Modifier.height(8.dp))
+        // seven chips side by side cannot grow with the font: the names stop growing at 1.15 times
+        com.oblutack.timenote.ui.components.LimitFontScale(max = 1.15f) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             WEEKDAY_NAMES.forEachIndexed { index, name ->
                 val iso = index + 1
                 StreakChip(name, selected = rules.restDays.any { it.isoDayNumber == iso }, modifier = Modifier.weight(1f)) { onToggleRestDay(iso) }
             }
+        }
         }
     }
 }
@@ -827,8 +834,9 @@ private fun StreakChip(label: String, selected: Boolean, modifier: Modifier = Mo
         contentAlignment = Alignment.Center,
         modifier = modifier
             .clip(TnShape.Pill)
+            .semantics { this.selected = selected }
             .background(if (selected) DefaultAccentColor else TnTheme.colors.surfaceRaised)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp)
     ) {
         Text(label, color = if (selected) TnTheme.colors.onAccent else TextPrimary, fontSize = TnType.Caption, maxLines = 1, softWrap = false)

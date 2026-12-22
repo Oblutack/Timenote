@@ -1,4 +1,5 @@
 package com.oblutack.timenote.feature_history.presentation
+import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.ui.theme.TnShape
 import com.oblutack.timenote.ui.theme.TnTheme
 import com.oblutack.timenote.ui.theme.TnType
@@ -113,7 +114,7 @@ fun VoiceNotesSection(
                     .clip(TnShape.Pill)
                     .background(SurfaceDark)
                     .border(1.dp, DefaultAccentColor.copy(alpha = 0.5f), TnShape.Pill)
-                    .clickable { onPlay(path) }
+                    .clickable(role = Role.Button) { onPlay(path) }
                     .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), // Tighter padding for a sleek pill
                 verticalAlignment = Alignment.CenterVertically
                 // REMOVED: horizontalArrangement = Arrangement.SpaceBetween
@@ -171,7 +172,7 @@ fun VoiceNotesSection(
                 text = audioMessage,
                 color = TnTheme.colors.danger,
                 fontSize = TnType.Caption,
-                modifier = Modifier.fillMaxWidth().clickable { onDismissAudioMessage() }.padding(bottom = 8.dp)
+                modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onDismissAudioMessage() }.padding(bottom = 8.dp)
             )
         }
 
@@ -184,7 +185,7 @@ fun VoiceNotesSection(
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onToggleExpanded() }
+                    .clickable(role = Role.Button) { onToggleExpanded() }
                     .padding(vertical = 8.dp),
                 textAlign = TextAlign.Center
             )
@@ -273,7 +274,7 @@ fun FolderPickerSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
+                                .clickable(role = Role.Button) {
                                     onAssign(folder.id)
                                 }
                                 .padding(vertical = 12.dp, horizontal = 8.dp),
@@ -315,7 +316,7 @@ fun EditTagsSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(TnShape.Small)
-                                .clickable { onToggle(tag) }
+                                .clickable(role = Role.Button) { onToggle(tag) }
                                 .padding(vertical = 12.dp, horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -414,7 +415,7 @@ fun DescriptionEditorSheet(
                     val btnModifier = Modifier.size(44.dp).clip(TnShape.Medium).background(BackgroundDark).border(1.dp, TextSecondary.copy(alpha=0.15f), TnShape.Medium)
 
                     Box(
-                        modifier = btnModifier.clickable {
+                        modifier = btnModifier.clickable(role = Role.Button) {
                             val s = text.selection.start
                             val e = text.selection.end
                             val t = text.text
@@ -427,7 +428,7 @@ fun DescriptionEditorSheet(
                     Spacer(modifier = Modifier.width(16.dp)) // Nice gap between buttons
 
                     Box(
-                        modifier = btnModifier.clickable {
+                        modifier = btnModifier.clickable(role = Role.Button) {
                             val s = text.selection.start
                             val e = text.selection.end
                             val t = text.text
@@ -440,7 +441,7 @@ fun DescriptionEditorSheet(
                     Spacer(modifier = Modifier.width(16.dp))
 
                     Box(
-                        modifier = btnModifier.clickable {
+                        modifier = btnModifier.clickable(role = Role.Button) {
                             val s = text.selection.start
                             val t = text.text
                             val newText = t.substring(0, s) + "# " + t.substring(s)
@@ -453,7 +454,7 @@ fun DescriptionEditorSheet(
 
                     // Checklist Button
                     Box(
-                        modifier = btnModifier.clickable {
+                        modifier = btnModifier.clickable(role = Role.Button) {
                             val s = text.selection.start
                             val t = text.text
                             val newText = t.substring(0, s) + "- [ ] " + t.substring(s)
@@ -466,7 +467,7 @@ fun DescriptionEditorSheet(
 
                     // Bullet List Button
                     Box(
-                        modifier = btnModifier.clickable {
+                        modifier = btnModifier.clickable(role = Role.Button) {
                             val s = text.selection.start
                             val t = text.text
                             val newText = t.substring(0, s) + "- " + t.substring(s)
@@ -510,7 +511,7 @@ fun DescriptionEditorSheet(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable {
+                                        .clickable(role = Role.Button) {
                                             // INJECT THE SMART LINK!
                                             val t = text.text
                                             val insertText = "@[${suggestion.title}](${suggestion.id}) "

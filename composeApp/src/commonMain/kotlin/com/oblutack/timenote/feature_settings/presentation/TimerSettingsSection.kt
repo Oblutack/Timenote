@@ -1,5 +1,6 @@
 package com.oblutack.timenote.feature_settings.presentation
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,7 +58,7 @@ fun TimerSettingsSection(dnd: DoNotDisturb, enabled: Boolean, onEnabled: (Boolea
             .fillMaxWidth()
             .clip(TnShape.Card)
             .background(SurfaceDark)
-            .clickable(enabled = enabled && !hasAccess) { dnd.openAccessScreen() }
+            .clickable(role = Role.Button, enabled = enabled && !hasAccess) { dnd.openAccessScreen() }
             .padding(16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically

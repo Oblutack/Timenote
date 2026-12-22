@@ -1,5 +1,6 @@
 package com.oblutack.timenote.feature_timer.presentation
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -72,7 +73,7 @@ fun NoteComposer(state: TimerState, onAction: (TimerAction) -> Unit, onFocusChan
                             .clip(TnShape.Pill)
                             .background(if (selected) color.copy(alpha = 0.2f) else SurfaceDark)
                             .border(1.dp, if (selected) color else Color.Transparent, TnShape.Pill)
-                            .clickable { onAction(TimerAction.ToggleComposerLabel(label)) }
+                            .clickable(role = Role.Button) { onAction(TimerAction.ToggleComposerLabel(label)) }
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Icon(noteLabelIcon(label), contentDescription = null, tint = color, modifier = Modifier.size(14.dp))

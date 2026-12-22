@@ -1,4 +1,5 @@
 package com.oblutack.timenote.feature_timer.presentation
+import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.ui.components.TnDropdownMenu
 import com.oblutack.timenote.ui.components.TnMenuDivider
 import com.oblutack.timenote.ui.components.TnMenuItem
@@ -104,7 +105,7 @@ fun AddNoteSheet(
                                         it.border(2.dp, TnTheme.colors.onBackground, CircleShape)
                                     } else it
                                 }
-                                .clickable { onAction(TimerAction.UpdateDialogNoteColor(color)) }
+                                .clickable(role = Role.Button) { onAction(TimerAction.UpdateDialogNoteColor(color)) }
                         )
                     }
                 }
@@ -299,7 +300,7 @@ fun SessionSummarySheet(
                                         if (isSelected) Modifier.border(1.dp, folder.color, TnShape.Small)
                                         else Modifier.border(1.dp, TextSecondary.copy(alpha = 0.3f), TnShape.Small)
                                     )
-                                    .clickable { onAction(TimerAction.SelectFolder(folder)) }
+                                    .clickable(role = Role.Button) { onAction(TimerAction.SelectFolder(folder)) }
                                     .padding(horizontal = 12.dp, vertical = 8.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -331,7 +332,7 @@ fun SessionSummarySheet(
                                     if (isSelected) Modifier.border(1.dp, folder.color, TnShape.Small)
                                     else Modifier
                                 )
-                                .clickable { onAction(TimerAction.ToggleCategory(folder)) }
+                                .clickable(role = Role.Button) { onAction(TimerAction.ToggleCategory(folder)) }
                                 .padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -359,7 +360,7 @@ fun SessionSummarySheet(
                                 .clip(TnShape.Small)
                                 .background(SurfaceDark)
                                 .border(1.dp, TextSecondary.copy(alpha = 0.5f), TnShape.Small)
-                                .clickable { onAction(TimerAction.OpenCreateTagDialog) }
+                                .clickable(role = Role.Button) { onAction(TimerAction.OpenCreateTagDialog) }
                                 .padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
@@ -376,7 +377,7 @@ fun SessionSummarySheet(
                                 .clip(TnShape.Small)
                                 .background(SurfaceDark)
                                 .border(1.dp, TextSecondary.copy(alpha = 0.5f), TnShape.Small)
-                                .clickable { onAction(TimerAction.OpenManageTagsSheet) }
+                                .clickable(role = Role.Button) { onAction(TimerAction.OpenManageTagsSheet) }
                                 .padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
@@ -498,7 +499,7 @@ fun CreateTagSheet(
                                         it.border(2.dp, TnTheme.colors.onBackground, CircleShape)
                                     } else it
                                 }
-                                .clickable { onAction(TimerAction.UpdateNewTagColor(color)) }
+                                .clickable(role = Role.Button) { onAction(TimerAction.UpdateNewTagColor(color)) }
                         )
                     }
                 }

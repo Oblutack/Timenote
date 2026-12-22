@@ -1,5 +1,8 @@
 package com.oblutack.timenote.feature_insights.presentation
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -107,7 +110,7 @@ fun GoalsCard(
         }
         goals.forEach { goal ->
             val progress = goalProgress(goal, sessions, today, zone)
-            Column(modifier = Modifier.fillMaxWidth().clip(TnShape.Small).clickable { editing = goal }.padding(vertical = 8.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().clip(TnShape.Small).clickable(role = Role.Button) { editing = goal }.padding(vertical = 8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(goalLabel(goal, nameOf), color = TextPrimary, fontSize = TnType.Body, modifier = Modifier.weight(1f).padding(end = 8.dp))
                     Text(
@@ -213,8 +216,9 @@ private fun GoalChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(TnShape.Pill)
+            .semantics { this.selected = selected }
             .background(if (selected) DefaultAccentColor else TnTheme.colors.surfaceRaised)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -243,7 +247,7 @@ fun TimerGoalLines(folderId: String?, tagIds: List<String>, runningSeconds: Int)
             val progress = goalProgress(goal, sessions, today, zone, extraSeconds = runningSeconds)
             Column {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(goalLabel(goal, nameOf), color = TextSecondary, fontSize = TnType.Caption, maxLines = 1, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                    Text(goalLabel(goal, nameOf), color = TextSecondary, fontSize = TnType.Caption, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
                     Text(
                         if (progress.reached) "Reached" else "${goalAmount(progress.doneSeconds / 60)} of ${goalAmount(goal.targetMinutes)}",
                         color = if (progress.reached) TnTheme.colors.success else TextSecondary, fontSize = TnType.Caption

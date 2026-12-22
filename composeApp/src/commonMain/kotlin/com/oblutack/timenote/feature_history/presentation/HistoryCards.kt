@@ -1,4 +1,5 @@
 package com.oblutack.timenote.feature_history.presentation
+import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.core.ShownItem
 import com.oblutack.timenote.core.shown
 import com.oblutack.timenote.ui.components.sharedAcrossScreens
@@ -56,7 +57,7 @@ fun FolderCard(
             .background(SurfaceDark)
             // --- NEW: The thin color-coded border ---
             .border(1.dp, folder.color, TnShape.Card)
-            .clickable { onClick() }, // Left side (75%) clicks the folder
+            .clickable(role = Role.Button) { onClick() }, // Left side (75%) clicks the folder
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Left Side: Text Content (Takes up 75% of the card)
@@ -101,7 +102,7 @@ fun FolderCard(
                 .weight(0.25f)
                 .fillMaxHeight()
                 // Clicks on this exact area open the options
-                .clickable { onOptionsClick() },
+                .clickable(role = Role.Button) { onOptionsClick() },
             contentAlignment = Alignment.Center
         ) {
             Icon(

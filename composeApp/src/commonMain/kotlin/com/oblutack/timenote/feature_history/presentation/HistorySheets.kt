@@ -1,4 +1,5 @@
 package com.oblutack.timenote.feature_history.presentation
+import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.ui.theme.TnShape
 import com.oblutack.timenote.ui.theme.TagColorChoices
 import com.oblutack.timenote.ui.theme.TnTheme
@@ -142,7 +143,7 @@ fun FolderEditorSheet(
                                         it.border(2.dp, TnTheme.colors.onBackground, CircleShape)
                                     } else it
                                 }
-                                .clickable { onColorChange(color) }
+                                .clickable(role = Role.Button) { onColorChange(color) }
                         )
                     }
                 }
@@ -199,7 +200,7 @@ fun FolderOptionsSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable {
+                        .clickable(role = Role.Button) {
                             onTogglePin()
                         }
                         .padding(16.dp),
@@ -213,7 +214,7 @@ fun FolderOptionsSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable {
+                        .clickable(role = Role.Button) {
                             onDelete()
                         }
                         .padding(16.dp),
@@ -244,7 +245,7 @@ fun SortSheet(
                 SortOption.entries.forEach { option ->
                     val isSelected = option == current
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable { onSelect(option) }.padding(horizontal = 24.dp, vertical = 16.dp),
+                        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onSelect(option) }.padding(horizontal = 24.dp, vertical = 16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -283,7 +284,7 @@ fun TagFilterSheet(
                     items(allTags, key = { it.id }) { tag ->
                         val isSelected = selected.contains(tag.id)
                         Row(
-                            modifier = Modifier.fillMaxWidth().clickable { onToggle(tag.id) }.padding(horizontal = 24.dp, vertical = 12.dp),
+                            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onToggle(tag.id) }.padding(horizontal = 24.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(tag.color))
