@@ -4,6 +4,7 @@ import com.oblutack.timenote.core.SessionSilencer
 import com.oblutack.timenote.core.DoNotDisturb
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.oblutack.timenote.data.repository.GoalRepository
+import com.oblutack.timenote.data.repository.TemplateRepository
 import com.oblutack.timenote.data.repository.SessionRepository
 import com.oblutack.timenote.data.repository.SettingsRepository
 import com.oblutack.timenote.feature_timer.domain.AudioPlayer
@@ -29,6 +30,8 @@ class AppContainer(
     val settingsRepository: SettingsRepository,
     /** The person's time goals (kept on this device). */
     val goalRepository: GoalRepository,
+    /** The person's session templates (kept on this device). */
+    val templateRepository: TemplateRepository,
     val timerServiceManager: TimerServiceManager,
     val audioRecorder: AudioRecorder,
     val audioPlayer: AudioPlayer,

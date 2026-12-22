@@ -1581,6 +1581,53 @@ class TimerViewModelTest {
         }
     }
 
+    private fun gymTemplate() = com.oblutack.timenote.feature_timer.domain.SessionTemplate(
+        "t1", "Gym: legs", "Legs", "writing", listOf("focus", "gone-tag"), 50, "- [ ] warm up\n- [ ] squats", 1L
+    )
+
+    @Test fun aTemplateFillsTheIdleTimerWithoutStartingIt() = runAppTest {
+        timerTest {
+            savedSession()
+            vm.onAction(TimerAction.ApplyTemplate(gymTemplate()))
+            assertFalse(state.isRunning)
+            assertEquals("Legs", state.sessionTitle)
+            assertEquals("writing", state.selectedFolder?.id)
+            assertEquals(listOf("focus"), state.selectedCategories.map { it.id }, "a tag that is gone is skipped")
+            assertEquals(50, state.targetMinutes)
+            assertEquals("- [ ] warm up\n- [ ] squats", state.carriedDescription)
+            assertNull(state.continuesId)
+        }
+    }
+
+    @Test fun aTemplateChecklistBecomesTheSessionText() = runAppTest {
+        timerTest {
+            savedSession()
+            vm.onAction(TimerAction.ApplyTemplate(gymTemplate()))
+            vm.onAction(TimerAction.Start)
+            advance(5_000)
+            vm.onAction(TimerAction.End)
+            vm.onAction(TimerAction.SaveSession)
+            val saved = sessions.timenotes.value.first { it.id != "old" }
+            assertEquals("- [ ] warm up\n- [ ] squats", saved.description)
+            assertEquals("Legs", saved.title)
+            assertNull(saved.continuesId)
+            assertEquals("", state.carriedDescription)
+        }
+    }
+
+    @Test fun aTemplateReplacesAContinuationAndIsIgnoredWhileRunning() = runAppTest {
+        timerTest {
+            savedSession()
+            vm.onAction(TimerAction.Continue("old"))
+            vm.onAction(TimerAction.ApplyTemplate(gymTemplate()))
+            assertNull(state.continuesId)
+            assertNull(state.continuesTitle)
+            vm.onAction(TimerAction.Start)
+            vm.onAction(TimerAction.ApplyTemplate(gymTemplate().copy(title = "Other")))
+            assertEquals("Legs", state.sessionTitle, "a running session is not changed by a template")
+        }
+    }
+
     @Test fun startContinuationStartsTheTimerInOneStep() = runAppTest {
         timerTest {
             savedSession()

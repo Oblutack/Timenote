@@ -1,6 +1,7 @@
 package com.oblutack.timenote.feature_timer.presentation
 
 import com.oblutack.timenote.core.SessionSilencer
+import com.oblutack.timenote.feature_timer.domain.SessionTemplate
 import com.oblutack.timenote.feature_timer.domain.canDeleteWhileRunning
 import com.oblutack.timenote.feature_timer.domain.canEditWhileRunning
 import com.oblutack.timenote.feature_timer.domain.DeletedWaypoint
@@ -423,6 +424,7 @@ class TimerViewModel(
             is TimerAction.UpdateDialogNoteColor -> _state.update { it.copy(dialogNoteColor = action.color) }
             is TimerAction.SaveNote -> saveNote()
             is TimerAction.SetFocusTarget -> setFocusTarget(action.minutes)
+            is TimerAction.ApplyTemplate -> applyTemplate(action.template)
             is TimerAction.UpdateIntention -> { _state.update { it.copy(intention = action.text) }; backupCurrentState() }
             is TimerAction.SetEnergy -> { _state.update { it.copy(energy = if (it.energy == action.level) null else action.level.takeIf { l -> l in 1..MAX_ENERGY }) }; backupCurrentState() }
             is TimerAction.SetReviewOutcome -> _state.update { it.copy(reviewOutcome = if (it.reviewOutcome == action.outcome) null else action.outcome) }
@@ -1075,6 +1077,22 @@ class TimerViewModel(
     }
 
     /** Chooses (or clears) the focus block. A running block is measured from the time worked so far. */
+    private fun applyTemplate(t: SessionTemplate) {
+        val current = _state.value
+        if (current.isRunning || current.isPaused || current.summary != null) return
+        val knownTags = sessionRepository.tags.value
+        _state.update { it.copy(
+            sessionTitle = t.title,
+            selectedFolder = t.folderId?.let { id -> sessionRepository.folders.value.find { f -> f.id == id } },
+            selectedCategories = t.tagIds.mapNotNull { id -> knownTags.find { it.id == id } },
+            targetMinutes = cleanFocusBlockMinutes(t.focusMinutes),
+            blockReached = false,
+            continuesId = null,
+            continuesTitle = null,
+            carriedDescription = t.checklist
+        ) }
+    }
+
     private fun setFocusTarget(minutes: Int?) {
         val clean = cleanFocusBlockMinutes(minutes)
         val next = if (clean == _state.value.targetMinutes) null else clean
@@ -1241,6 +1259,8 @@ sealed class TimerAction {
     data object SaveNote : TimerAction()
     /** Picks the focus block length (minutes) before or during a session; picking the chosen one again, or null, clears it. */
     data class SetFocusTarget(val minutes: Int?) : TimerAction()
+    /** Fills the idle timer from a template (title, folder, tags, focus block, checklist). Does not start the session. */
+    data class ApplyTemplate(val template: SessionTemplate) : TimerAction()
     data class UpdateIntention(val text: String) : TimerAction()
     /** Picks the 1 to 5 energy level before the session; tapping the chosen one again clears it. */
     data class SetEnergy(val level: Int) : TimerAction()

@@ -51,6 +51,8 @@ import com.oblutack.timenote.ui.theme.TextSecondary
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import kotlinx.coroutines.launch
+import com.oblutack.timenote.getCurrentTimeMillis
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.FlowRow
@@ -148,13 +150,19 @@ fun TimerScreen(
 
         // Ready to continue an earlier session: what it will be, and a way to let go of it
         val continuingTitle = state.continuesTitle
-        if (continuingTitle != null && !state.isRunning && !state.isPaused) {
+        val carriedItems = com.oblutack.timenote.feature_timer.domain.checklistCount(state.carriedDescription)
+        val pillText = when {
+            continuingTitle != null -> "CONTINUING  ${continuingTitle.uppercase()}"
+            carriedItems > 0 -> "STARTS WITH A CHECKLIST OF $carriedItems"
+            else -> null
+        }
+        if (pillText != null && !state.isRunning && !state.isPaused) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.clip(TnShape.Pill).background(SurfaceDark).padding(start = 14.dp, end = 4.dp)
             ) {
                 Text(
-                    text = "CONTINUING  ${continuingTitle.uppercase()}",
+                    text = pillText,
                     color = TnTheme.colors.accent,
                     fontSize = TnType.Caption,
                     fontWeight = FontWeight.SemiBold,
@@ -164,7 +172,7 @@ fun TimerScreen(
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 androidx.compose.material3.IconButton(onClick = { viewModel.onAction(TimerAction.ClearContinuation) }, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Do not continue that session", tint = TextSecondary, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Close, contentDescription = if (continuingTitle != null) "Do not continue that session" else "Start without the checklist", tint = TextSecondary, modifier = Modifier.size(16.dp))
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -176,6 +184,7 @@ fun TimerScreen(
         val showNoteBar = shown(ShownItem.TimerNoteBar)
         val showTimeline = shown(ShownItem.TimerTimeline)
         val showContinue = shown(ShownItem.TimerContinueChips)
+        val showTemplates = shown(ShownItem.TimerTemplates)
         val showFocusBlocks = shown(ShownItem.TimerFocusBlocks)
         val showLastLabel = isIdle && state.timelineEvents.isNotEmpty()
 
@@ -461,16 +470,27 @@ fun TimerScreen(
             FocusBlockChips(state = state, onAction = viewModel::onAction)
         }
 
-        // Idle: pick up where a recent session left off, in one tap
-        if (isIdle && showContinue && state.continuesId == null && state.continueChips.isNotEmpty()) {
+        // Idle: one row that scrolls sideways, so the idle screen is no taller with several chips than with one:
+        // templates (a saved way to start), pick up where a recent session left off, and saving the form as a template
+        val templateRepository = LocalAppContainer.current.templateRepository
+        val templates by templateRepository.templates.collectAsState(emptyList())
+        val templateScope = rememberCoroutineScope()
+        var editingTemplate by remember { mutableStateOf<com.oblutack.timenote.feature_timer.domain.SessionTemplate?>(null) }
+        var savingTemplate by remember { mutableStateOf(false) }
+        val formHasContent = state.sessionTitle.isNotBlank() || state.selectedFolder != null || state.selectedCategories.isNotEmpty()
+        val canSaveTemplate = formHasContent && templates.size < com.oblutack.timenote.feature_timer.domain.MAX_TEMPLATES
+        val templateChips = if (showTemplates && state.continuesId == null) templates else emptyList()
+        val continueChips = if (showContinue && state.continuesId == null) state.continueChips else emptyList()
+        val saveChip = showTemplates && state.continuesId == null && canSaveTemplate
+        if (isIdle && (templateChips.isNotEmpty() || continueChips.isNotEmpty() || saveChip)) {
             Spacer(modifier = Modifier.height(8.dp))
-            // One row that scrolls sideways, so the idle screen is no taller with two chips than with one
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                state.continueChips.forEach { chip ->
+                TemplateChips(templateChips, onApply = { viewModel.onAction(TimerAction.ApplyTemplate(it)) }, onEdit = { editingTemplate = it })
+                continueChips.forEach { chip ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -487,7 +507,50 @@ fun TimerScreen(
                         Text("Continue: ${chip.title}", color = TextPrimary, fontSize = TnType.Caption, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp))
                     }
                 }
+                if (saveChip) {
+                    Text(
+                        "+ Save as template",
+                        color = TnTheme.colors.accent, fontSize = TnType.Caption, fontWeight = FontWeight.Medium, maxLines = 1,
+                        modifier = Modifier.clip(TnShape.Pill).clickable(role = Role.Button) { savingTemplate = true }.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
             }
+        }
+        if (savingTemplate) {
+            TemplateDialog(
+                existing = null,
+                suggestedName = state.sessionTitle.trim(),
+                summary = listOfNotNull(
+                    state.sessionTitle.trim().takeIf { it.isNotEmpty() },
+                    state.selectedFolder?.name,
+                    state.selectedCategories.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name },
+                    state.targetMinutes?.let { "$it min block" }
+                ).joinToString(" \u00B7 "),
+                onSave = { name, checklist ->
+                    templateScope.launch {
+                        templateRepository.save(
+                            com.oblutack.timenote.feature_timer.domain.SessionTemplate(
+                                id = com.oblutack.timenote.core.newId(), name = name, title = state.sessionTitle.trim(),
+                                folderId = state.selectedFolder?.id, tagIds = state.selectedCategories.map { it.id },
+                                focusMinutes = state.targetMinutes,
+                                checklist = checklist.ifBlank { state.carriedDescription }, createdAt = getCurrentTimeMillis()
+                            )
+                        )
+                    }
+                    savingTemplate = false
+                },
+                onDelete = null,
+                onDismiss = { savingTemplate = false }
+            )
+        }
+        editingTemplate?.let { t ->
+            TemplateDialog(
+                existing = t, suggestedName = t.name,
+                summary = listOfNotNull(t.title.takeIf { it.isNotEmpty() }, t.focusMinutes?.let { "$it min block" }).joinToString(" \u00B7 "),
+                onSave = { name, checklist -> templateScope.launch { templateRepository.save(t.copy(name = name, checklist = checklist)) }; editingTemplate = null },
+                onDelete = { templateScope.launch { templateRepository.delete(t.id) }; editingTemplate = null },
+                onDismiss = { editingTemplate = null }
+            )
         }
 
         Spacer(modifier = Modifier.height(if (state.isRunning) 12.dp else 12.dp))
