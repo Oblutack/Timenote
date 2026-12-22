@@ -44,6 +44,10 @@ import com.oblutack.timenote.feature_history.domain.Timenote
 import com.oblutack.timenote.getCurrentTimeMillis
 import com.oblutack.timenote.feature_timer.domain.AudioRecorder
 import com.oblutack.timenote.feature_timer.domain.TimerServiceCommand
+import com.oblutack.timenote.feature_timer.domain.breakIsOver
+import com.oblutack.timenote.feature_timer.domain.breakRemainingMillis
+import com.oblutack.timenote.feature_timer.domain.breakSuggestion
+import com.oblutack.timenote.feature_timer.domain.breakTargetMinutes
 import com.oblutack.timenote.feature_timer.domain.TimerServiceManager
 import kotlinx.coroutines.flow.Flow
 import com.oblutack.timenote.core.newId
@@ -116,6 +120,10 @@ data class TimerState(
     /** The focus block chosen for the session (minutes), and whether its time is already full. Null target means no block. */
     val targetMinutes: Int? = null,
     val blockReached: Boolean = false,
+    /** Break coach: how long this break should be (minutes), whether it is over, and the one line of advice. Null target: no coach. */
+    val breakTargetMinutes: Int? = null,
+    val breakReached: Boolean = false,
+    val breakSuggestion: String? = null,
     /** Time worked so far, in seconds (breaks not counted): what a focus block is measured by. */
     val activeSeconds: Long = 0,
     /** "What do I want to get done?": typed before starting (or during), saved with the session. */
@@ -183,6 +191,9 @@ class TimerViewModel(
     /** Emits when a running focus block becomes full, so the screen can play its haptic. */
     private val _blockEnded = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val blockEnded = _blockEnded.asSharedFlow()
+    /** The break is over (break coach): the screen buzzes. */
+    private val _breakEnded = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val breakEnded = _breakEnded.asSharedFlow()
 
     private val _interruptionLogged = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
     /** Emits the id of an entry the Interrupted button just added, so the screen can offer a short Undo. */
@@ -209,6 +220,11 @@ class TimerViewModel(
     private var lastNotification: SessionNotification? = null
     /** Whether the notification may show the title on a locked screen (a Settings choice). */
     private var showOnLockScreen = false
+    /** Break coach choices (Settings). */
+    private var breakCoachOn = true
+    private var breakSuggestionsOn = true
+    /** The active time (millis) at which the stretch of work before the next break began: a break is sized by that stretch. */
+    private var stretchStartActiveMillis = 0L
 
     // NATIVE JSON PARSER: Ignores unknown data and prevents crashes!
     private val jsonParser = Json {
@@ -337,6 +353,9 @@ class TimerViewModel(
                         silenceNotifications()
                         scheduleForgottenCheck()
                         scheduleBlockEnd()
+                        // a restored session counts its whole work as one stretch (the breaks before are not known any more)
+                        stretchStartActiveMillis = 0L
+                        if (backup.isPaused) beginBreakCoach()
                         startTicking()
                     } catch (e: Exception) {
                         // If anything goes wrong, safely clear the corrupted data without crashing!
@@ -349,6 +368,8 @@ class TimerViewModel(
         }
 
         viewModelScope.launch { settingsRepository.showSessionOnLockScreenFlow.collect { showOnLockScreen = it } }
+        viewModelScope.launch { settingsRepository.breakCoachFlow.collect { breakCoachOn = it } }
+        viewModelScope.launch { settingsRepository.breakSuggestionsFlow.collect { breakSuggestionsOn = it } }
 
         // 5. Listen for Android Notification Buttons
         viewModelScope.launch {
@@ -589,7 +610,8 @@ class TimerViewModel(
         clock.start(now())
         hasRestoredBackup = true
         scheduleForgottenCheck()
-        _state.update { it.copy(blockReached = false, activeSeconds = 0) }
+        _state.update { it.copy(blockReached = false, activeSeconds = 0, breakTargetMinutes = null, breakReached = false, breakSuggestion = null) }
+        stretchStartActiveMillis = 0L
 
         addEventToTimeline("Session Started", EventType.START)
 
@@ -615,7 +637,44 @@ class TimerViewModel(
         addEventToTimeline("Paused", EventType.PAUSE)
 
         _state.update { it.copy(isPaused = true) }
+        beginBreakCoach()
         backupCurrentState()
+    }
+
+    /** Break coach: sizes the break by the work before it, and asks for the notification at its end. */
+    private fun beginBreakCoach() {
+        if (!breakCoachOn) return
+        val now = now()
+        val worked = clock.activeMillis(now) - stretchStartActiveMillis
+        val target = breakTargetMinutes(worked)
+        val breakNumber = _state.value.timelineEvents.count { it.type == EventType.PAUSE }.coerceAtLeast(1)
+        val over = breakIsOver(target, clock.currentPauseMillis(now) / 1000)
+        _state.update {
+            it.copy(
+                breakTargetMinutes = target,
+                breakReached = over,
+                breakSuggestion = if (breakSuggestionsOn) breakSuggestion(breakNumber) else null
+            )
+        }
+        if (!over) {
+            val remaining = breakRemainingMillis(target, clock.currentPauseMillis(now))
+            timerServiceManager.scheduleBreakEnd(remaining, _state.value.sessionTitle.ifBlank { "Break" }, target)
+        }
+    }
+
+    /** Break coach, on every tick of a break: once, when the break is over, the screen buzzes and the notification shows. */
+    private fun checkBreakReached(now: Long) {
+        val target = _state.value.breakTargetMinutes ?: return
+        if (_state.value.breakReached) return
+        if (!breakIsOver(target, clock.currentPauseMillis(now) / 1000)) return
+        _state.update { it.copy(breakReached = true) }
+        _breakEnded.tryEmit(Unit)
+        timerServiceManager.announceBreakEnd(_state.value.sessionTitle.ifBlank { "Break" }, target)
+    }
+
+    private fun endBreakCoach() {
+        timerServiceManager.cancelBreakEnd()
+        _state.update { it.copy(breakTargetMinutes = null, breakReached = false, breakSuggestion = null) }
     }
 
     private fun resumeTimer() {
@@ -627,6 +686,8 @@ class TimerViewModel(
         addEventToTimeline("Resumed (Break was $pauseDurationStr)", EventType.RESUME)
 
         _state.update { it.copy(isPaused = false) }
+        endBreakCoach()
+        stretchStartActiveMillis = clock.activeMillis(now())
         scheduleBlockEnd()
         backupCurrentState()
     }
@@ -639,6 +700,7 @@ class TimerViewModel(
         timerServiceManager.stopService()
         timerServiceManager.cancelForgottenCheck()
         timerServiceManager.cancelBlockEnd()
+        timerServiceManager.cancelBreakEnd()
         restoreNotifications()
 
         // --- THE FIX: Freeze the math right now, BEFORE we change the state! ---
@@ -688,6 +750,7 @@ class TimerViewModel(
         silenceNotifications()
         scheduleForgottenCheck()
         scheduleBlockEnd()
+        if (wasPaused) beginBreakCoach()
         backupCurrentState()
         startTicking()
     }
@@ -1080,6 +1143,7 @@ class TimerViewModel(
                         pauseSeconds = clock.currentPauseMillis(now) / 1000
                     ) }
 
+                    checkBreakReached(now)
                     postNotification(isPaused = true, clockBaseMillis = now - clock.currentPauseMillis(now))
                 } else {
                     // 1. The Main Timer (Ticking Total Time)

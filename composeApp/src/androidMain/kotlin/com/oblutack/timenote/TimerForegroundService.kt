@@ -1,6 +1,7 @@
 package com.oblutack.timenote
 
 import android.app.Notification
+import android.content.Context
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -196,6 +197,9 @@ class TimerForegroundService : Service() {
     }
 
     companion object {
+        /** The "Resume" of the break-over notification: the same command as the Resume button of the session notification. */
+        fun resumeIntent(context: Context): Intent = Intent(context, TimerForegroundService::class.java).setAction(ACTION_RESUME)
+
         private const val CHANNEL_ID = "TimerServiceChannel"
         private const val NOTIFICATION_ID = 1
         private const val ACTION_STOP = "STOP"

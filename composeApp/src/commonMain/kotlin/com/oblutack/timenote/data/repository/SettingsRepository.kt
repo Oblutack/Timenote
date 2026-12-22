@@ -22,6 +22,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     private val ENABLE_BACKGROUND_BLUR = booleanPreferencesKey("enable_background_blur")
     private val ENABLE_HAPTICS = booleanPreferencesKey("enable_haptics")
     private val SESSION_ON_LOCK_SCREEN = booleanPreferencesKey("session_on_lock_screen")
+    private val BREAK_COACH = booleanPreferencesKey("break_coach")
+    private val BREAK_SUGGESTIONS = booleanPreferencesKey("break_suggestions")
     private val SILENCE_DURING_SESSIONS = booleanPreferencesKey("silence_during_sessions")
     private val DND_SET_BY_SESSION = booleanPreferencesKey("dnd_set_by_session")
     private val CUSTOM_COLORS_JSON = stringPreferencesKey("custom_colors_json")
@@ -266,6 +268,18 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     suspend fun setHaptics(enabled: Boolean) { // <-- NEW
         dataStore.edit { it[ENABLE_HAPTICS] = enabled }
     }
+
+    /** Break coach: a countdown on a break, a buzz and a notification when it is over (on by default). */
+    val breakCoachFlow: Flow<Boolean>
+        get() = dataStore.data.catch { emit(emptyPreferences()) }.map { it[BREAK_COACH] ?: true }
+
+    /** One short suggestion on the break screen (on by default; only matters while the break coach is on). */
+    val breakSuggestionsFlow: Flow<Boolean>
+        get() = dataStore.data.catch { emit(emptyPreferences()) }.map { it[BREAK_SUGGESTIONS] ?: true }
+
+    suspend fun setBreakCoach(enabled: Boolean) { dataStore.edit { it[BREAK_COACH] = enabled } }
+
+    suspend fun setBreakSuggestions(enabled: Boolean) { dataStore.edit { it[BREAK_SUGGESTIONS] = enabled } }
 
     suspend fun setShowSessionOnLockScreen(enabled: Boolean) {
         dataStore.edit { it[SESSION_ON_LOCK_SCREEN] = enabled }

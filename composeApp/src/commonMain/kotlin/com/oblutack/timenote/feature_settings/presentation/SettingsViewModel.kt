@@ -44,6 +44,16 @@ class SettingsViewModel(private val settingsRepository: SettingsRepository) : Vi
     val showSessionOnLockScreen = settingsRepository.showSessionOnLockScreenFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
+    val breakCoach = settingsRepository.breakCoachFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    val breakSuggestions = settingsRepository.breakSuggestionsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    fun setBreakCoach(enabled: Boolean) { viewModelScope.launch { settingsRepository.setBreakCoach(enabled) } }
+
+    fun setBreakSuggestions(enabled: Boolean) { viewModelScope.launch { settingsRepository.setBreakSuggestions(enabled) } }
+
     fun setShowSessionOnLockScreen(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setShowSessionOnLockScreen(enabled) }
     }

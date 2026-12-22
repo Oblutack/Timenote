@@ -1750,6 +1750,133 @@ class TimerViewModelTest {
         }
     }
 
+    // --- break coach (C13) ---
+
+    @Test fun aBreakAfterShortWorkIsFiveMinutesAndAsksForTheNoteAtItsEnd() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.UpdateSessionTitle("Write chapter"))
+            vm.onAction(TimerAction.Start)
+            advance(20 * 60_000L)
+            vm.onAction(TimerAction.Pause)
+            assertEquals(5, state.breakTargetMinutes)
+            assertFalse(state.breakReached)
+            assertEquals(listOf(BlockEndExpect(5 * 60_000L, "Write chapter", 5)), service.scheduledBreakEnds.map { BlockEndExpect(it.delayMillis, it.title, it.minutes) })
+        }
+    }
+
+    @Test fun theBreakGrowsAfterLongerWork() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(55 * 60_000L)
+            vm.onAction(TimerAction.Pause)
+            assertEquals(10, state.breakTargetMinutes)
+            vm.onAction(TimerAction.Resume)
+            advance(95 * 60_000L)
+            vm.onAction(TimerAction.Pause)
+            assertEquals(15, state.breakTargetMinutes)
+        }
+    }
+
+    @Test fun theNextBreakIsSizedByTheWorkSinceTheLastOneNotTheWholeSession() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(95 * 60_000L)
+            vm.onAction(TimerAction.Pause)
+            assertEquals(15, state.breakTargetMinutes)
+            vm.onAction(TimerAction.Resume)
+            advance(10 * 60_000L)
+            vm.onAction(TimerAction.Pause)
+            assertEquals(5, state.breakTargetMinutes, "only 10 minutes of work since the last break")
+        }
+    }
+
+    @Test fun whenTheBreakIsOverTheScreenBuzzesOnceAndTheNotificationShows() = runAppTest {
+        timerTest {
+            var buzzes = 0
+            val job = scope.backgroundScope.launch { vm.breakEnded.collect { buzzes++ } }
+            vm.onAction(TimerAction.UpdateSessionTitle("Write"))
+            vm.onAction(TimerAction.Start)
+            advance(10 * 60_000L)
+            vm.onAction(TimerAction.Pause)
+            advance(5 * 60_000L - 2_000L)
+            assertEquals(0, buzzes)
+            assertFalse(state.breakReached)
+            advance(3_000L)
+            assertTrue(state.breakReached)
+            assertEquals(1, buzzes)
+            assertEquals(listOf("Write" to 5), service.announcedBreaks)
+            advance(120_000L)
+            assertEquals(1, buzzes, "only once")
+            assertTrue(state.isPaused, "nothing resumes by itself")
+            job.cancel()
+        }
+    }
+
+    @Test fun resumingTakesTheBreakNoteBackAndClearsTheCoach() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(10 * 60_000L)
+            vm.onAction(TimerAction.Pause)
+            val cancelsBefore = service.cancelBreakCalls
+            vm.onAction(TimerAction.Resume)
+            assertEquals(cancelsBefore + 1, service.cancelBreakCalls)
+            assertNull(state.breakTargetMinutes)
+            assertNull(state.breakSuggestion)
+            assertFalse(state.breakReached)
+        }
+    }
+
+    @Test fun endingTheSessionOnABreakTakesTheNoteBack() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(60_000L)
+            vm.onAction(TimerAction.Pause)
+            val cancelsBefore = service.cancelBreakCalls
+            vm.onAction(TimerAction.End)
+            assertTrue(service.cancelBreakCalls > cancelsBefore)
+        }
+    }
+
+    @Test fun eachBreakGetsTheNextSuggestion() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(60_000L)
+            vm.onAction(TimerAction.Pause)
+            val first = state.breakSuggestion
+            assertEquals(com.oblutack.timenote.feature_timer.domain.breakSuggestion(1), first)
+            vm.onAction(TimerAction.Resume)
+            advance(60_000L)
+            vm.onAction(TimerAction.Pause)
+            assertEquals(com.oblutack.timenote.feature_timer.domain.breakSuggestion(2), state.breakSuggestion)
+        }
+    }
+
+    @Test fun suggestionsCanBeTurnedOffAndTheCountdownStays() = runAppTest {
+        timerTest {
+            settings.setBreakSuggestions(false)
+            advance(1)
+            vm.onAction(TimerAction.Start)
+            advance(60_000L)
+            vm.onAction(TimerAction.Pause)
+            assertNull(state.breakSuggestion)
+            assertEquals(5, state.breakTargetMinutes)
+        }
+    }
+
+    @Test fun theCoachCanBeTurnedOffCompletely() = runAppTest {
+        timerTest {
+            settings.setBreakCoach(false)
+            advance(1)
+            vm.onAction(TimerAction.Start)
+            advance(60 * 60_000L)
+            vm.onAction(TimerAction.Pause)
+            assertNull(state.breakTargetMinutes)
+            assertTrue(service.scheduledBreakEnds.isEmpty())
+            advance(20 * 60_000L)
+            assertTrue(service.announcedBreaks.isEmpty())
+        }
+    }
+
     // --- focus blocks (F12) ---
 
     @Test fun aChosenBlockSchedulesTheChimeWhenTheSessionStarts() = runAppTest {
@@ -1921,3 +2048,5 @@ class TimerViewModelTest {
 }
 
 private data class TimerFakeBlock(val delayMillis: Long, val title: String, val minutes: Int)
+
+private data class BlockEndExpect(val delayMillis: Long, val title: String, val minutes: Int)

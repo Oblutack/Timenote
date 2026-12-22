@@ -26,6 +26,15 @@ interface TimerServiceManager {
 
     /** The block is full right now: shows the notification at once and takes back the scheduled one. */
     fun announceBlockEnd(title: String, minutes: Int)
+
+    /** Break coach: tells the person, [delayMillis] from now, that the break of [minutes] is over (replaces an earlier one). */
+    fun scheduleBreakEnd(delayMillis: Long, title: String, minutes: Int) = Unit
+
+    /** The break is no longer due (resumed, or the session ended); a notification already showing is taken away. */
+    fun cancelBreakEnd() = Unit
+
+    /** The break is over right now: shows the notification at once and takes back the scheduled one. */
+    fun announceBreakEnd(title: String, minutes: Int) = Unit
 }
 
 /** Actions the user can trigger from the timer notification buttons. */

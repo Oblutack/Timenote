@@ -7,6 +7,7 @@ import com.oblutack.timenote.ui.haptics.Beat
 import com.oblutack.timenote.feature_timer.domain.canEditWhileRunning
 import com.oblutack.timenote.feature_timer.domain.blockFraction
 import com.oblutack.timenote.feature_timer.domain.blockLabel
+import com.oblutack.timenote.feature_timer.domain.breakCoachLine
 import com.oblutack.timenote.feature_timer.domain.canDeleteWhileRunning
 import com.oblutack.timenote.ui.theme.TnShape
 import com.oblutack.timenote.ui.theme.TnTheme
@@ -306,6 +307,23 @@ fun TimerScreen(
                 TimerRing(progress = ringProgress, color = ringColor, breathing = state.isRunning && !state.isPaused, size = ringSize) {
                     clockColumn(Modifier.width(ringSize * (if (state.isRunning) 0.78f else 0.70f)))
                 }
+            }
+        }
+
+        // Break coach: the countdown of the break, a line of advice, and the question when it is over
+        val breakTarget = state.breakTargetMinutes
+        if (state.isPaused && breakTarget != null) {
+            Text(
+                text = breakCoachLine(breakTarget, state.pauseSeconds).uppercase(),
+                color = if (state.breakReached) TnTheme.colors.success else TnTheme.colors.pause,
+                fontFamily = TnTheme.mono,
+                fontSize = TnType.Caption,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.sp,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+            state.breakSuggestion?.let { advice ->
+                Text(advice, color = TextSecondary, fontSize = TnType.Caption, modifier = Modifier.padding(top = 2.dp))
             }
         }
 
@@ -642,6 +660,11 @@ fun TimerScreen(
             val result = snackbar.showSnackbar(message = "Waypoint deleted", actionLabel = "Undo", duration = SnackbarDuration.Long)
             if (result == SnackbarResult.ActionPerformed) viewModel.onAction(TimerAction.RestoreWaypoint(deleted))
         }
+    }
+
+    // The break is over (break coach): the same distinct buzz
+    LaunchedEffect(Unit) {
+        viewModel.breakEnded.collect { haptics.play(Beat.BlockEnd) }
     }
 
     // A focus block is full: one distinct buzz (the notification chimes by itself)

@@ -225,6 +225,55 @@ fun SettingsScreen(
             )
         }
 
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // --- BREAK COACH ---
+        val breakCoach by viewModel.breakCoach.collectAsState()
+        val breakSuggestions by viewModel.breakSuggestions.collectAsState()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(TnShape.Card)
+                .background(SurfaceDark)
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+                Text("Break coach", color = TextPrimary, fontSize = TnType.BodyLarge)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text("On a break: a countdown (5, 10 or 15 minutes, by how long you worked), then a soft buzz and a note that it is over.", color = TextSecondary, fontSize = TnType.Caption)
+            }
+            Switch(
+                checked = breakCoach,
+                onCheckedChange = { viewModel.setBreakCoach(it) },
+                colors = SwitchDefaults.colors(checkedThumbColor = TnTheme.colors.onAccent, checkedTrackColor = DefaultAccentColor)
+            )
+        }
+        if (breakCoach) {
+            Spacer(modifier = Modifier.height(12.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(TnShape.Card)
+                .background(SurfaceDark)
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+                Text("Suggestions during breaks", color = TextPrimary, fontSize = TnType.BodyLarge)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text("One short line, like Stand up and stretch.", color = TextSecondary, fontSize = TnType.Caption)
+            }
+            Switch(
+                checked = breakSuggestions,
+                onCheckedChange = { viewModel.setBreakSuggestions(it) },
+                colors = SwitchDefaults.colors(checkedThumbColor = TnTheme.colors.onAccent, checkedTrackColor = DefaultAccentColor)
+            )
+        }
+        }
+
         Spacer(modifier = Modifier.height(32.dp))
 
         // --- TIMER (only where the phone has Do Not Disturb to control) ---
