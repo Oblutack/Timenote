@@ -193,6 +193,7 @@ class FakeDefaultTagsState(var seeded: Boolean = false) : DefaultTagsState {
 }
 
 class FakeTimerServiceManager : TimerServiceManager {
+    override var supportsLiveUpdate = false
     var startCalls = 0
     var stopCalls = 0
     val notifications = mutableListOf<SessionNotification>()

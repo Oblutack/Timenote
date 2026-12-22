@@ -930,6 +930,23 @@ class TimerViewModelTest {
         }
     }
 
+    @Test fun theSessionStripIsOnlyBuiltWhereLiveUpdatesExist() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(130_000)
+            assertNull(service.notifications.last().strip)
+        }
+        timerTest {
+            service.supportsLiveUpdate = true
+            vm.onAction(TimerAction.Start)
+            advance(130_000)
+            assertEquals(120, service.notifications.last().strip?.totalSeconds)
+            val before = service.notifications.size
+            advance(20_000)
+            assertEquals(before, service.notifications.size, "the strip changes once a minute, not every second")
+        }
+    }
+
     @Test fun theFocusBlockShowsInTheNotificationAndFlipsToDone() = runAppTest {
         timerTest {
             vm.onAction(TimerAction.SetFocusTarget(1))

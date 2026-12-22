@@ -17,6 +17,8 @@ data class SessionNotification(
     val blockPercent: Int?,
     /** Whether the title and details may show on a locked screen. Off: the lock screen only says a session is running. */
     val showOnLockScreen: Boolean,
+    /** Work, breaks and notes for the Android 16 Live Update; null where that does not exist. */
+    val strip: SessionStrip? = null,
 ) {
     /** The same notification regardless of the ticking clock: used to tell whether anything needs posting again. */
     fun withoutClock(): SessionNotification = copy(clockBaseMillis = 0L)
@@ -41,6 +43,7 @@ fun buildSessionNotification(
     blockReached: Boolean,
     activeSeconds: Long,
     showOnLockScreen: Boolean,
+    strip: SessionStrip? = null,
 ): SessionNotification {
     val block = when {
         targetMinutes == null -> null
@@ -62,5 +65,6 @@ fun buildSessionNotification(
         accentArgb = folderArgb,
         blockPercent = percent,
         showOnLockScreen = showOnLockScreen,
+        strip = strip,
     )
 }

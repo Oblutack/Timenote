@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.oblutack.timenote.feature_timer.domain.SessionNotification
 import com.oblutack.timenote.feature_timer.domain.buildSessionNotification
+import com.oblutack.timenote.feature_timer.domain.buildSessionStrip
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oblutack.timenote.feature_history.domain.TimenoteFolder
@@ -1046,6 +1047,7 @@ class TimerViewModel(
             blockReached = s.blockReached,
             activeSeconds = s.activeSeconds,
             showOnLockScreen = showOnLockScreen,
+            strip = if (timerServiceManager.supportsLiveUpdate) buildSessionStrip(s.timelineEvents, s.elapsedSeconds + s.pauseSeconds) else null,
         )
         val comparable = notification.withoutClock()
         if (comparable == lastNotification) return

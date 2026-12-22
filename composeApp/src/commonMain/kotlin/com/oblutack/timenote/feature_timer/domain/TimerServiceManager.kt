@@ -1,6 +1,9 @@
 package com.oblutack.timenote.feature_timer.domain
 
 interface TimerServiceManager {
+    /** True on a phone that shows the session as a Live Update (Android 16 and later): the notification then carries the session strip. */
+    val supportsLiveUpdate: Boolean get() = false
+
     fun startService()
     fun stopService()
     /** Shows or refreshes the session notification; its clock ticks natively, so this is only needed when something else changed. */

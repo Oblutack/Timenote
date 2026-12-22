@@ -15,7 +15,12 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.RemoteInput
 import com.oblutack.timenote.feature_timer.domain.SessionNotification
+import androidx.compose.ui.graphics.toArgb
+import com.oblutack.timenote.feature_timer.domain.SessionStrip
+import com.oblutack.timenote.feature_timer.domain.StripKind
+import com.oblutack.timenote.feature_timer.domain.StripSegment
 import com.oblutack.timenote.feature_timer.domain.TimerServiceCommand
+import com.oblutack.timenote.ui.theme.Palette
 
 /**
  * The notification of a running or paused session: title, folder, notes and focus block progress, a clock the phone ticks by
@@ -118,7 +123,11 @@ class TimerForegroundService : Service() {
             )
             .addAction(NotificationCompat.Action(android.R.drawable.ic_menu_close_clear_cancel, "End", end))
         n.accentArgb?.let { builder.setColor(it) }
-        n.blockPercent?.let { builder.setProgress(100, it, false) }
+        if (Build.VERSION.SDK_INT >= 36 && n.strip != null) {
+            applyLiveUpdate(builder, n)
+        } else {
+            n.blockPercent?.let { builder.setProgress(100, it, false) }
+        }
 
         // A locked screen only learns that a session runs, unless the person chose to show everything there.
         if (n.showOnLockScreen) {
@@ -136,6 +145,33 @@ class TimerForegroundService : Service() {
             )
         }
         return builder.build()
+    }
+
+    /**
+     * Android 16 shows an ongoing notification with a progress style as a Live Update: a chip in the status bar with the running
+     * clock, and in the shade a bar of work (in the folder colour), breaks (amber) and a point for every note. Without a focus
+     * block the bar is the session so far; with one it is the block filling.
+     */
+    private fun applyLiveUpdate(builder: NotificationCompat.Builder, n: SessionNotification) {
+        val strip = n.strip ?: return
+        val work = n.accentArgb ?: Palette.Blue.toArgb()
+        val rest = Palette.Sand.toArgb()
+        val style = NotificationCompat.ProgressStyle().setStyledByProgress(false)
+        val block = n.blockPercent
+        if (block != null) {
+            style.setProgressSegments(listOf(NotificationCompat.ProgressStyle.Segment(100).setColor(work)))
+            style.setProgress(block)
+        } else if (strip.segments.isNotEmpty()) {
+            style.setProgressSegments(strip.segments.map {
+                NotificationCompat.ProgressStyle.Segment(it.seconds).setColor(if (it.kind == StripKind.WORK) work else rest)
+            })
+            style.setProgressPoints(strip.noteAtSeconds.map { NotificationCompat.ProgressStyle.Point(it).setColor(Palette.White.toArgb()) })
+            style.setProgress(strip.totalSeconds)
+        } else {
+            return
+        }
+        builder.setStyle(style)
+        builder.setRequestPromotedOngoing(true)
     }
 
     private fun serviceAction(action: String, requestCode: Int): PendingIntent = PendingIntent.getService(
@@ -180,6 +216,9 @@ class TimerForegroundService : Service() {
         private const val X_HAS_ACCENT = "hasAccent"
         private const val X_PERCENT = "percent"
         private const val X_LOCK = "lock"
+        private const val X_SEG_KINDS = "segKinds"
+        private const val X_SEG_SECONDS = "segSeconds"
+        private const val X_NOTES = "noteAt"
 
         /** The notification as it was last shown, so a reply or a pause can show it again. */
         @Volatile private var current: SessionNotification? = null
@@ -191,6 +230,11 @@ class TimerForegroundService : Service() {
                 .putExtra(X_PAUSED, n.isPaused).putExtra(X_LOCK, n.showOnLockScreen)
                 .putExtra(X_HAS_ACCENT, n.accentArgb != null).putExtra(X_ACCENT, n.accentArgb ?: 0)
                 .putExtra(X_PERCENT, n.blockPercent ?: -1)
+            n.strip?.let { st ->
+                intent.putExtra(X_SEG_KINDS, st.segments.map { it.kind.ordinal }.toIntArray())
+                    .putExtra(X_SEG_SECONDS, st.segments.map { it.seconds }.toIntArray())
+                    .putExtra(X_NOTES, st.noteAtSeconds.toIntArray())
+            }
         }
 
         private fun readNotification(intent: Intent): SessionNotification? {
@@ -203,6 +247,13 @@ class TimerForegroundService : Service() {
                 accentArgb = if (intent.getBooleanExtra(X_HAS_ACCENT, false)) intent.getIntExtra(X_ACCENT, 0) else null,
                 blockPercent = intent.getIntExtra(X_PERCENT, -1).takeIf { it >= 0 },
                 showOnLockScreen = intent.getBooleanExtra(X_LOCK, false),
+                strip = intent.getIntArrayExtra(X_SEG_KINDS)?.let { kinds ->
+                    val seconds = intent.getIntArrayExtra(X_SEG_SECONDS) ?: IntArray(0)
+                    SessionStrip(
+                        kinds.zip(seconds.toList()).map { (k, sec) -> StripSegment(StripKind.entries.getOrElse(k) { StripKind.WORK }, sec) },
+                        intent.getIntArrayExtra(X_NOTES)?.toList().orEmpty(),
+                    )
+                },
             )
         }
     }
