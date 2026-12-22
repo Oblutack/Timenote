@@ -10,6 +10,8 @@ import com.oblutack.timenote.ui.components.sharedAcrossScreens
 import com.oblutack.timenote.ui.components.sessionTitleKey
 import com.oblutack.timenote.feature_history.domain.findBacklinks
 import androidx.compose.material.icons.filled.MoreVert
+import com.oblutack.timenote.feature_history.domain.buildSessionCard
+import androidx.compose.ui.graphics.toArgb
 import com.oblutack.timenote.feature_history.domain.sessionAsMarkdown
 import com.oblutack.timenote.feature_history.domain.sessionAsText
 import com.oblutack.timenote.core.formatDuration
@@ -169,6 +171,15 @@ fun TimenoteDetailScreen(
     }
     var isMenuOpen by remember { mutableStateOf(false) }
     val sharer = com.oblutack.timenote.core.LocalTextSharer.current
+    val cardSharer = LocalCardSharer.current
+    val cardStyle = CardStyle(
+        background = TnTheme.colors.background.toArgb(),
+        text = TnTheme.colors.onBackground.toArgb(),
+        textMuted = TnTheme.colors.onBackgroundMuted.toArgb(),
+        work = (timenote?.tags?.identityColor(TnTheme.colors.untagged) ?: TnTheme.colors.untagged).toArgb(),
+        pause = TnTheme.colors.pause.toArgb(),
+        accent = DefaultAccentColor.toArgb()
+    )
     val sessionPendingDelete by viewModel.sessionPendingDelete.collectAsState()
     val descendantCount by viewModel.descendantCount.collectAsState()
 
@@ -289,6 +300,10 @@ fun TimenoteDetailScreen(
                     TnMenuItem("Share as Markdown", onClick = {
                         isMenuOpen = false
                         sharer.share(timenote.title, sessionAsMarkdown(timenote, currentFolder?.name, header))
+                    })
+                    TnMenuItem("Share as picture", onClick = {
+                        isMenuOpen = false
+                        cardSharer.share(timenote.title, buildSessionCard(timenote, currentFolder?.name, header), cardStyle)
                     })
                     TnMenuItem("Duplicate", onClick = {
                         isMenuOpen = false

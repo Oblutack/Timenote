@@ -22,6 +22,7 @@ import com.oblutack.timenote.core.relockDue
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -90,6 +91,29 @@ class MainActivity : FragmentActivity() {
                 putExtra(Intent.EXTRA_TEXT, text)
             }
             startActivity(Intent.createChooser(send, title))
+        }
+    }
+
+    /** A session card: drawn as a picture in the cache folder and handed to the share sheet through the file provider. */
+    private val cardSharer = object : com.oblutack.timenote.feature_history.presentation.CardSharer {
+        override fun share(title: String, card: com.oblutack.timenote.feature_history.domain.SessionCard, style: com.oblutack.timenote.feature_history.presentation.CardStyle) {
+            try {
+                val dir = java.io.File(cacheDir, "shared").apply { mkdirs() }
+                dir.listFiles()?.forEach { it.delete() } // only the latest picture is kept
+                val file = java.io.File(dir, "session-card.png")
+                val bitmap = renderSessionCard(card, style)
+                file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file)
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "image/png"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, title)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivity(Intent.createChooser(send, title))
+            } catch (e: Exception) {
+                Toast.makeText(this@MainActivity, "Could not make the picture", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -189,7 +213,7 @@ class MainActivity : FragmentActivity() {
         // only the first time: after a recreation the same intent comes back and must not be shared twice
         if (savedInstanceState == null) sharedText = sharedTextOf(intent)
         setContent {
-            CompositionLocalProvider(LocalPermissionAsker provides permissionAsker, LocalTextSharer provides textSharer, com.oblutack.timenote.core.LocalFileSaver provides fileSaver, LocalScreenController provides screenController, LocalAppLocker provides appLocker) {
+            CompositionLocalProvider(LocalPermissionAsker provides permissionAsker, LocalTextSharer provides textSharer, com.oblutack.timenote.feature_history.presentation.LocalCardSharer provides cardSharer, com.oblutack.timenote.core.LocalFileSaver provides fileSaver, LocalScreenController provides screenController, LocalAppLocker provides appLocker) {
                 val enabled = lockEnabled
                 if (enabled == null) {
                     // the lock setting is being read: nothing of the app is shown yet
