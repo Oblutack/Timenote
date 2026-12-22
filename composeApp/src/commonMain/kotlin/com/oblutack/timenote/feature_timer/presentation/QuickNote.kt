@@ -14,6 +14,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
@@ -39,6 +49,9 @@ import com.oblutack.timenote.PlatformThemeHost
 import com.oblutack.timenote.di.AppContainer
 import com.oblutack.timenote.feature_timer.domain.MAX_INBOX_TEXT
 import com.oblutack.timenote.feature_timer.domain.cleanInboxText
+import com.oblutack.timenote.feature_timer.domain.formatClipTime
+import com.oblutack.timenote.core.LocalPermissionAsker
+import kotlinx.coroutines.delay
 import com.oblutack.timenote.ui.theme.BackgroundDark
 import com.oblutack.timenote.ui.theme.PlatformTheme
 import com.oblutack.timenote.ui.theme.SurfaceDark
@@ -59,13 +72,36 @@ fun QuickNoteScreen(container: AppContainer, platformTheme: PlatformTheme, onClo
         val engine = container.timerEngine
         val running by engine.state.collectAsState()
         val scope = rememberCoroutineScope()
+        val permissions = LocalPermissionAsker.current
+        // A recording started from this card is saved with the session when the card closes, whichever way it closes
+        var startedHere by remember { mutableStateOf(false) }
+        fun finishRecording(): Boolean {
+            if (!startedHere || !engine.state.value.isRecordingVoiceMemo) return false
+            engine.onAction(TimerAction.StopVoiceMemo)
+            startedHere = false
+            return true
+        }
+        DisposableEffect(Unit) { onDispose { finishRecording() } }
         QuickNoteCard(
             running = running.isRunning,
+            recording = running.isRecordingVoiceMemo,
+            micUnavailable = running.voiceMemoUnavailable,
+            onMic = {
+                if (running.isRecordingVoiceMemo) {
+                    if (finishRecording()) onClose("Voice note added to your session")
+                } else {
+                    permissions.microphone {
+                        engine.onAction(TimerAction.StartVoiceMemo)
+                        startedHere = true
+                    }
+                }
+            },
             onSave = { raw ->
                 val text = cleanInboxText(raw)
-                if (text == null) { onClose(null); return@QuickNoteCard }
+                if (text == null) { onClose(if (finishRecording()) "Voice note added to your session" else null); return@QuickNoteCard }
                 scope.launch {
                     if (engine.state.value.isRunning) {
+                        finishRecording()
                         engine.onAction(TimerAction.AddNoteText(text))
                         onClose("Added to your session")
                     } else if (container.inboxRepository.add(text)) {
@@ -75,14 +111,17 @@ fun QuickNoteScreen(container: AppContainer, platformTheme: PlatformTheme, onClo
                     }
                 }
             },
-            onCancel = { onClose(null) }
+            onCancel = { onClose(if (finishRecording()) "Voice note added to your session" else null) }
         )
     }
 }
 
 /** The card itself: a title that says where the note goes, a field that is ready to type in, Cancel and Save. */
 @Composable
-fun QuickNoteCard(running: Boolean, onSave: (String) -> Unit, onCancel: () -> Unit) {
+fun QuickNoteCard(
+    running: Boolean, onSave: (String) -> Unit, onCancel: () -> Unit,
+    recording: Boolean = false, micUnavailable: Boolean = false, onMic: (() -> Unit)? = null
+) {
     var text by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -117,8 +156,33 @@ fun QuickNoteCard(running: Boolean, onSave: (String) -> Unit, onCancel: () -> Un
                 ),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus)
             )
+            if (micUnavailable) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("Voice notes need microphone permission. Allow it in the app's system settings.", color = TextSecondary, fontSize = TnType.Caption)
+            }
             Spacer(modifier = Modifier.height(14.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                // A voice note belongs to a session, so the mic is only there while one runs
+                if (running && onMic != null) {
+                    var seconds by remember { mutableStateOf(0) }
+                    LaunchedEffect(recording) {
+                        seconds = 0
+                        while (recording) { delay(1000); seconds++ }
+                    }
+                    OutlinedButton(
+                        onClick = onMic,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (recording) TnTheme.colors.accent else Color.Transparent,
+                            contentColor = if (recording) TnTheme.colors.onAccent else TextSecondary
+                        ),
+                        border = BorderStroke(1.dp, if (recording) TnTheme.colors.accent else TextSecondary.copy(alpha = 0.5f))
+                    ) {
+                        Icon(if (recording) Icons.Default.Stop else Icons.Default.Mic, contentDescription = if (recording) "Stop recording" else "Record a voice note", modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(if (recording) formatClipTime(seconds * 1000) else "Voice", maxLines = 1)
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                }
                 TextButton(onClick = onCancel) { Text("Cancel", color = TextSecondary) }
                 Spacer(modifier = Modifier.padding(start = 8.dp))
                 Button(

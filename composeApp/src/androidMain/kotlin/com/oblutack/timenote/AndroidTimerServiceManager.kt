@@ -27,6 +27,7 @@ class AndroidTimerServiceManager(private val context: Context) : TimerServiceMan
         TimerTileState.running = false
         TimerTileState.paused = false
         TimerTileState.title = null
+        TimerTileState.accentArgb = null
         TimerTileState.clockBaseMillis = 0L
         TimerTileState.refresh(context)
         try {
@@ -43,6 +44,7 @@ class AndroidTimerServiceManager(private val context: Context) : TimerServiceMan
         TimerTileState.running = true
         TimerTileState.paused = notification.isPaused
         TimerTileState.title = notification.title
+        TimerTileState.accentArgb = notification.accentArgb
         TimerTileState.clockBaseMillis = notification.clockBaseMillis
         TimerTileState.refresh(context)
         try {

@@ -1,6 +1,7 @@
 package com.oblutack.timenote.feature_history
 
 import com.oblutack.timenote.feature_history.domain.GraphFilter
+import com.oblutack.timenote.feature_history.domain.GraphRange
 import com.oblutack.timenote.feature_history.domain.GraphView
 import com.oblutack.timenote.feature_history.domain.MAP_ROW_WIDTH
 import com.oblutack.timenote.feature_history.domain.MAP_STEP_X
@@ -184,5 +185,26 @@ class GraphModelTest {
         assertEquals(4, all.size)
         val far = visibleNodeIds(layout, MapView(1f, -50_000f, -50_000f), 1080f, 1800f)
         assertTrue(far.isEmpty())
+    }
+
+    @Test fun theDateRangeKeepsOnlyRecentSessionsAndTheirFamilies() {
+        val zone = kotlinx.datetime.TimeZone.UTC
+        val day = 86_400_000L
+        val now = 100 * day + 5 * 3_600_000L // 5 a.m. on day 100
+        // "Last 7 days" counts today and the six days before it: from the start of day 94
+        assertEquals(94 * day, GraphRange.Week.sinceMillis(now, zone))
+        assertEquals(null, GraphRange.All.sinceMillis(now, zone))
+        val sessions = listOf(
+            testNote("old", createdAt = 90 * day),
+            testNote("edge", createdAt = 94 * day),
+            testNote("new", "old", createdAt = 99 * day)
+        )
+        val filter = GraphFilter(sinceMillis = GraphRange.Week.sinceMillis(now, zone))
+        assertTrue(filter.isNarrowed)
+        assertEquals(listOf("edge", "new"), graphSessions(sessions, filter).map { it.id })
+        // the family of "old" stays whole because one of its sessions is inside the range
+        val families = familiesMatching(sessions, filter)
+        assertEquals(2, families.size)
+        assertTrue(families.any { f -> f.contains("old") && f.contains("new") })
     }
 }

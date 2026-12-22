@@ -85,6 +85,7 @@ import com.oblutack.timenote.feature_history.domain.ProjectFolder
 import com.oblutack.timenote.feature_history.domain.TIMELINE_DAY_WIDTH
 import com.oblutack.timenote.feature_history.domain.layoutTimeline
 import com.oblutack.timenote.feature_history.domain.GraphFilter
+import com.oblutack.timenote.feature_history.domain.GraphRange
 import com.oblutack.timenote.feature_history.domain.GraphView
 import com.oblutack.timenote.feature_history.domain.MAP_MAX_SCALE
 import com.oblutack.timenote.feature_history.domain.MAP_MIN_SCALE
@@ -146,12 +147,15 @@ fun GraphScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var showSingles by rememberSaveable { mutableStateOf(false) }
-    val filter = GraphFilter(folderId, tagId, query, showSingles)
+    var range by rememberSaveable { mutableStateOf(GraphRange.All) }
+    val rangeZone = remember { kotlinx.datetime.TimeZone.currentSystemDefault() }
+    val since = remember(range) { range.sinceMillis(com.oblutack.timenote.getCurrentTimeMillis(), rangeZone) }
+    val filter = GraphFilter(folderId, tagId, query, showSingles, since)
 
     var selectedId by rememberSaveable { mutableStateOf(focusId) }
     var cardId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val families = remember(sessions, folderId, tagId, query) { familiesMatching(sessions, GraphFilter(folderId, tagId, query)) }
+    val families = remember(sessions, folderId, tagId, query, since) { familiesMatching(sessions, GraphFilter(folderId, tagId, query, sinceMillis = since)) }
     val shown = remember(families, showSingles) { visibleFamilies(families, filter) }
     val singleCount = families.count { !it.isConnected }
     val anySessions = remember(sessions) { sessions.any { !it.isDeleted && it.deletedAt == null } }
@@ -181,7 +185,7 @@ fun GraphScreen(
 
         GraphFilterBar(
             folders = folders.map { it.id to it.name }, tags = tags.map { it.id to it.name },
-            folderId = folderId, tagId = tagId, searchOpen = searchOpen, query = query,
+            folderId = folderId, tagId = tagId, range = range, onRange = { range = it }, searchOpen = searchOpen, query = query,
             singleCount = singleCount, showSingles = showSingles,
             onFolder = { folderId = it }, onTag = { tagId = it }, onSearchOpen = { searchOpen = it; if (!it) query = "" },
             onQuery = { query = it }, onToggleSingles = { showSingles = !showSingles }
@@ -197,8 +201,8 @@ fun GraphScreen(
                     )
                     narrowed && families.isEmpty() -> EmptyState(
                         modifier = Modifier.align(Alignment.Center), icon = Icons.Default.Search, title = "No sessions match",
-                        hint = "Try other words, or a different folder or tag.", actionLabel = "Clear the filters",
-                        onAction = { folderId = null; tagId = null; query = ""; searchOpen = false }
+                        hint = "Try other words, a different folder or tag, or a longer time range.", actionLabel = "Clear the filters",
+                        onAction = { folderId = null; tagId = null; query = ""; searchOpen = false; range = GraphRange.All }
                     )
                     else -> EmptyState(
                         modifier = Modifier.align(Alignment.Center), icon = Icons.Default.AccountTree, title = "No connected sessions yet",
@@ -242,7 +246,7 @@ fun GraphScreen(
 @Composable
 private fun GraphFilterBar(
     folders: List<Pair<String, String>>, tags: List<Pair<String, String>>,
-    folderId: String?, tagId: String?, searchOpen: Boolean, query: String, singleCount: Int, showSingles: Boolean,
+    folderId: String?, tagId: String?, range: GraphRange, onRange: (GraphRange) -> Unit, searchOpen: Boolean, query: String, singleCount: Int, showSingles: Boolean,
     onFolder: (String?) -> Unit, onTag: (String?) -> Unit, onSearchOpen: (Boolean) -> Unit, onQuery: (String) -> Unit, onToggleSingles: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)) {
@@ -252,6 +256,11 @@ private fun GraphFilterBar(
         ) {
             PickChip("Folder", folders.firstOrNull { it.first == folderId }?.second, folders, onFolder)
             PickChip("Tag", tags.firstOrNull { it.first == tagId }?.second, tags, onTag)
+            PickChip(
+                "When", range.takeIf { it != GraphRange.All }?.label,
+                GraphRange.entries.filter { it != GraphRange.All }.map { it.name to it.label },
+                onPick = { name -> onRange(GraphRange.entries.firstOrNull { it.name == name } ?: GraphRange.All) }
+            )
             FilterChipBox(selected = searchOpen || query.isNotBlank(), onClick = { onSearchOpen(!searchOpen) }) {
                 Icon(if (searchOpen) Icons.Default.Close else Icons.Default.Search, contentDescription = if (searchOpen) "Close search" else "Search", tint = TextPrimary, modifier = Modifier.size(18.dp))
             }

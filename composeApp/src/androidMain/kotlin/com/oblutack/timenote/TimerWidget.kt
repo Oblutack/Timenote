@@ -57,6 +57,10 @@ class TimerWidgetProvider : AppWidgetProvider() {
                 val base = SystemClock.elapsedRealtime() - (System.currentTimeMillis() - state.clockBaseMillis).coerceAtLeast(0L)
                 views.setChronometer(R.id.widget_clock, base, null, true)
             }
+            // the session's folder colour tints the clock and the small label while it runs; without a folder they keep the widget's own colours
+            val accent = if (view.clockVisible) state.accentArgb else null
+            views.setTextColor(R.id.widget_clock, accent ?: context.getColor(R.color.widget_text))
+            views.setTextColor(R.id.widget_label, accent ?: context.getColor(R.color.widget_text_muted))
             views.setInt(R.id.widget_primary, "setBackgroundResource", if (view.mode == WidgetMode.ON_BREAK) R.drawable.widget_button_pause else R.drawable.widget_button_primary)
 
             val openTimer = openApp(context, 10, "timer")

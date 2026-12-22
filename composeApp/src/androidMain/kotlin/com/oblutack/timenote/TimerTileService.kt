@@ -22,6 +22,8 @@ object TimerTileState {
     @Volatile var running = false
     @Volatile var paused = false
     @Volatile var title: String? = null
+    /** The folder's colour (ARGB) of the running session, tinting the Session widget's clock; null without a folder. */
+    @Volatile var accentArgb: Int? = null
     /** The session clock counts up from here (wall clock): the start of the session, or of the break while paused. */
     @Volatile var clockBaseMillis = 0L
     /** The most recent saved session, offered by the widget while idle. */

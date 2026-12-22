@@ -1,7 +1,12 @@
 package com.oblutack.timenote.feature_history.domain
 
 import com.oblutack.timenote.feature_insights.domain.sessionDay
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.atStartOfDayIn
 
 /** The two views of the graph screen. The last one chosen is remembered. */
 enum class GraphView(val key: String) {
@@ -12,15 +17,29 @@ enum class GraphView(val key: String) {
     }
 }
 
+/** How far back the graph looks. Chosen from a chip next to the other filters; a family stays when any of its sessions falls inside. */
+enum class GraphRange(val label: String, val days: Int?) {
+    All("All time", null), Week("Last 7 days", 7), Month("Last 30 days", 30), Quarter("Last 90 days", 90), Year("Last year", 365);
+
+    /** The first moment that counts (the start of the day [days] ago, today included), or null for All. */
+    fun sinceMillis(nowMillis: Long, zone: TimeZone): Long? {
+        val back = days ?: return null
+        val today = Instant.fromEpochMilliseconds(nowMillis).toLocalDateTime(zone).date
+        return today.minus(DatePeriod(days = back - 1)).atStartOfDayIn(zone).toEpochMilliseconds()
+    }
+}
+
 /** What the graph shows: one folder and/or tag, words in the title or text, and whether single (unconnected) sessions are included. */
 data class GraphFilter(
     val folderId: String? = null,
     val tagId: String? = null,
     val query: String = "",
-    val showSingles: Boolean = false
+    val showSingles: Boolean = false,
+    /** Only sessions saved at or after this moment; null for all time. */
+    val sinceMillis: Long? = null
 ) {
     /** True when a folder, tag or words narrow the sessions (showing singles is a display choice, not a filter). */
-    val isNarrowed: Boolean get() = folderId != null || tagId != null || query.isNotBlank()
+    val isNarrowed: Boolean get() = folderId != null || tagId != null || query.isNotBlank() || sinceMillis != null
 }
 
 /** A session in a family and how deep it sits under the first one. */
@@ -56,6 +75,7 @@ fun graphSessions(all: List<Timenote>, filter: GraphFilter): List<Timenote> {
         !s.isDeleted && s.deletedAt == null &&
             (filter.folderId == null || s.folderId == filter.folderId) &&
             (filter.tagId == null || s.tags.any { it.id == filter.tagId }) &&
+            (filter.sinceMillis == null || s.createdAt >= filter.sinceMillis) &&
             (words.isEmpty() || s.title.contains(words, ignoreCase = true) || s.description.contains(words, ignoreCase = true))
     }
 }
