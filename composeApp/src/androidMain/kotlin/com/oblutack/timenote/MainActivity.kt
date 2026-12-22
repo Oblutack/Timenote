@@ -93,6 +93,27 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    // Saving a file the person picked the place for (export): the text waits here while the system file picker is open
+    private var pendingSave: String? = null
+
+    private fun writePendingTo(uri: android.net.Uri?) {
+        val text = pendingSave
+        pendingSave = null
+        if (uri == null || text == null) return
+        val saved = runCatching { contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null }.getOrDefault(false)
+        android.widget.Toast.makeText(this, if (saved) "Saved" else "Could not save the file", android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    private val csvSaveLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { writePendingTo(it) }
+    private val markdownSaveLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { writePendingTo(it) }
+
+    private val fileSaver = object : com.oblutack.timenote.core.FileSaver {
+        override fun save(suggestedName: String, mimeType: String, content: String) {
+            pendingSave = content
+            if (mimeType == "text/csv") csvSaveLauncher.launch(suggestedName) else markdownSaveLauncher.launch(suggestedName)
+        }
+    }
+
     // What to do once the permission question that is open right now has been answered
     private var afterPermissionQuestion: (() -> Unit)? = null
 
@@ -168,7 +189,7 @@ class MainActivity : FragmentActivity() {
         // only the first time: after a recreation the same intent comes back and must not be shared twice
         if (savedInstanceState == null) sharedText = sharedTextOf(intent)
         setContent {
-            CompositionLocalProvider(LocalPermissionAsker provides permissionAsker, LocalTextSharer provides textSharer, LocalScreenController provides screenController, LocalAppLocker provides appLocker) {
+            CompositionLocalProvider(LocalPermissionAsker provides permissionAsker, LocalTextSharer provides textSharer, com.oblutack.timenote.core.LocalFileSaver provides fileSaver, LocalScreenController provides screenController, LocalAppLocker provides appLocker) {
                 val enabled = lockEnabled
                 if (enabled == null) {
                     // the lock setting is being read: nothing of the app is shown yet

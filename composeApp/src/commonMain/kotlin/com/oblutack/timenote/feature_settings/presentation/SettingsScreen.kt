@@ -75,6 +75,7 @@ fun SettingsScreen(
     val customColors by viewModel.customColors.collectAsState()
 
     var isColorPickerOpen by remember { mutableStateOf(false) }
+    var isExportSheetOpen by remember { mutableStateOf(false) }
     var colorToRemove by remember { mutableStateOf<Long?>(null) }
     val pickerStartColor = Palette.Blue
     var tempPickedColor by remember { mutableStateOf(pickerStartColor) }
@@ -427,6 +428,21 @@ fun SettingsScreen(
                 Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(BackgroundDark))
 
                 Row(
+                    modifier = Modifier.fillMaxWidth().clickable { isExportSheetOpen = true }.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Share, contentDescription = null, tint = TextPrimary)
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Column {
+                        Text("Export sessions", color = TextPrimary, fontSize = TnType.BodyLarge)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text("A spreadsheet (CSV) or a Markdown document of all sessions, a folder or a tag. To read or analyse them elsewhere; for safekeeping use the backup.", color = TextSecondary, fontSize = TnType.Caption)
+                    }
+                }
+
+                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(BackgroundDark))
+
+                Row(
                     modifier = Modifier.fillMaxWidth().clickable { backupLauncher.import() }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -568,6 +584,8 @@ fun SettingsScreen(
             dismissButton = { TextButton(onClick = { colorToRemove = null }) { Text("Cancel", color = TextSecondary) } }
         )
     }
+
+    if (isExportSheetOpen) ExportSheet(onDismiss = { isExportSheetOpen = false })
 
     // --- THE COLOR WHEEL BOTTOM SHEET ---
     if (isColorPickerOpen) {
