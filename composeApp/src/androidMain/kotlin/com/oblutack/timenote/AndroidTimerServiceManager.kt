@@ -9,6 +9,9 @@ import com.oblutack.timenote.feature_timer.domain.TimerServiceManager
 
 class AndroidTimerServiceManager(private val context: Context) : TimerServiceManager {
     override fun startService() {
+        TimerTileState.running = true
+        TimerTileState.paused = false
+        TimerTileState.refresh(context)
         try {
             val intent = Intent(context, TimerForegroundService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -20,6 +23,10 @@ class AndroidTimerServiceManager(private val context: Context) : TimerServiceMan
     }
 
     override fun stopService() {
+        TimerTileState.running = false
+        TimerTileState.paused = false
+        TimerTileState.title = null
+        TimerTileState.refresh(context)
         try {
             val intent = Intent(context, TimerForegroundService::class.java).apply { action = "STOP" }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -31,6 +38,10 @@ class AndroidTimerServiceManager(private val context: Context) : TimerServiceMan
     }
 
     override fun updateNotification(notification: SessionNotification) {
+        TimerTileState.running = true
+        TimerTileState.paused = notification.isPaused
+        TimerTileState.title = notification.title
+        TimerTileState.refresh(context)
         try {
             val intent = Intent(context, TimerForegroundService::class.java)
             TimerForegroundService.writeNotification(intent, notification)
