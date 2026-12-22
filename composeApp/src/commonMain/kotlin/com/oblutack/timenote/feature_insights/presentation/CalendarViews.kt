@@ -10,6 +10,8 @@ import com.oblutack.timenote.ui.components.TnMenuItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,7 +50,13 @@ import com.oblutack.timenote.core.humanDuration
 import com.oblutack.timenote.feature_history.domain.ProjectFolder
 import com.oblutack.timenote.feature_history.domain.Timenote
 import com.oblutack.timenote.feature_insights.domain.CalendarFilter
+import com.oblutack.timenote.feature_insights.domain.DayPaint
+import com.oblutack.timenote.feature_insights.domain.Goal
+import com.oblutack.timenote.feature_insights.domain.HeatmapColorMode
+import com.oblutack.timenote.feature_insights.domain.dailyGoalResults
 import com.oblutack.timenote.feature_insights.domain.dayColorParts
+import com.oblutack.timenote.feature_insights.domain.dayFolderColorParts
+import com.oblutack.timenote.feature_insights.domain.dayPaint
 import com.oblutack.timenote.feature_insights.domain.dayTotals
 import com.oblutack.timenote.feature_insights.domain.intensityLevel
 import com.oblutack.timenote.feature_insights.domain.intensityLimits
@@ -81,8 +90,16 @@ private val GAP = 4.dp
 private val LEVEL_ALPHA = listOf(0.28f, 0.5f, 0.75f, 1f)
 
 @Composable
-private fun dayColor(level: Int) =
-    if (level == 0) TnTheme.colors.surfaceRaised else DefaultAccentColor.copy(alpha = LEVEL_ALPHA[level - 1])
+private fun dayColor(level: Int) = paintColor(DayPaint(level))
+
+/** The colour of a painted day: the empty colour, the accent, the colour of what took most of the day, or the neutral grey. */
+@Composable
+private fun paintColor(paint: DayPaint, strength: Float = 1f): Color = when {
+    paint.level == 0 -> TnTheme.colors.surfaceRaised
+    paint.neutral -> TnTheme.colors.untagged.copy(alpha = LEVEL_ALPHA[paint.level - 1] * strength)
+    paint.hue != null -> paint.hue.copy(alpha = LEVEL_ALPHA[paint.level - 1] * strength)
+    else -> DefaultAccentColor.copy(alpha = LEVEL_ALPHA[paint.level - 1] * strength)
+}
 
 /** The Year and Month views of Insights: one filter and one picked day are shared by both. */
 @Composable
@@ -100,30 +117,46 @@ fun CalendarContent(
     onSelectDay: (LocalDate?) -> Unit,
     filter: CalendarFilter,
     onFilterChange: (CalendarFilter) -> Unit,
+    goals: List<Goal>,
+    colorMode: HeatmapColorMode,
+    onColorModeChange: (HeatmapColorMode) -> Unit,
     onTimenoteClick: (String) -> Unit
 ) {
     val filtered = remember(sessions, filter) { sessions.matching(filter) }
     val totals = remember(filtered, zone) { dayTotals(filtered, zone) }
-    val parts = remember(filtered, zone) { dayColorParts(filtered, zone) }
+    val tagParts = remember(filtered, zone) { dayColorParts(filtered, zone) }
+    val folderParts = remember(filtered, folders, zone) { dayFolderColorParts(filtered, folders, zone) }
     val limits = remember(totals) { intensityLimits(totals.values) }
+    val hasDailyGoal = remember(goals) { goals.any { it.period == com.oblutack.timenote.feature_insights.domain.GoalPeriod.DAILY } }
+    val goalResults = remember(colorMode, goals, sessions, totals, zone) {
+        if (colorMode == HeatmapColorMode.GOAL) dailyGoalResults(goals, sessions, totals.keys, zone) else emptyMap()
+    }
+    // the small bar in a month cell follows the mode too: folders by folder colour, otherwise tags
+    val parts = if (colorMode == HeatmapColorMode.FOLDER) folderParts else tagParts
+    val paints = remember(colorMode, totals, limits, parts, goalResults) {
+        totals.mapValues { (day, seconds) -> dayPaint(colorMode, seconds, limits, parts[day].orEmpty(), if (goalResults.isEmpty()) null else goalResults[day]) }
+    }
 
-    FilterRow(sessions, folders, filter, onFilterChange)
+    FilterRow(sessions, folders, filter, onFilterChange, colorMode, onColorModeChange)
     Spacer(modifier = Modifier.height(12.dp))
     if (yearView) {
         val oldest = remember(sessions) { sessions.filter { !it.isDeleted }.minOfOrNull { sessionDay(it, zone) } }
-        YearGrid(totals, limits, today, oldest, selectedDay, onSelectDay, onOpenMonth)
+        YearGrid(totals, paints, colorMode, hasDailyGoal, today, oldest, selectedDay, onSelectDay, onOpenMonth)
     } else {
-        MonthGrid(totals, parts, limits, today, monthYear, monthNumber, onMonthChange, selectedDay, onSelectDay)
+        MonthGrid(totals, parts, paints, colorMode, hasDailyGoal, today, monthYear, monthNumber, onMonthChange, selectedDay, onSelectDay)
     }
     Spacer(modifier = Modifier.height(12.dp))
     DayDetails(filtered, selectedDay, zone, onTimenoteClick)
 }
 
 @Composable
-private fun FilterRow(sessions: List<Timenote>, folders: List<ProjectFolder>, filter: CalendarFilter, onChange: (CalendarFilter) -> Unit) {
+private fun FilterRow(
+    sessions: List<Timenote>, folders: List<ProjectFolder>, filter: CalendarFilter, onChange: (CalendarFilter) -> Unit,
+    colorMode: HeatmapColorMode, onColorModeChange: (HeatmapColorMode) -> Unit
+) {
     val tags = remember(sessions) { sessions.filter { !it.isDeleted }.flatMap { it.tags }.distinctBy { it.id }.sortedBy { it.name.lowercase() } }
     val liveFolders = remember(folders) { folders.filter { !it.isDeleted }.sortedBy { it.name.lowercase() } }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(
             label = liveFolders.firstOrNull { it.id == filter.folderId }?.name ?: "All folders",
             active = filter.folderId != null,
@@ -135,6 +168,12 @@ private fun FilterRow(sessions: List<Timenote>, folders: List<ProjectFolder>, fi
             active = filter.tagId != null,
             options = listOf<Pair<String?, String>>(null to "All tags") + tags.map { it.id to it.name },
             onPick = { onChange(filter.copy(tagId = it)) }
+        )
+        FilterChip(
+            label = colorMode.label,
+            active = colorMode != HeatmapColorMode.TIME,
+            options = HeatmapColorMode.entries.map { it.name to it.label },
+            onPick = { id -> onColorModeChange(HeatmapColorMode.entries.firstOrNull { it.name == id } ?: HeatmapColorMode.TIME) }
         )
     }
 }
@@ -165,7 +204,9 @@ private fun FilterChip(label: String, active: Boolean, options: List<Pair<String
 @Composable
 private fun YearGrid(
     totals: Map<LocalDate, Int>,
-    limits: List<Int>,
+    paints: Map<LocalDate, DayPaint>,
+    colorMode: HeatmapColorMode,
+    hasDailyGoal: Boolean,
     today: LocalDate,
     oldest: LocalDate?,
     selectedDay: LocalDate?,
@@ -212,12 +253,11 @@ private fun YearGrid(
                             if (day > today) {
                                 Box(modifier = Modifier.size(CELL))
                             } else {
-                                val level = intensityLevel(totals[day] ?: 0, limits)
                                 Box(
                                     modifier = Modifier
                                         .size(CELL)
                                         .clip(RoundedCornerShape(4.dp))
-                                        .background(dayColor(level))
+                                        .background(paintColor(paints[day] ?: DayPaint.None))
                                         .then(if (day == selectedDay) Modifier.border(1.dp, TnTheme.colors.onBackground, RoundedCornerShape(4.dp)) else Modifier)
                                         .semantics { contentDescription = dayDescription(day, totals[day] ?: 0); this.selected = day == selectedDay }
                                         .clickable(role = Role.Button) { onSelectDay(if (day == selectedDay) null else day) }
@@ -237,20 +277,44 @@ private fun YearGrid(
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
-        Legend()
+        Legend(colorMode, hasDailyGoal)
     }
 }
 
 @Composable
-private fun Legend() {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-        Text("Less", color = TextSecondary, fontSize = TnType.Micro)
-        (0..4).forEach {
-            Spacer(modifier = Modifier.width(4.dp))
-            Box(modifier = Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(dayColor(it)))
+private fun Legend(mode: HeatmapColorMode, hasDailyGoal: Boolean) {
+    val goalMode = mode == HeatmapColorMode.GOAL && hasDailyGoal
+    val colourMode = mode == HeatmapColorMode.TAG || mode == HeatmapColorMode.FOLDER
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (goalMode) {
+                Text("No work", color = TextSecondary, fontSize = TnType.Micro)
+                listOf(0, 2, 4).forEach {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Box(modifier = Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(dayColor(it)))
+                    Spacer(modifier = Modifier.width(2.dp))
+                    Text(if (it == 0) "" else if (it == 2) "Part of the goal" else "Goal met", color = TextSecondary, fontSize = TnType.Micro)
+                }
+            } else {
+                Text("Less", color = TextSecondary, fontSize = TnType.Micro)
+                (0..4).forEach {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    // by tag or folder the colour says what, so the ramp only shows how long: neutral grey
+                    Box(modifier = Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(paintColor(DayPaint(it, neutral = colourMode))))
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("More", color = TextSecondary, fontSize = TnType.Micro)
+            }
         }
-        Spacer(modifier = Modifier.width(6.dp))
-        Text("More", color = TextSecondary, fontSize = TnType.Micro)
+        val note = when {
+            colourMode -> "The colour is the " + (if (mode == HeatmapColorMode.TAG) "tag" else "folder") + " with the most time that day; the shade is how long."
+            mode == HeatmapColorMode.GOAL && !hasDailyGoal -> "Add a daily goal (Week tab, Goals) to colour days by goal. Showing time for now."
+            else -> null
+        }
+        if (note != null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(note, color = TextSecondary, fontSize = TnType.Micro, lineHeight = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        }
     }
 }
 
@@ -258,7 +322,9 @@ private fun Legend() {
 private fun MonthGrid(
     totals: Map<LocalDate, Int>,
     parts: Map<LocalDate, List<com.oblutack.timenote.feature_insights.domain.ColorPart>>,
-    limits: List<Int>,
+    paints: Map<LocalDate, DayPaint>,
+    colorMode: HeatmapColorMode,
+    hasDailyGoal: Boolean,
     today: LocalDate,
     year: Int,
     month: Int,
@@ -292,13 +358,15 @@ private fun MonthGrid(
             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 row.forEach { day ->
                     Box(modifier = Modifier.weight(1f).height(56.dp)) {
-                        if (day != null) MonthCell(day, day > today, day == today, day == selectedDay, totals[day] ?: 0, parts[day].orEmpty(), limits) {
+                        if (day != null) MonthCell(day, day > today, day == today, day == selectedDay, totals[day] ?: 0, parts[day].orEmpty(), paints[day] ?: DayPaint.None) {
                             onSelectDay(if (day == selectedDay) null else day)
                         }
                     }
                 }
             }
         }
+        Spacer(modifier = Modifier.height(8.dp))
+        Legend(colorMode, hasDailyGoal)
         Spacer(modifier = Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
@@ -316,24 +384,23 @@ private fun MonthGrid(
 @Composable
 private fun MonthCell(
     day: LocalDate, future: Boolean, isToday: Boolean, selected: Boolean, seconds: Int,
-    parts: List<com.oblutack.timenote.feature_insights.domain.ColorPart>, limits: List<Int>, onClick: () -> Unit
+    parts: List<com.oblutack.timenote.feature_insights.domain.ColorPart>, paint: DayPaint, onClick: () -> Unit
 ) = com.oblutack.timenote.ui.components.LimitFontScale {
-    MonthCellContent(day, future, isToday, selected, seconds, parts, limits, onClick)
+    MonthCellContent(day, future, isToday, selected, seconds, parts, paint, onClick)
 }
 
 @Composable
 private fun MonthCellContent(
     day: LocalDate, future: Boolean, isToday: Boolean, selected: Boolean, seconds: Int,
-    parts: List<com.oblutack.timenote.feature_insights.domain.ColorPart>, limits: List<Int>, onClick: () -> Unit
+    parts: List<com.oblutack.timenote.feature_insights.domain.ColorPart>, paint: DayPaint, onClick: () -> Unit
 ) {
     val shape = TnShape.Small
-    val level = intensityLevel(seconds, limits)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .fillMaxHeight()
             .clip(shape)
-            .background(if (level == 0) TnTheme.colors.surfaceRaised.copy(alpha = if (future) 0.35f else 0.7f) else DefaultAccentColor.copy(alpha = LEVEL_ALPHA[level - 1] * 0.35f))
+            .background(if (paint.level == 0) TnTheme.colors.surfaceRaised.copy(alpha = if (future) 0.35f else 0.7f) else paintColor(paint, 0.35f))
             .then(if (selected) Modifier.border(1.dp, TnTheme.colors.onBackground, shape) else Modifier)
             .semantics { contentDescription = dayDescription(day, seconds); this.selected = selected }
             .then(if (future) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))

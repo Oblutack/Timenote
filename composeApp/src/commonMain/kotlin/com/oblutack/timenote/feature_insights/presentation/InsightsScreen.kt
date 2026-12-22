@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import com.oblutack.timenote.feature_insights.domain.CalendarFilter
+import com.oblutack.timenote.feature_insights.domain.HeatmapColorMode
 import kotlinx.datetime.LocalDate
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -98,6 +99,8 @@ fun InsightsScreen(onBackClick: () -> Unit, onTimenoteClick: (String) -> Unit) {
     var pickedDay by rememberSaveable { mutableStateOf<Long?>(null) }
     var filterFolder by rememberSaveable { mutableStateOf<String?>(null) }
     var filterTag by rememberSaveable { mutableStateOf<String?>(null) }
+    // what colours the days of the Year and Month heatmaps
+    var colorMode by rememberSaveable { mutableStateOf(HeatmapColorMode.TIME.name) }
     val weekStart = thisWeek.minus(DatePeriod(days = 7 * weeksBack))
 
     val review = remember(sessions, folders, weekStart) { weeklyReview(sessions, folders, weekStart, zone) }
@@ -164,6 +167,9 @@ fun InsightsScreen(onBackClick: () -> Unit, onTimenoteClick: (String) -> Unit) {
                     onSelectDay = { pickedDay = it?.toEpochDays()?.toLong() },
                     filter = CalendarFilter(filterFolder, filterTag),
                     onFilterChange = { filterFolder = it.folderId; filterTag = it.tagId },
+                    goals = goals,
+                    colorMode = HeatmapColorMode.entries.firstOrNull { it.name == colorMode } ?: HeatmapColorMode.TIME,
+                    onColorModeChange = { colorMode = it.name },
                     onTimenoteClick = onTimenoteClick
                 )
                 Spacer(modifier = Modifier.height(32.dp))
