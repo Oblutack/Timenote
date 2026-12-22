@@ -1,4 +1,6 @@
 package com.oblutack.timenote.feature_timer.presentation
+import com.oblutack.timenote.core.ShownItem
+import com.oblutack.timenote.core.shown
 
 import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.Fullscreen
@@ -165,6 +167,11 @@ fun TimerScreen(
 
         // The three looks of the timer: ready (idle), running, on a break (paused)
         val isIdle = !state.isRunning && !state.isPaused
+        val showQuickButtons = shown(ShownItem.TimerQuickButtons) || state.isRecordingVoiceMemo
+        val showNoteBar = shown(ShownItem.TimerNoteBar)
+        val showTimeline = shown(ShownItem.TimerTimeline)
+        val showContinue = shown(ShownItem.TimerContinueChips)
+        val showFocusBlocks = shown(ShownItem.TimerFocusBlocks)
         val showLastLabel = isIdle && state.timelineEvents.isNotEmpty()
 
         // Above the ring: "LAST SESSION" and its title while idle, "ON A BREAK" while paused. The space is always kept,
@@ -428,13 +435,13 @@ fun TimerScreen(
         }
 
         // Idle: an optional length for the session (a focus block), under Start
-        if (isIdle) {
+        if (isIdle && showFocusBlocks) {
             Spacer(modifier = Modifier.height(12.dp))
             FocusBlockChips(state = state, onAction = viewModel::onAction)
         }
 
         // Idle: pick up where a recent session left off, in one tap
-        if (isIdle && state.continuesId == null && state.continueChips.isNotEmpty()) {
+        if (isIdle && showContinue && state.continuesId == null && state.continueChips.isNotEmpty()) {
             Spacer(modifier = Modifier.height(8.dp))
             // One row that scrolls sideways, so the idle screen is no taller with two chips than with one
             Row(
@@ -468,99 +475,101 @@ fun TimerScreen(
         // second line on narrow screens or with large text
         val compactCapture = state.isRunning
         val capturePadding = if (compactCapture) PaddingValues(horizontal = 12.dp, vertical = 8.dp) else ButtonDefaults.ContentPadding
-        @OptIn(ExperimentalLayoutApi::class)
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(if (compactCapture) 8.dp else 16.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedButton(
-                onClick = { viewModel.onAction(TimerAction.OpenAddNoteDialog) },
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = TextSecondary
-                ),
-                border = BorderStroke(1.dp, TextSecondary.copy(alpha = 0.5f)),
-                contentPadding = capturePadding
+        if (showQuickButtons) {
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(if (compactCapture) 8.dp else 16.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(if (compactCapture) "+ Note" else "+ Add Note", maxLines = 1)
-            }
-
-            // A call, a colleague: noted at this moment, one tap, the clock keeps running
-            if (state.isRunning) {
                 OutlinedButton(
-                    onClick = { haptics.play(Beat.Tick); viewModel.onAction(TimerAction.LogInterruption) },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = TextSecondary),
-                    border = BorderStroke(1.dp, TextSecondary.copy(alpha = 0.5f)),
-                    contentPadding = capturePadding
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.PanTool,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Interrupted", maxLines = 1)
-                }
-            }
-
-            if (!state.isRecordingVoiceMemo) {
-                OutlinedButton(
-                    // The microphone is asked for here, the first time; a "no" ends in the usual hint below
-                    onClick = { permissions.microphone { viewModel.onAction(TimerAction.StartVoiceMemo) } },
+                    onClick = { viewModel.onAction(TimerAction.OpenAddNoteDialog) },
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = TextSecondary
                     ),
                     border = BorderStroke(1.dp, TextSecondary.copy(alpha = 0.5f)),
                     contentPadding = capturePadding
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Mic,
-                        contentDescription = "Voice Memo",
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (compactCapture) "+ Voice" else "+ Voice Memo", maxLines = 1)
+                    Text(if (compactCapture) "+ Note" else "+ Add Note", maxLines = 1)
                 }
-            } else {
-                val infiniteTransition = androidx.compose.animation.core.rememberInfiniteTransition()
-                val pulseAlpha by infiniteTransition.animateFloat(
-                    initialValue = 0.3f,
-                    targetValue = 1f,
-                    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                        animation = androidx.compose.animation.core.tween(800),
-                        repeatMode = RepeatMode.Reverse
-                    ),
-                    label = "PulseAlpha"
-                )
 
-                Button(
-                    onClick = { viewModel.onAction(TimerAction.StopVoiceMemo) },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = TnTheme.colors.danger.copy(alpha = 0.2f),
-                        contentColor = TnTheme.colors.danger
-                    ),
-                    border = BorderStroke(1.dp, TnTheme.colors.danger)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .alpha(pulseAlpha)
-                            .background(TnTheme.colors.danger, CircleShape)
+                // A call, a colleague: noted at this moment, one tap, the clock keeps running
+                if (state.isRunning) {
+                    OutlinedButton(
+                        onClick = { haptics.play(Beat.Tick); viewModel.onAction(TimerAction.LogInterruption) },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = TextSecondary),
+                        border = BorderStroke(1.dp, TextSecondary.copy(alpha = 0.5f)),
+                        contentPadding = capturePadding
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PanTool,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Interrupted", maxLines = 1)
+                    }
+                }
+
+                if (!state.isRecordingVoiceMemo) {
+                    OutlinedButton(
+                        // The microphone is asked for here, the first time; a "no" ends in the usual hint below
+                        onClick = { permissions.microphone { viewModel.onAction(TimerAction.StartVoiceMemo) } },
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = TextSecondary
+                        ),
+                        border = BorderStroke(1.dp, TextSecondary.copy(alpha = 0.5f)),
+                        contentPadding = capturePadding
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Mic,
+                            contentDescription = "Voice Memo",
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(if (compactCapture) "+ Voice" else "+ Voice Memo", maxLines = 1)
+                    }
+                } else {
+                    val infiniteTransition = androidx.compose.animation.core.rememberInfiniteTransition()
+                    val pulseAlpha by infiniteTransition.animateFloat(
+                        initialValue = 0.3f,
+                        targetValue = 1f,
+                        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                            animation = androidx.compose.animation.core.tween(800),
+                            repeatMode = RepeatMode.Reverse
+                        ),
+                        label = "PulseAlpha"
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Recording...", fontWeight = FontWeight.Medium)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Icon(
-                        imageVector = Icons.Default.Stop,
-                        contentDescription = "Stop",
-                        modifier = Modifier.size(18.dp)
-                    )
+
+                    Button(
+                        onClick = { viewModel.onAction(TimerAction.StopVoiceMemo) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = TnTheme.colors.danger.copy(alpha = 0.2f),
+                            contentColor = TnTheme.colors.danger
+                        ),
+                        border = BorderStroke(1.dp, TnTheme.colors.danger)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .alpha(pulseAlpha)
+                                .background(TnTheme.colors.danger, CircleShape)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Recording...", fontWeight = FontWeight.Medium)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.Default.Stop,
+                            contentDescription = "Stop",
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }
 
         // The note bar: only while a session runs
-        if (state.isRunning) {
+        if (state.isRunning && showNoteBar) {
             Spacer(modifier = Modifier.height(8.dp))
             NoteComposer(state = state, onAction = viewModel::onAction, onFocusChange = { composerFocused = it })
         }
@@ -578,74 +587,76 @@ fun TimerScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
 
-        Column(
-            // --- FIX 1: Add weight(1f) so it perfectly fills the remaining screen and scrolls smoothly! ---
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            horizontalAlignment = Alignment.Start
-        ) {
-            Text(
-                text = "TIMELINE",
-                color = TextSecondary,
-                fontSize = TnType.Caption,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
-
-            // --- FIX 2: Auto-scroll state ---
-            val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-            val eventCount = state.timelineEvents.size
-
-            // Whenever the number of events changes, smoothly snap back to the top!
-            LaunchedEffect(eventCount) {
-                if (eventCount > 0) {
-                    listState.animateScrollToItem(0)
-                }
-            }
-
-            // Which entry has its long-press menu open
-            var menuFor by remember { mutableStateOf<String?>(null) }
-
-            if (state.timelineEvents.isEmpty()) {
-                // Little room under the ring: one quiet line instead of the full empty-state block
-                Text(
-                    text = "Your start, breaks and notes appear here.",
-                    color = TextSecondary,
-                    fontSize = TnType.Body
-                )
-            }
-
-            LazyColumn(
-                state = listState, // <--- Attach the scroll state
-                modifier = Modifier.fillMaxSize() // <--- Let it fill the weight bounds
+        if (showTimeline) {
+            Column(
+                // --- FIX 1: Add weight(1f) so it perfectly fills the remaining screen and scrolls smoothly! ---
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                horizontalAlignment = Alignment.Start
             ) {
-                itemsIndexed(
-                    items = state.timelineEvents,
-                    key = { _, event -> "${event.id}_${event.hashCode()}" } // CRUCIAL: Tells Compose this is a unique item!
-                ) { index, event ->
-                    Box {
-                        TimelineItem(
-                            event = event,
-                            isLastItem = index == state.timelineEvents.size - 1,
-                            useMonochrome = useMonochromeNodes,
-                            // notes and voice memos of the running session can be edited or deleted
-                            onLongClick = if (state.isRunning && event.canDeleteWhileRunning()) {
-                                {
-                                    haptics.play(Beat.Start)
-                                    menuFor = event.id
+                Text(
+                    text = "TIMELINE",
+                    color = TextSecondary,
+                    fontSize = TnType.Caption,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+
+                // --- FIX 2: Auto-scroll state ---
+                val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+                val eventCount = state.timelineEvents.size
+
+                // Whenever the number of events changes, smoothly snap back to the top!
+                LaunchedEffect(eventCount) {
+                    if (eventCount > 0) {
+                        listState.animateScrollToItem(0)
+                    }
+                }
+
+                // Which entry has its long-press menu open
+                var menuFor by remember { mutableStateOf<String?>(null) }
+
+                if (state.timelineEvents.isEmpty()) {
+                    // Little room under the ring: one quiet line instead of the full empty-state block
+                    Text(
+                        text = "Your start, breaks and notes appear here.",
+                        color = TextSecondary,
+                        fontSize = TnType.Body
+                    )
+                }
+
+                LazyColumn(
+                    state = listState, // <--- Attach the scroll state
+                    modifier = Modifier.fillMaxSize() // <--- Let it fill the weight bounds
+                ) {
+                    itemsIndexed(
+                        items = state.timelineEvents,
+                        key = { _, event -> "${event.id}_${event.hashCode()}" } // CRUCIAL: Tells Compose this is a unique item!
+                    ) { index, event ->
+                        Box {
+                            TimelineItem(
+                                event = event,
+                                isLastItem = index == state.timelineEvents.size - 1,
+                                useMonochrome = useMonochromeNodes,
+                                // notes and voice memos of the running session can be edited or deleted
+                                onLongClick = if (state.isRunning && event.canDeleteWhileRunning()) {
+                                    {
+                                        haptics.play(Beat.Start)
+                                        menuFor = event.id
+                                    }
+                                } else null
+                            )
+                            DropdownMenu(expanded = menuFor == event.id, onDismissRequest = { menuFor = null }, containerColor = SurfaceDark) {
+                                if (event.canEditWhileRunning()) {
+                                    DropdownMenuItem(
+                                        text = { Text("Edit", color = TextPrimary) },
+                                        onClick = { menuFor = null; viewModel.onAction(TimerAction.EditNote(event.id)) }
+                                    )
                                 }
-                            } else null
-                        )
-                        DropdownMenu(expanded = menuFor == event.id, onDismissRequest = { menuFor = null }, containerColor = SurfaceDark) {
-                            if (event.canEditWhileRunning()) {
                                 DropdownMenuItem(
-                                    text = { Text("Edit", color = TextPrimary) },
-                                    onClick = { menuFor = null; viewModel.onAction(TimerAction.EditNote(event.id)) }
+                                    text = { Text("Delete", color = TnTheme.colors.danger) },
+                                    onClick = { menuFor = null; haptics.play(Beat.Tick); viewModel.onAction(TimerAction.DeleteWaypoint(event.id)) }
                                 )
                             }
-                            DropdownMenuItem(
-                                text = { Text("Delete", color = TnTheme.colors.danger) },
-                                onClick = { menuFor = null; haptics.play(Beat.Tick); viewModel.onAction(TimerAction.DeleteWaypoint(event.id)) }
-                            )
                         }
                     }
                 }

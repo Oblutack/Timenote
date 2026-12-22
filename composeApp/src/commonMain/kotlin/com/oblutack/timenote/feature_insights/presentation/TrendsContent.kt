@@ -1,4 +1,6 @@
 package com.oblutack.timenote.feature_insights.presentation
+import com.oblutack.timenote.core.ShownItem
+import com.oblutack.timenote.core.shown
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,7 +44,7 @@ fun TrendsContent(sessions: List<Timenote>, folders: List<ProjectFolder>, today:
     val reached = remember(sessions, folders, today, rules) { milestones(sessions, folders, today, zone, rules) }
     val trends = remember(sessions) { ratingTrends(sessions, zone) }
 
-    if (memories.isNotEmpty()) {
+    if (memories.isNotEmpty() && shown(ShownItem.InsightsOnThisDay)) {
         TrendCard("On this day") {
             memories.forEachIndexed { index, item ->
                 if (index > 0) Spacer(modifier = Modifier.height(12.dp))
@@ -58,6 +60,7 @@ fun TrendsContent(sessions: List<Timenote>, folders: List<ProjectFolder>, today:
         Spacer(modifier = Modifier.height(12.dp))
     }
 
+    if (shown(ShownItem.InsightsMilestones)) {
     TrendCard("Milestones") {
         if (reached.isEmpty()) {
             Text("Your first milestones show up as you work.", color = TextSecondary, fontSize = TnType.Body)
@@ -69,8 +72,9 @@ fun TrendsContent(sessions: List<Timenote>, folders: List<ProjectFolder>, today:
         }
     }
     Spacer(modifier = Modifier.height(12.dp))
+    }
 
-    TrendCard("What goes with good sessions") {
+    if (shown(ShownItem.InsightsRatingTrends)) TrendCard("What goes with good sessions") {
         if (trends == null) {
             Text(
                 "Rate at least $MIN_RATED_FOR_TRENDS sessions when you finish them, and this shows which times, lengths and tags give your best ones.",

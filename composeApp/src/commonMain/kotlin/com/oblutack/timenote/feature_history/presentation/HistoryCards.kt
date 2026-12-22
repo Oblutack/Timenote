@@ -1,4 +1,6 @@
 package com.oblutack.timenote.feature_history.presentation
+import com.oblutack.timenote.core.ShownItem
+import com.oblutack.timenote.core.shown
 import com.oblutack.timenote.ui.components.sharedAcrossScreens
 import com.oblutack.timenote.ui.components.sessionTitleKey
 import androidx.compose.foundation.combinedClickable
@@ -172,7 +174,7 @@ fun SessionCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-            } else if (session.description.isNotBlank() && !isLegacyDesc) {
+            } else if (session.description.isNotBlank() && !isLegacyDesc && shown(ShownItem.HistoryCardPreview)) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = com.oblutack.timenote.core.plainText(session.description),
@@ -218,7 +220,8 @@ fun SessionCard(
                     }
                 }
 
-                session.tags.take(MAX_TAGS_ON_CARD).forEach { tag ->
+                val showTags = shown(ShownItem.HistoryCardTags)
+                if (showTags) session.tags.take(MAX_TAGS_ON_CARD).forEach { tag ->
                     Box(
                         modifier = Modifier
                             .clip(TnShape.Pill)
@@ -233,7 +236,7 @@ fun SessionCard(
                     }
                 }
                 val hiddenTags = session.tags.size - MAX_TAGS_ON_CARD
-                if (hiddenTags > 0) {
+                if (showTags && hiddenTags > 0) {
                     Box(
                         modifier = Modifier
                             .clip(TnShape.Pill)

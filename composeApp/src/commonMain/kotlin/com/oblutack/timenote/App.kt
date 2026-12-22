@@ -77,7 +77,9 @@ fun App(
     onUnlock: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
+    val hidden by container.settingsRepository.hiddenItemsFlow.collectAsState(emptySet())
     CompositionLocalProvider(
+        com.oblutack.timenote.core.LocalHiddenItems provides com.oblutack.timenote.core.HiddenItems(hidden),
         LocalAppContainer provides container,
         LocalSnackbarHost provides snackbarHostState,
         LocalPlatformTheme provides platformTheme
@@ -360,8 +362,12 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                 }
                 composable("settings") {
                     SettingsScreen(
-                        onBackClick = { navController.popBackStack() }
+                        onBackClick = { navController.popBackStack() },
+                        onCustomizeClick = { navController.navigate("customize") }
                     )
+                }
+                composable("customize") {
+                    com.oblutack.timenote.feature_settings.presentation.CustomizeScreen(onBackClick = { navController.popBackStack() })
                 }
             }
             }

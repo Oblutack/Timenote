@@ -65,6 +65,7 @@ import com.oblutack.timenote.di.syncSettingsViewModel
 @Composable
 fun SettingsScreen(
     onBackClick: () -> Unit,
+    onCustomizeClick: () -> Unit = {},
     viewModel: SettingsViewModel = settingsViewModel()
 ) {
     val settingsRepository = LocalAppContainer.current.settingsRepository
@@ -118,6 +119,21 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.width(8.dp))
             Text("Settings", color = TextPrimary, fontSize = TnType.Headline, fontWeight = FontWeight.Bold)
         }
+
+        // --- CUSTOMIZE: what each screen shows ---
+        Row(
+            modifier = Modifier.fillMaxWidth().clip(TnShape.Card).background(SurfaceDark).clickable(onClick = onCustomizeClick).padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+                Text("Customize", color = TextPrimary, fontSize = TnType.BodyLarge)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text("Show or hide parts of Insights, History, the timer and the session details.", color = TextSecondary, fontSize = TnType.Caption)
+            }
+            Text("\u203A", color = TextSecondary, fontSize = TnType.Title)
+        }
+        Spacer(modifier = Modifier.height(32.dp))
 
         // --- APPEARANCE: theme ---
         val themeMode by viewModel.themeMode.collectAsState()

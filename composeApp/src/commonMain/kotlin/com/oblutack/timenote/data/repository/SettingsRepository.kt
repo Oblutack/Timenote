@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import com.oblutack.timenote.core.newId
 import com.oblutack.timenote.core.StreakRules
+import com.oblutack.timenote.core.ShownItem
+import com.oblutack.timenote.core.hiddenItemsFromKeys
 import com.oblutack.timenote.core.restDaysFromNumbers
 import com.oblutack.timenote.sync.SyncCheckpoint
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -26,6 +28,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     private val SESSION_ON_LOCK_SCREEN = booleanPreferencesKey("session_on_lock_screen")
     private val BREAK_COACH = booleanPreferencesKey("break_coach")
     private val APP_LOCK = booleanPreferencesKey("app_lock")
+    private val HIDDEN_ITEMS = stringSetPreferencesKey("hidden_items")
     private val STREAK_MIN_MINUTES = intPreferencesKey("streak_min_minutes")
     private val STREAK_REST_DAYS = stringSetPreferencesKey("streak_rest_days")
     private val BREAK_SUGGESTIONS = booleanPreferencesKey("break_suggestions")
@@ -305,6 +308,19 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
             prefs[STREAK_REST_DAYS] = if (key in current) current - key else current + key
         }
     }
+
+    /** The parts of screens the person hid in Customize (nothing is hidden by default). */
+    val hiddenItemsFlow: Flow<Set<ShownItem>>
+        get() = dataStore.data.catch { emit(emptyPreferences()) }.map { hiddenItemsFromKeys(it[HIDDEN_ITEMS].orEmpty()) }
+
+    suspend fun setItemShown(item: ShownItem, shown: Boolean) {
+        dataStore.edit { prefs ->
+            val current = prefs[HIDDEN_ITEMS].orEmpty()
+            prefs[HIDDEN_ITEMS] = if (shown) current - item.key else current + item.key
+        }
+    }
+
+    suspend fun showAllItems() { dataStore.edit { it.remove(HIDDEN_ITEMS) } }
 
     suspend fun setAppLock(enabled: Boolean) { dataStore.edit { it[APP_LOCK] = enabled } }
 

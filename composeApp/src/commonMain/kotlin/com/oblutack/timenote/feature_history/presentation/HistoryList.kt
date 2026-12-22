@@ -1,4 +1,6 @@
 package com.oblutack.timenote.feature_history.presentation
+import com.oblutack.timenote.core.ShownItem
+import com.oblutack.timenote.core.shown
 
 import com.oblutack.timenote.ui.components.sharedAcrossScreens
 import com.oblutack.timenote.ui.components.sessionTitleKey
@@ -73,7 +75,7 @@ fun sessionFactsLine(
     isBranch: Boolean,
     branchCount: Int
 ): String = listOfNotNull(
-    timeRange,
+    timeRange.ifBlank { null },
     folderName,
     when (noteCount) { 0 -> null; 1 -> "1 note"; else -> "$noteCount notes" },
     checklist?.let { "☑ ${it.first}/${it.second}" },
@@ -111,14 +113,15 @@ fun SessionRow(
         zone = TimeZone.currentSystemDefault(),
         currentYear = Instant.fromEpochMilliseconds(getCurrentTimeMillis()).toLocalDateTime(TimeZone.currentSystemDefault()).year
     )
+    val showBranches = shown(ShownItem.HistoryRowBranches)
     val facts = sessionFactsLine(
-        timeRange = header.timeRangeText,
-        folderName = folderName,
-        noteCount = noteCountOf(session),
-        checklist = checklistProgress(session.description),
-        hasVoice = hasVoice(session),
-        isBranch = session.parentTimenoteId != null,
-        branchCount = allSessions.count { it.parentTimenoteId == session.id }
+        timeRange = if (shown(ShownItem.HistoryRowTime)) header.timeRangeText else "",
+        folderName = if (shown(ShownItem.HistoryRowFolder)) folderName else null,
+        noteCount = if (shown(ShownItem.HistoryRowNotes)) noteCountOf(session) else 0,
+        checklist = if (shown(ShownItem.HistoryRowChecklist)) checklistProgress(session.description) else null,
+        hasVoice = shown(ShownItem.HistoryRowVoice) && hasVoice(session),
+        isBranch = showBranches && session.parentTimenoteId != null,
+        branchCount = if (showBranches) allSessions.count { it.parentTimenoteId == session.id } else 0
     )
     Row(
         modifier = Modifier
@@ -144,7 +147,7 @@ fun SessionRow(
             if (snippet != null) {
                 Text(text = highlighted(snippet.text, snippet.ranges, accent), color = TextSecondary, fontSize = TnType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(text = facts, color = TextSecondary, fontSize = TnType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (facts.isNotBlank()) Text(text = facts, color = TextSecondary, fontSize = TnType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(text = session.duration, color = TextSecondary, fontFamily = TnTheme.mono, fontSize = TnType.Body)
     }
@@ -154,9 +157,10 @@ fun SessionRow(
 @Composable
 fun DayHeader(group: DayGroup) {
     Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 2.dp, start = 4.dp, end = 4.dp)) {
-        Text(group.headerText, color = TextPrimary, fontSize = TnType.Body, fontWeight = FontWeight.SemiBold)
+        val showTotals = shown(ShownItem.HistoryDayTotals)
+        Text(if (showTotals) group.headerText else group.title, color = TextPrimary, fontSize = TnType.Body, fontWeight = FontWeight.SemiBold)
         val total = group.colorBar.sumOf { it.seconds }
-        if (group.date != null && total > 0) {
+        if (showTotals && group.date != null && total > 0) {
             Spacer(modifier = Modifier.height(6.dp))
             Row(modifier = Modifier.fillMaxWidth().height(4.dp).clip(TnShape.Pill)) {
                 group.colorBar.forEach { segment ->

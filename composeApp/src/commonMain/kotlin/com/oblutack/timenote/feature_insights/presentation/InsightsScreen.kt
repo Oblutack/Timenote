@@ -1,4 +1,6 @@
 package com.oblutack.timenote.feature_insights.presentation
+import com.oblutack.timenote.core.ShownItem
+import com.oblutack.timenote.core.shown
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -192,20 +194,24 @@ fun InsightsScreen(onBackClick: () -> Unit, onTimenoteClick: (String) -> Unit) {
             if (review.isEmpty) {
                 EmptyWeek()
             } else {
-                TotalsCard(review)
-                Spacer(modifier = Modifier.height(12.dp))
-                if (review.byFolder.isNotEmpty()) {
+                if (shown(ShownItem.InsightsTotals)) {
+                    TotalsCard(review)
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+                if (review.byFolder.isNotEmpty() && shown(ShownItem.InsightsByFolder)) {
                     SharesCard("By folder", review.byFolder)
                     Spacer(modifier = Modifier.height(12.dp))
                 }
-                if (review.byTag.isNotEmpty()) {
+                if (review.byTag.isNotEmpty() && shown(ShownItem.InsightsByTag)) {
                     SharesCard("By tag", review.byTag)
                     Spacer(modifier = Modifier.height(12.dp))
                 }
-                HoursCard(review)
-                Spacer(modifier = Modifier.height(12.dp))
-                HighlightsCard(review, streaks, onTimenoteClick)
-                if (review.markedNotes.isNotEmpty()) {
+                if (shown(ShownItem.InsightsHours)) {
+                    HoursCard(review)
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+                if (shown(ShownItem.InsightsHighlights)) HighlightsCard(review, streaks, onTimenoteClick)
+                if (review.markedNotes.isNotEmpty() && shown(ShownItem.InsightsMarked)) {
                     Spacer(modifier = Modifier.height(12.dp))
                     MarkedNotesCard(review, onTimenoteClick)
                 }

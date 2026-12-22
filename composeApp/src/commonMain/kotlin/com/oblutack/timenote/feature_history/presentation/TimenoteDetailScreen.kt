@@ -1,4 +1,6 @@
 package com.oblutack.timenote.feature_history.presentation
+import com.oblutack.timenote.core.ShownItem
+import com.oblutack.timenote.core.shown
 
 import com.oblutack.timenote.ui.components.sharedAcrossScreens
 import com.oblutack.timenote.ui.components.sessionTitleKey
@@ -412,7 +414,7 @@ fun TimenoteDetailScreen(
 
         Text(text = timenote.duration, color = TextSecondary, fontFamily = TnTheme.mono, fontSize = TnType.BodyLarge)
         Spacer(modifier = Modifier.height(4.dp))
-        Text(
+        if (shown(ShownItem.DetailFocusBreaks)) Text(
             text = "Focus ${formatDuration(timenote.activeSeconds)} · Breaks ${formatDuration(timenote.pauseSeconds)}",
             color = TextSecondary,
             fontFamily = TnTheme.mono,
@@ -431,31 +433,33 @@ fun TimenoteDetailScreen(
             buildSessionStrip(timenote.timelineEvents, (timenote.activeSeconds + timenote.pauseSeconds).toLong(), roundToMinute = false)
         }
         val markers = remember(timenote.timelineEvents) { stripMarkers(timenote.timelineEvents) }
-        if (strip.segments.isNotEmpty()) {
-            SessionStripBar(strip, markers, workColor, pauseColor, onMarkerClick = jumpToWaypoint)
-        } else {
-            // a session too short to cut: the two totals side by side, as before
-            Row(modifier = Modifier.fillMaxWidth().height(8.dp).clip(TnShape.Pill)) {
-                Box(modifier = Modifier.weight(workRatio.coerceAtLeast(0.01f)).fillMaxHeight().background(workColor))
-                Box(modifier = Modifier.weight(pauseRatio.coerceAtLeast(0.01f)).fillMaxHeight().background(pauseColor))
+        if (shown(ShownItem.DetailStrip)) {
+            if (strip.segments.isNotEmpty()) {
+                SessionStripBar(strip, markers, workColor, pauseColor, onMarkerClick = jumpToWaypoint)
+            } else {
+                // a session too short to cut: the two totals side by side, as before
+                Row(modifier = Modifier.fillMaxWidth().height(8.dp).clip(TnShape.Pill)) {
+                    Box(modifier = Modifier.weight(workRatio.coerceAtLeast(0.01f)).fillMaxHeight().background(workColor))
+                    Box(modifier = Modifier.weight(pauseRatio.coerceAtLeast(0.01f)).fillMaxHeight().background(pauseColor))
+                }
             }
-        }
 
-        Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-        // --- 2. The Legend (Text & Dots) ---
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // Work Legend
-            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(workColor))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("$workPercent% Work", color = TextSecondary, fontSize = TnType.Caption)
+            // --- 2. The Legend (Text & Dots) ---
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Work Legend
+                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(workColor))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("$workPercent% Work", color = TextSecondary, fontSize = TnType.Caption)
 
-            Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(12.dp))
 
-            // Pause Legend
-            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(pauseColor)) // <-- Make sure this uses pauseColor!
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("$pausePercent% Pause", color = TextSecondary, fontSize = TnType.Caption)
+                // Pause Legend
+                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(pauseColor)) // <-- Make sure this uses pauseColor!
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("$pausePercent% Pause", color = TextSecondary, fontSize = TnType.Caption)
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -476,7 +480,9 @@ fun TimenoteDetailScreen(
         // What the person said about the session: intention and whether it happened, rating, reflection (tap to change)
         var reviewSheetOpen by remember { mutableStateOf(false) }
         val hasReview = timenote.intention != null || timenote.rating != null || timenote.reflection != null
-        if (hasReview) {
+        if (!shown(ShownItem.DetailReview)) {
+            // hidden in Customize
+        } else if (hasReview) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -915,7 +921,7 @@ fun TimenoteDetailScreen(
                 currentYear = Instant.fromEpochMilliseconds(getCurrentTimeMillis()).toLocalDateTime(TimeZone.currentSystemDefault()).year
             )
         }
-        if (backlinks.isNotEmpty()) {
+        if (backlinks.isNotEmpty() && shown(ShownItem.DetailMentions)) {
             Spacer(modifier = Modifier.height(24.dp))
             Text("MENTIONED IN", color = TextSecondary, fontSize = TnType.Caption, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
             backlinks.forEach { link ->

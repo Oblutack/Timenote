@@ -1,4 +1,6 @@
 package com.oblutack.timenote.feature_history.presentation
+import com.oblutack.timenote.core.ShownItem
+import com.oblutack.timenote.core.shown
 
 import com.oblutack.timenote.feature_history.domain.tagCoverage
 import com.oblutack.timenote.feature_history.domain.filterSessions
@@ -138,6 +140,7 @@ fun HistoryScreen(
     val filter = extraFilter.copy(tagIds = selectedFilterTags)
     // A day picked on the strip of the last 14 days
     val selectedDate = (filter.date as? DateFilter.Day)?.date
+    val showStrip = shown(ShownItem.HistoryStrip)
     val filtered = remember(recentSessions, filter, searchQuery, today) {
         filterSessions(recentSessions, filter, searchQuery, today, TimeZone.currentSystemDefault(), getCurrentTimeMillis())
     }
@@ -335,7 +338,7 @@ fun HistoryScreen(
                             }
 
                             // The last 14 days: a tap on a day shows only that day; the title opens Insights
-                            if (heatmapData.isNotEmpty() && !selecting) {
+                            if (showStrip && heatmapData.isNotEmpty() && !selecting) {
                                 item {
                                     DayStrip(
                                         totals = heatmapData,
