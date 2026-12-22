@@ -26,7 +26,7 @@ private const val NOW = 1_800_000_000_000L
 private class ReminderEnv(scope: TestScope) {
     val sessions = SessionRepository(FakeTimenoteDao(), scope.backgroundScope, FakeDefaultTagsState(seeded = true), FakeDeviceId(), now = { NOW })
     val settings = SettingsRepository(FakeDataStore())
-    val vm = HistoryViewModel(sessions, FakeAudioPlayer(), FakeAudioRecorder(), DirectoryAudioFiles("/fake"), settings = settings, now = { NOW })
+    val vm = HistoryViewModel(sessions, FakeAudioPlayer(), FakeAudioRecorder(), DirectoryAudioFiles("/fake"), settings = settings, now = { NOW }, workDispatcher = kotlinx.coroutines.Dispatchers.Unconfined)
 
     init {
         // the reminder only runs while somebody looks at it

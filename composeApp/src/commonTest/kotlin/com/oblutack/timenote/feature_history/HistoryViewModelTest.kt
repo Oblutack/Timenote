@@ -36,7 +36,7 @@ private class HistoryEnv(scope: TestScope) {
     val player = FakeAudioPlayer()
     val recorder = FakeAudioRecorder()
     val audioFiles = DirectoryAudioFiles("/fake")
-    val vm = HistoryViewModel(sessions, player, recorder, audioFiles, now = { NOW })
+    val vm = HistoryViewModel(sessions, player, recorder, audioFiles, now = { NOW }, workDispatcher = kotlinx.coroutines.Dispatchers.Unconfined)
 }
 
 class HistoryViewModelTest {
@@ -336,7 +336,7 @@ class HistoryViewModelTest {
         env.sessions.saveTimenote(testNote("a", title = "From details"))
         val offers = mutableListOf<com.oblutack.timenote.data.repository.UndoDelete>()
         backgroundScope.launch { env.sessions.undoOffers.collect { offers += it } }
-        val otherScreensViewModel = HistoryViewModel(env.sessions, env.player, env.recorder, env.audioFiles, now = { NOW })
+        val otherScreensViewModel = HistoryViewModel(env.sessions, env.player, env.recorder, env.audioFiles, now = { NOW }, workDispatcher = kotlinx.coroutines.Dispatchers.Unconfined)
 
         otherScreensViewModel.requestDelete(env.sessions.getTimenoteById("a")!!)
 

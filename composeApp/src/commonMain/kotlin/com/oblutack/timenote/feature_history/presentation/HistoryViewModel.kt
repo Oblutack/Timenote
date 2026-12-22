@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.toLocalDateTime
 import com.oblutack.timenote.feature_history.domain.Timenote
@@ -67,7 +69,9 @@ class HistoryViewModel(
     private val audioFetcher: AudioFetcher? = null,
     /** For the backup reminder; null in tests that do not need it. */
     private val settings: SettingsRepository? = null,
-    private val now: () -> Long = ::getCurrentTimeMillis
+    private val now: () -> Long = ::getCurrentTimeMillis,
+    /** Where the heavy sums over the whole history run; tests pass one that runs at once. */
+    private val workDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
     val sessions = sessionRepository.timenotes
 
@@ -78,7 +82,7 @@ class HistoryViewModel(
         val at = now()
         val oldest = notes.map { it.createdAt }.filter { it > 0 }.minOrNull()
         if (backupReminderDue(at, lastBackupAt, oldest, dismissedAt, syncOn, notes.size)) describeBackupReminder(at, lastBackupAt) else null
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    }.flowOn(workDispatcher).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     fun dismissBackupReminder() {
         val store = settings ?: return
@@ -98,7 +102,7 @@ class HistoryViewModel(
             map[dateStr] = (map[dateStr] ?: 0) + session.activeSeconds
         }
         map
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+    }.flowOn(workDispatcher).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     // --- STREAK TRACKING ---
     val streaks: StateFlow<Pair<Int, Int>> = combine(
@@ -109,7 +113,7 @@ class HistoryViewModel(
         val today = Instant.fromEpochMilliseconds(now())
             .toLocalDateTime(TimeZone.currentSystemDefault()).date
         com.oblutack.timenote.core.streaksWithRules(perDay, rules, today)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Pair(0, 0))
+    }.flowOn(workDispatcher).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Pair(0, 0))
 
     val folders = sessionRepository.folders
     val tags = sessionRepository.tags

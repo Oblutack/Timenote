@@ -25,6 +25,9 @@ data class DayGroup(
     val headerText: String get() = if (date == null) title else "$title · ${humanDuration(focusSeconds)}"
 }
 
+/** What History shows: the sessions in order, and the same sessions grouped by day (empty when the sort is not by date). */
+class ShownHistory(val sessions: List<Timenote>, val groups: List<DayGroup>)
+
 private fun dateOf(millis: Long, zone: TimeZone) = Instant.fromEpochMilliseconds(millis).toLocalDateTime(zone).date
 
 private fun dayTitle(date: LocalDate, today: LocalDate): String {

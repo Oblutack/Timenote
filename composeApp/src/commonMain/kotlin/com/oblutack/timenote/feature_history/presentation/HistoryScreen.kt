@@ -11,6 +11,7 @@ import com.oblutack.timenote.feature_history.domain.filterSessions
 import com.oblutack.timenote.feature_history.domain.DateFilter
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.ViewList
+import com.oblutack.timenote.feature_history.domain.ShownHistory
 import com.oblutack.timenote.feature_history.domain.Timenote
 import com.oblutack.timenote.feature_history.domain.groupSessionsByDay
 import com.oblutack.timenote.feature_history.domain.HistoryDensity
@@ -158,33 +159,33 @@ fun HistoryScreen(
         }
     }
     val folderNames = remember(folders) { folders.associate { it.id to it.name } }
-    val filtered = remember(recentSessions, filter, searchQuery, today, folderNames) {
-        filterSessions(recentSessions, filter, searchQuery, today, TimeZone.currentSystemDefault(), getCurrentTimeMillis(), folderNames)
-    }
     // the words to mark in the results: the search text without the operators
     val highlightWords = remember(searchQuery) { com.oblutack.timenote.feature_history.domain.parseSearch(searchQuery).words }
     val suggestions = remember(searchQuery, allTags, folders) {
         searchSuggestions(searchQuery, allTags.map { it.name }, folders.filter { !it.isDeleted }.map { it.name })
     }
 
-    val finalDisplaySessions = remember(filtered, sortOption) {
-        when (sortOption) {
-            // THE FIX: Explicitly cast to Long to ensure perfect mathematical sorting
-            SortOption.NEWEST -> filtered.sortedByDescending { it.createdAt.toLong() }
-            SortOption.OLDEST -> filtered.sortedBy { it.createdAt.toLong() }
-            SortOption.LONGEST -> filtered.sortedByDescending { it.activeSeconds }
-            SortOption.SHORTEST -> filtered.sortedBy { it.activeSeconds }
-        }.sortedByDescending { it.isPinned }
-    }
-
     // Compact rows or large cards (remembered), and the sessions grouped by day when sorted by date
     val density by settingsRepository.historyDensityFlow.collectAsState(initial = HistoryDensity.Compact)
     val untaggedColor = TnTheme.colors.untagged
-    val dayGroups = remember(finalDisplaySessions, sortOption, today, untaggedColor) {
-        if (sortOption == SortOption.NEWEST || sortOption == SortOption.OLDEST) {
-            groupSessionsByDay(finalDisplaySessions, today, TimeZone.currentSystemDefault(), getCurrentTimeMillis(), untaggedColor)
+    // Filtering, sorting and grouping a long history takes a while: done in the background, the last list stays until it is ready
+    val shownList = com.oblutack.timenote.ui.components.rememberComputed(recentSessions, filter, searchQuery, today, folderNames, sortOption, untaggedColor) {
+        val zone = TimeZone.currentSystemDefault()
+        val matching = filterSessions(recentSessions, filter, searchQuery, today, zone, getCurrentTimeMillis(), folderNames)
+        val ordered = when (sortOption) {
+            // Explicitly cast to Long to ensure perfect mathematical sorting
+            SortOption.NEWEST -> matching.sortedByDescending { it.createdAt.toLong() }
+            SortOption.OLDEST -> matching.sortedBy { it.createdAt.toLong() }
+            SortOption.LONGEST -> matching.sortedByDescending { it.activeSeconds }
+            SortOption.SHORTEST -> matching.sortedBy { it.activeSeconds }
+        }.sortedByDescending { it.isPinned }
+        val groups = if (sortOption == SortOption.NEWEST || sortOption == SortOption.OLDEST) {
+            groupSessionsByDay(ordered, today, zone, getCurrentTimeMillis(), untaggedColor)
         } else emptyList()
+        ShownHistory(ordered, groups)
     }
+    val finalDisplaySessions = shownList.sessions
+    val dayGroups = shownList.groups
 
     var folderBeingEditedId by remember { mutableStateOf<String?>(null) }
     var isCreateFolderDialogOpen by remember { mutableStateOf(false) }

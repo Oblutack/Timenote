@@ -27,7 +27,7 @@ private class NoticeEnv(scope: TestScope) {
     val sessions = SessionRepository(dao, scope.backgroundScope, FakeDefaultTagsState(seeded = true), FakeDeviceId(), now = { NOW })
     val settings = SettingsRepository(FakeDataStore())
     val check = BackupReminderCheck(dao, settings)
-    val vm = HistoryViewModel(sessions, FakeAudioPlayer(), FakeAudioRecorder(), DirectoryAudioFiles("/fake"), settings = settings, now = { NOW })
+    val vm = HistoryViewModel(sessions, FakeAudioPlayer(), FakeAudioRecorder(), DirectoryAudioFiles("/fake"), settings = settings, now = { NOW }, workDispatcher = kotlinx.coroutines.Dispatchers.Unconfined)
 
     init {
         scope.backgroundScope.launch { vm.backupReminder.collect { } }
