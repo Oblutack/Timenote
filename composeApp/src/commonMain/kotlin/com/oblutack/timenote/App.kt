@@ -92,6 +92,16 @@ fun App(
     }
 }
 
+/**
+ * [content] in the app's theme, for a small screen that is not the app itself (the floating Quick note editor of the home-screen widget).
+ */
+@Composable
+fun PlatformThemeHost(container: AppContainer, platformTheme: PlatformTheme, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalAppContainer provides container, LocalPlatformTheme provides platformTheme) {
+        TimenoteTheme(rememberTnColors()) { content() }
+    }
+}
+
 /** The theme the person chose, with the phone's own colours when they asked for them. Dark until the choice is read. */
 @Composable
 private fun rememberTnColors(): TnColors {

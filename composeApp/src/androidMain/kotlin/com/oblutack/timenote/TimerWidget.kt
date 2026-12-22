@@ -31,6 +31,8 @@ class TimerWidgetProvider : AppWidgetProvider() {
     companion object {
         /** Redraws every Session widget on the home screens (nothing happens when there is none). */
         fun refreshAll(context: Context) {
+            TodayWidgetProvider.refreshAll(context)
+            QuickNoteWidgetProvider.refreshAll(context)
             try {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(ComponentName(context, TimerWidgetProvider::class.java))
@@ -57,19 +59,13 @@ class TimerWidgetProvider : AppWidgetProvider() {
             views.setInt(R.id.widget_primary, "setBackgroundResource", if (view.mode == WidgetMode.ON_BREAK) R.drawable.widget_button_pause else R.drawable.widget_button_primary)
 
             val openTimer = openApp(context, 10, "timer")
+            wirePrimary(context, views, R.id.widget_primary, view.mode, 11)
             when (view.mode) {
                 WidgetMode.IDLE -> {
-                    views.setOnClickPendingIntent(R.id.widget_primary, openApp(context, 11, START_SESSION_ROUTE))
                     val last = state.lastId
                     views.setOnClickPendingIntent(R.id.widget_info, if (last != null) openApp(context, 12, continueSessionRoute(last)) else openTimer)
                 }
-                WidgetMode.RUNNING -> {
-                    views.setOnClickPendingIntent(R.id.widget_primary, command(context, 13, TimerWidgetActions.PAUSE))
-                    views.setOnClickPendingIntent(R.id.widget_note, openTimer)
-                    views.setOnClickPendingIntent(R.id.widget_info, openTimer)
-                }
-                WidgetMode.ON_BREAK -> {
-                    views.setOnClickPendingIntent(R.id.widget_primary, command(context, 14, TimerWidgetActions.RESUME))
+                WidgetMode.RUNNING, WidgetMode.ON_BREAK -> {
                     views.setOnClickPendingIntent(R.id.widget_note, openTimer)
                     views.setOnClickPendingIntent(R.id.widget_info, openTimer)
                 }
@@ -77,7 +73,20 @@ class TimerWidgetProvider : AppWidgetProvider() {
             return views
         }
 
-        private fun openApp(context: Context, code: Int, route: String): PendingIntent {
+        /**
+         * The main button of a widget: Start opens the app and starts, Pause and Resume go straight to the session engine.
+         * [firstCode] and the one after it are the request codes of its two PendingIntents.
+         */
+        internal fun wirePrimary(context: Context, views: RemoteViews, viewId: Int, mode: WidgetMode, firstCode: Int) {
+            val pending = when (mode) {
+                WidgetMode.IDLE -> openApp(context, firstCode, START_SESSION_ROUTE)
+                WidgetMode.RUNNING -> command(context, firstCode + 1, TimerWidgetActions.PAUSE)
+                WidgetMode.ON_BREAK -> command(context, firstCode + 2, TimerWidgetActions.RESUME)
+            }
+            views.setOnClickPendingIntent(viewId, pending)
+        }
+
+        internal fun openApp(context: Context, code: Int, route: String): PendingIntent {
             val intent = Intent(context, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 putExtra(EXTRA_OPEN_ROUTE, route)

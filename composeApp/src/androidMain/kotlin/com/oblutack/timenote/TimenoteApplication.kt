@@ -145,6 +145,19 @@ class TimenoteApplication : Application() {
                 }
         }
 
+        // The home-screen Today widget: the saved work, the goals and the streak rules, redrawn when any of them changes
+        appScope.launch {
+            kotlinx.coroutines.flow.combine(sessionRepository.timenotes, container.goalRepository.goals, settingsRepository.streakRulesFlow) { sessions, goals, rules ->
+                Triple(sessions, goals, rules)
+            }.collect { (sessions, goals, rules) ->
+                TodayWidgetData.sessions = sessions
+                TodayWidgetData.goals = goals
+                TodayWidgetData.rules = rules
+                TodayWidgetData.loaded = true
+                TodayWidgetProvider.refreshAll(this@TimenoteApplication)
+            }
+        }
+
         // The first run of this version picks the theme: people who already use the app keep their dark look, a new
         // installation follows the phone. (An installation that was never updated is a new one.)
         val installInfo = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()

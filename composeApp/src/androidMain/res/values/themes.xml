@@ -8,4 +8,12 @@
         <!-- Makes the top battery/wifi bar dark too! -->
         <item name="android:statusBarColor">#121212</item>
     </style>
+
+    <!-- The floating editor of the Quick note widget: transparent, so the card floats over whatever is on screen -->
+    <style name="Theme.Timenote.QuickNote" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>
