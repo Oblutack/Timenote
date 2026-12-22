@@ -6,4 +6,6 @@
     <string name="widget_today_description">Time worked today, your daily goal and your streak</string>
     <string name="widget_quick_note_description">Write a note to your session or Inbox without opening the app</string>
     <string name="widget_week_description">The last eight weeks as a heatmap, this week\'s total and your best day</string>
+    <string name="widget_templates_bar_description">Up to four of your templates, one tap starts a session from it</string>
+    <string name="widget_templates_description">Up to six of your templates, one tap starts a session from it</string>
 </resources>

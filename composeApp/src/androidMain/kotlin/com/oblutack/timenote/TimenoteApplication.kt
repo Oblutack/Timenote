@@ -159,6 +159,15 @@ class TimenoteApplication : Application() {
             }
         }
 
+        // The Templates widgets follow the saved templates
+        appScope.launch {
+            container.templateRepository.templates.collect { templates ->
+                TemplatesWidgetData.templates = templates
+                TemplatesWidgetData.loaded = true
+                TemplatesWidgetProvider.refreshAll(this@TimenoteApplication)
+            }
+        }
+
         // The first run of this version picks the theme: people who already use the app keep their dark look, a new
         // installation follows the phone. (An installation that was never updated is a new one.)
         val installInfo = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()

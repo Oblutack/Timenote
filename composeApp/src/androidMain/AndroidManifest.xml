@@ -126,6 +126,30 @@
                 android:resource="@xml/week_widget_info" />
         </receiver>
 
+        <!-- The home-screen Templates widgets: one tap starts a session from a template -->
+        <receiver
+            android:name="com.oblutack.timenote.TemplatesWidgetProvider"
+            android:exported="true"
+            android:label="Timenote templates">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/templates_widget_info" />
+        </receiver>
+        <receiver
+            android:name="com.oblutack.timenote.TemplatesBarWidgetProvider"
+            android:exported="true"
+            android:label="Timenote templates (one row)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/templates_bar_widget_info" />
+        </receiver>
+
         <!-- The home-screen Quick note widget and the small editor it opens -->
         <receiver
             android:name="com.oblutack.timenote.QuickNoteWidgetProvider"

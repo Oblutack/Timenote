@@ -15,6 +15,8 @@ import com.oblutack.timenote.ui.theme.TextPrimary
 import com.oblutack.timenote.ui.theme.TextSecondary
 import com.oblutack.timenote.core.STILL_WORKING_ROUTE
 import com.oblutack.timenote.core.START_SESSION_ROUTE
+import com.oblutack.timenote.core.startedTemplateId
+import kotlinx.coroutines.flow.first
 import com.oblutack.timenote.core.continuedSessionId
 import com.oblutack.timenote.ui.theme.TimenoteTheme
 import com.oblutack.timenote.ui.theme.TnTheme
@@ -128,6 +130,7 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
         // from a folder) must show the same session, not start a second timer with its own state
         val timerViewModel: TimerViewModel = timerViewModel()
         val permissions = com.oblutack.timenote.core.LocalPermissionAsker.current
+        val container = LocalAppContainer.current
         val timerState by timerViewModel.state.collectAsState()
         val startFromTile = {
             if (!timerState.isRunning && !timerState.isPaused) permissions.notifications { timerViewModel.onAction(TimerAction.Start) }
@@ -146,6 +149,18 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                 // The launcher shortcut "Continue: ...": the timer, continuing that session (only when nothing runs)
                 navController.navigate("timer") { launchSingleTop = true }
                 continueFromShortcut(continuedSessionId(launchRoute)!!)
+                onLaunchRouteHandled()
+            } else if (startedTemplateId(launchRoute) != null) {
+                // The Templates widget: the timer, filled in from that template and started (a running session is left alone)
+                val id = startedTemplateId(launchRoute)!!
+                navController.navigate("timer") { launchSingleTop = true }
+                if (!timerState.isRunning && !timerState.isPaused) {
+                    val template = container.templateRepository.templates.first().find { it.id == id }
+                    if (template != null) permissions.notifications {
+                        timerViewModel.onAction(TimerAction.ApplyTemplate(template))
+                        timerViewModel.onAction(TimerAction.Start)
+                    }
+                }
                 onLaunchRouteHandled()
             } else if (launchRoute == START_SESSION_ROUTE) {
                 // The Quick Settings tile: show the timer and start (a session already running is left alone)
