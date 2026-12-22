@@ -8,13 +8,13 @@ import com.oblutack.timenote.feature_insights.domain.GoalPeriod
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** The person's time goals. They stay on this device (they are not part of the Drive sync or the backup file). */
-class GoalRepository(private val dao: GoalDao) {
+/** The person's time goals. They are part of the backup file and of the Drive sync. */
+class GoalRepository(private val dao: GoalDao, private val edits: PersonalEdits = PersonalEdits.Plain) {
     val goals: Flow<List<Goal>> = dao.observeGoals().map { list -> list.mapNotNull { it.toGoal() } }
 
-    suspend fun save(goal: Goal) = dao.upsert(goal.toEntity())
+    suspend fun save(goal: Goal) = edits.edit(PersonalKeys.GOAL + goal.id) { dao.upsert(goal.toEntity()) }
 
-    suspend fun delete(id: String) = dao.delete(id)
+    suspend fun delete(id: String) = edits.edit(PersonalKeys.GOAL + id, removed = true) { dao.delete(id) }
 }
 
 internal fun GoalEntity.toGoal(): Goal? {

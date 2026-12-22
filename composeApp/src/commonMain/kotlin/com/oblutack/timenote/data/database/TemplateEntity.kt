@@ -8,7 +8,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
-/** A session template (kept on this device only): what a session starts with. */
+/** A session template: what a session starts with. */
 @Entity(tableName = "templates")
 data class TemplateEntity(
     @PrimaryKey val id: String,

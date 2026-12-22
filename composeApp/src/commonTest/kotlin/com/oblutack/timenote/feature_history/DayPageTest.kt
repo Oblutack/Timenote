@@ -36,6 +36,7 @@ class DayPageTest {
         val rows = MutableStateFlow<Map<Int, DayPageEntity>>(emptyMap())
         override fun observe(day: Int) = rows.map { it[day] }
         override suspend fun get(day: Int) = rows.value[day]
+        override suspend fun getAll() = rows.value.values.toList()
         override suspend fun upsert(page: DayPageEntity) { rows.value = rows.value + (page.day to page) }
     }
 

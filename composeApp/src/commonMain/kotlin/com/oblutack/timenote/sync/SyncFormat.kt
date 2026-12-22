@@ -76,23 +76,10 @@ data class SyncNoteFields(
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val continuesId: SyncField<String?> = SyncField(null, 0L, ""),
-    /** What the session set out to do, how it turned out (YES, PARTLY, NO), the rating and the reflection. Unset in older files. */
-    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
-    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val intention: SyncField<String?> = SyncField(null, 0L, ""),
-    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
-    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val intentionOutcome: SyncField<String?> = SyncField(null, 0L, ""),
+    /** How the session went, 1 to 5. Unset in older files. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val rating: SyncField<Int?> = SyncField(null, 0L, ""),
-    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
-    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val reflection: SyncField<String?> = SyncField(null, 0L, ""),
-    /** How energetic the person felt at the start (1 to 5). Unset in older files. */
-    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
-    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val energy: SyncField<Int?> = SyncField(null, 0L, ""),
     /** The corrected times, when the person changed them. Unset (and not written) for a session that was never corrected. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
@@ -121,13 +108,7 @@ data class SyncFolderFields(
     val color: SyncField<String>,
     val isPinned: SyncField<Boolean>,
     val deletedAt: SyncField<Long?>,
-    /** Project settings; unset in older files. */
-    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
-    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val budgetHours: SyncField<Int?> = SyncField(null, 0L, ""),
-    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
-    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val deadline: SyncField<Int?> = SyncField(null, 0L, ""),
+    /** Left out of the folder pickers; unset in older files. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val archived: SyncField<Boolean> = SyncField(false, 0L, ""),

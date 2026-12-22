@@ -132,11 +132,7 @@ fun SyncNote.clampedTo(limit: Long): SyncNote = copy(
         parentId = fields.parentId.clamp(limit),
         parentWaypointId = fields.parentWaypointId.clamp(limit),
         continuesId = fields.continuesId.clamp(limit),
-        intention = fields.intention.clamp(limit),
-        intentionOutcome = fields.intentionOutcome.clamp(limit),
         rating = fields.rating.clamp(limit),
-        reflection = fields.reflection.clamp(limit),
-        energy = fields.energy.clamp(limit),
         timing = fields.timing.clamp(limit)
     ),
     tags = tags.mapValues { it.value.clamp(limit) },
@@ -151,8 +147,6 @@ fun SyncFolder.clampedTo(limit: Long): SyncFolder = copy(
         color = fields.color.clamp(limit),
         isPinned = fields.isPinned.clamp(limit),
         deletedAt = fields.deletedAt.clamp(limit),
-        budgetHours = fields.budgetHours.clamp(limit),
-        deadline = fields.deadline.clamp(limit),
         archived = fields.archived.clamp(limit)
     )
 )

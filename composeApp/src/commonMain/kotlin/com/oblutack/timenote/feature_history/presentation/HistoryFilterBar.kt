@@ -214,7 +214,6 @@ fun HistoryFilterChips(
     onToggleBranches: () -> Unit,
     onTogglePinned: () -> Unit,
     onCycleRating: () -> Unit,
-    onCycleOutcome: () -> Unit,
     onClearAll: () -> Unit
 ) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -226,7 +225,6 @@ fun HistoryFilterChips(
         item { FilterPill("Branches", filter.hasBranches, onToggleBranches) }
         item { FilterPill("Pinned", filter.pinnedOnly, onTogglePinned) }
         item { FilterPill(if (filter.minRating == 0) "Rating" else if (filter.minRating == 5) "5" else "${filter.minRating}+", filter.minRating > 0, onCycleRating, icon = if (filter.minRating > 0) Icons.Default.Star else null) }
-        item { FilterPill(filter.outcome?.let { "Did it: ${it.displayName}" } ?: "Did it", filter.outcome != null, onCycleOutcome) }
         if (filter.isActive || searchActive) {
             item {
                 Box(

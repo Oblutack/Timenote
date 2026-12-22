@@ -4,7 +4,6 @@ import com.oblutack.timenote.data.database.FieldNames
 import com.oblutack.timenote.data.database.SyncKind
 import com.oblutack.timenote.data.repository.SessionRepository
 import com.oblutack.timenote.feature_history.domain.dayNumberLabel
-import com.oblutack.timenote.feature_history.domain.deadlineText
 import com.oblutack.timenote.feature_history.domain.forPicking
 import com.oblutack.timenote.feature_history.domain.lastActivityText
 import com.oblutack.timenote.feature_history.domain.projectStats
@@ -22,8 +21,6 @@ import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ProjectStatsTest {
@@ -59,27 +56,7 @@ class ProjectStatsTest {
         assertEquals(70 * 60, s.totalSeconds, "but it is in the total")
     }
 
-    @Test fun theBudgetIsAFractionOfTheHoursAndCanPassOne() {
-        val folder = testFolder("f").copy(budgetHours = 2)
-        assertEquals(0.5, projectStats(folder, listOf(session("a", 10, 13, 60)), today, zone).budgetFraction!!, 1e-9)
-        assertTrue(projectStats(folder, listOf(session("a", 10, 13, 150)), today, zone).budgetFraction!! > 1.0)
-        assertNull(projectStats(testFolder("f"), listOf(session("a", 10, 13, 60)), today, zone).budgetFraction, "no budget set")
-        assertNull(projectStats(folder.copy(budgetHours = 0), emptyList(), today, zone).budgetFraction, "a budget of zero means none")
-    }
-
-    @Test fun theDeadlineCountsDaysAndGoesNegativeOnceItPassed() {
-        val day = today.toEpochDays().toInt()
-        assertEquals(5, projectStats(testFolder("f").copy(deadlineDay = day + 5), emptyList(), today, zone).daysLeft)
-        assertEquals(-2, projectStats(testFolder("f").copy(deadlineDay = day - 2), emptyList(), today, zone).daysLeft)
-        assertNull(projectStats(testFolder("f"), emptyList(), today, zone).daysLeft)
-    }
-
     @Test fun textsReadNaturally() {
-        assertEquals("due today", deadlineText(0))
-        assertEquals("due tomorrow", deadlineText(1))
-        assertEquals("due in 5 days", deadlineText(5))
-        assertEquals("1 day overdue", deadlineText(-1))
-        assertEquals("3 days overdue", deadlineText(-3))
         assertEquals("Wed 14 Oct", dayNumberLabel(today.toEpochDays().toInt()))
         assertEquals("today", lastActivityText(at(2026, 10, 14), today, zone))
         assertEquals("yesterday", lastActivityText(at(2026, 10, 13), today, zone))
@@ -98,27 +75,16 @@ class ProjectStatsTest {
     private fun TestScope.repo(dao: FakeTimenoteDao) =
         SessionRepository(dao, backgroundScope, FakeDefaultTagsState(seeded = true), FakeDeviceId("dev-1"), now = { clock })
 
-    @Test fun projectSettingsAreSavedAndOnlyWhatChangedIsStamped() = runAppTest {
+    @Test fun archivingAFolderIsSavedAndOnlyThatIsStamped() = runAppTest {
         val dao = FakeTimenoteDao()
         val repo = repo(dao)
         repo.saveFolder(testFolder("f"))
+        assertFalse(repo.getFolderById("f")!!.isArchived)
         clock = 20_000L
-        repo.saveFolder(repo.getFolderById("f")!!.copy(budgetHours = 120, deadlineDay = 20_000))
-        val saved = repo.getFolderById("f")!!
-        assertEquals(120, saved.budgetHours)
-        assertEquals(20_000, saved.deadlineDay)
-        assertFalse(saved.isArchived)
-        suspend fun stamp(field: String) = dao.getFieldVersions(SyncKind.FOLDER, "f").first { it.field == field }.updatedAt
-        assertEquals(20_000L, stamp(FieldNames.BUDGET_HOURS))
-        assertEquals(20_000L, stamp(FieldNames.DEADLINE))
-        assertEquals(10_000L, stamp(FieldNames.NAME), "the name was not touched")
-        assertEquals(10_000L, stamp(FieldNames.ARCHIVED))
-
-        clock = 30_000L
         repo.saveFolder(repo.getFolderById("f")!!.copy(isArchived = true))
         assertTrue(repo.getFolderById("f")!!.isArchived)
-        assertEquals(30_000L, stamp(FieldNames.ARCHIVED))
-        assertEquals(20_000L, stamp(FieldNames.BUDGET_HOURS))
-        assertNotNull(repo.getFolderById("f")!!.budgetHours, "archiving keeps the rest of the settings")
+        suspend fun stamp(field: String) = dao.getFieldVersions(SyncKind.FOLDER, "f").first { it.field == field }.updatedAt
+        assertEquals(20_000L, stamp(FieldNames.ARCHIVED))
+        assertEquals(10_000L, stamp(FieldNames.NAME), "the name was not touched")
     }
 }

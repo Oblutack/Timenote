@@ -8,7 +8,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
-/** A time goal (kept on this device only): what it counts, per day or per week, and how many minutes. */
+/** A time goal: what it counts, per day or per week, and how many minutes. */
 @Entity(tableName = "goals")
 data class GoalEntity(
     @PrimaryKey val id: String,

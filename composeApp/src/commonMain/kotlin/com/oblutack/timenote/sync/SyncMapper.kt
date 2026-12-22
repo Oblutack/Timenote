@@ -109,11 +109,7 @@ fun TimenoteEntity.toSync(versions: List<FieldVersionEntity>, deviceId: String):
             parentId = stamps.field(FieldNames.PARENT_ID, parentTimenoteId),
             parentWaypointId = stamps.field(FieldNames.PARENT_WAYPOINT_ID, parentWaypointId),
             continuesId = stamps.field(FieldNames.CONTINUES_ID, continuesTimenoteId),
-            intention = stamps.field(FieldNames.INTENTION, intention),
-            intentionOutcome = stamps.field(FieldNames.INTENTION_OUTCOME, intentionOutcome),
             rating = stamps.field(FieldNames.RATING, rating),
-            reflection = stamps.field(FieldNames.REFLECTION, reflection),
-            energy = stamps.field(FieldNames.ENERGY, energy),
             timing = timingStamp?.let { SyncField(SyncTiming(createdAt, sessionBlock), it.updatedAt, it.deviceId) } ?: SyncField(null, 0L, "")
         ),
         tags = tags,
@@ -159,11 +155,7 @@ fun SyncNote.toEntity(tagLookup: (String) -> TimenoteFolder?): Pair<TimenoteEnti
         fields.parentId.let { add(FieldNames.PARENT_ID, it.t, it.d) }
         fields.parentWaypointId.let { add(FieldNames.PARENT_WAYPOINT_ID, it.t, it.d) }
         fields.continuesId.let { add(FieldNames.CONTINUES_ID, it.t, it.d) }
-        fields.intention.let { add(FieldNames.INTENTION, it.t, it.d) }
-        fields.intentionOutcome.let { add(FieldNames.INTENTION_OUTCOME, it.t, it.d) }
         fields.rating.let { add(FieldNames.RATING, it.t, it.d) }
-        fields.reflection.let { add(FieldNames.REFLECTION, it.t, it.d) }
-        fields.energy.let { add(FieldNames.ENERGY, it.t, it.d) }
         if (timing != null) fields.timing.let { add(FieldNames.TIMING, it.t, it.d) }
         tags.forEach { (tagId, e) -> add(FieldNames.tag(tagId), e.t, e.d, e.present) }
         voiceNotes.forEach { (name, e) -> add(FieldNames.voice(name), e.t, e.d, e.present) }
@@ -187,11 +179,7 @@ fun SyncNote.toEntity(tagLookup: (String) -> TimenoteFolder?): Pair<TimenoteEnti
         parentTimenoteId = fields.parentId.value,
         parentWaypointId = fields.parentWaypointId.value,
         continuesTimenoteId = fields.continuesId.value,
-        intention = fields.intention.value,
-        intentionOutcome = fields.intentionOutcome.value,
         rating = fields.rating.value,
-        reflection = fields.reflection.value,
-        energy = fields.energy.value,
         isPinned = fields.isPinned.value,
         isDeleted = deletedAt != null,
         deletedAt = deletedAt,
@@ -213,8 +201,6 @@ fun FolderEntity.toSync(versions: List<FieldVersionEntity>, deviceId: String): S
             color = stamps.field(FieldNames.COLOR, Color(colorLong.toULong()).toRgbHex()),
             isPinned = stamps.field(FieldNames.IS_PINNED, isPinned),
             deletedAt = stamps.field(FieldNames.DELETED_AT, deletedAt.takeIf { isDeleted }),
-            budgetHours = stamps.field(FieldNames.BUDGET_HOURS, budgetHours),
-            deadline = stamps.field(FieldNames.DEADLINE, deadlineDay),
             archived = stamps.field(FieldNames.ARCHIVED, isArchived)
         )
     )
@@ -227,8 +213,6 @@ fun SyncFolder.toEntity(): Pair<FolderEntity, List<FieldVersionEntity>> {
         FieldVersionEntity(SyncKind.FOLDER, id, FieldNames.COLOR, fields.color.t, fields.color.d),
         FieldVersionEntity(SyncKind.FOLDER, id, FieldNames.IS_PINNED, fields.isPinned.t, fields.isPinned.d),
         FieldVersionEntity(SyncKind.FOLDER, id, FieldNames.DELETED_AT, fields.deletedAt.t, fields.deletedAt.d),
-        FieldVersionEntity(SyncKind.FOLDER, id, FieldNames.BUDGET_HOURS, fields.budgetHours.t, fields.budgetHours.d),
-        FieldVersionEntity(SyncKind.FOLDER, id, FieldNames.DEADLINE, fields.deadline.t, fields.deadline.d),
         FieldVersionEntity(SyncKind.FOLDER, id, FieldNames.ARCHIVED, fields.archived.t, fields.archived.d)
     )
     val deletedAt = fields.deletedAt.value
@@ -243,8 +227,6 @@ fun SyncFolder.toEntity(): Pair<FolderEntity, List<FieldVersionEntity>> {
         isDeleted = deletedAt != null,
         deletedAt = deletedAt,
         updatedAt = maxOf(createdAt, versions.maxOf { it.updatedAt }),
-        budgetHours = fields.budgetHours.value,
-        deadlineDay = fields.deadline.value,
         isArchived = fields.archived.value
     ) to versions
 }

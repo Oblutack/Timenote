@@ -1,13 +1,15 @@
 package com.oblutack.timenote.backup
 
+import kotlinx.serialization.json.JsonObject
+import com.oblutack.timenote.sync.SyncPersonal
+import com.oblutack.timenote.sync.PersonalStore
+import com.oblutack.timenote.data.repository.SettingsRepository
 import com.oblutack.timenote.core.audioFileName
-import com.oblutack.timenote.data.database.FieldVersionEntity
 import com.oblutack.timenote.data.repository.WriteLock
 import com.oblutack.timenote.sync.SyncApplier
 import com.oblutack.timenote.sync.ApplyChange
 import com.oblutack.timenote.data.database.SyncKind
 import com.oblutack.timenote.data.database.TimenoteDao
-import com.oblutack.timenote.data.database.toDomain
 import com.oblutack.timenote.data.repository.DeviceIdSource
 import com.oblutack.timenote.getCurrentTimeMillis
 import com.oblutack.timenote.sync.SYNC_FORMAT_VERSION
@@ -16,11 +18,7 @@ import com.oblutack.timenote.sync.SyncJson
 import com.oblutack.timenote.sync.SyncNote
 import com.oblutack.timenote.sync.SyncTag
 import com.oblutack.timenote.sync.isSupportedFormat
-import com.oblutack.timenote.sync.mergeFolders
-import com.oblutack.timenote.sync.mergeNotes
-import com.oblutack.timenote.sync.mergeTags
 import com.oblutack.timenote.sync.peekFormatVersion
-import com.oblutack.timenote.sync.toEntity
 import com.oblutack.timenote.sync.toSync
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -66,8 +64,9 @@ const val NOTES_DIR = SyncPaths.NOTES_DIR
 const val FOLDERS_DIR = SyncPaths.FOLDERS_DIR
 const val TAGS_DIR = SyncPaths.TAGS_DIR
 const val AUDIO_DIR = SyncPaths.AUDIO_DIR
+const val SETTINGS_PATH = "settings.json"
 
-data class ExportResult(val notes: Int, val folders: Int, val tags: Int, val audioFiles: Int, val missingAudio: Int)
+data class ExportResult(val notes: Int, val folders: Int, val tags: Int, val audioFiles: Int, val missingAudio: Int, val extras: Boolean = false)
 
 sealed class ImportResult {
     data class Done(
@@ -76,7 +75,11 @@ sealed class ImportResult {
         val tagsAdded: Int, val tagsUpdated: Int,
         val audioRestored: Int,
         /** Files that were unreadable or written by a newer app version; they are left out, never guessed at. */
-        val skipped: Int
+        val skipped: Int,
+        /** Goals, templates, Inbox notes, day pages and smart folders that were added or changed. */
+        val extrasChanged: Int = 0,
+        /** The backup's settings were put in place (only on a phone that had nothing yet). */
+        val settingsRestored: Boolean = false
     ) : ImportResult()
 
     /** Not a Timenote backup at all. */
@@ -96,7 +99,11 @@ class BackupService(
     private val dao: TimenoteDao,
     private val deviceIdSource: DeviceIdSource,
     private val now: () -> Long = ::getCurrentTimeMillis,
-    writeLock: WriteLock = WriteLock()
+    writeLock: WriteLock = WriteLock(),
+    /** Goals, templates, Inbox, day pages and smart folders; null leaves them out. */
+    private val personal: PersonalStore? = null,
+    /** The settings of the app; null leaves them out. */
+    private val settings: SettingsRepository? = null
 ) {
     private val applier = SyncApplier(dao, deviceIdSource, writeLock, now)
 
@@ -119,6 +126,9 @@ class BackupService(
         folders.forEach { sink.putText("$FOLDERS_DIR${it.id}.json", SyncJson.encodeToString(it.toSync(versionsOf(SyncKind.FOLDER, it.id), device))) }
         tags.forEach { sink.putText("$TAGS_DIR${it.id}.json", SyncJson.encodeToString(it.toSync(versionsOf(SyncKind.TAG, it.id), device))) }
 
+        personal?.snapshot()?.let { sink.putText(SyncPaths.PERSONAL_FILE, SyncJson.encodeToString(it)) }
+        settings?.let { sink.putText(SETTINGS_PATH, SyncJson.encodeToString(it.exportSettings())) }
+
         var written = 0
         var missing = 0
         audioNames.forEach { if (sink.putAudio(it)) written++ else missing++ }
@@ -126,7 +136,7 @@ class BackupService(
         // The manifest goes in last: a backup without it is recognisably incomplete
         val manifest = BackupManifest(createdAt = now(), device = device, notes = notes.size, folders = folders.size, tags = tags.size, audio = written)
         sink.putText(MANIFEST_PATH, SyncJson.encodeToString(manifest))
-        return ExportResult(notes.size, folders.size, tags.size, written, missing)
+        return ExportResult(notes.size, folders.size, tags.size, written, missing, extras = personal != null)
     }
 
     suspend fun import(source: BackupSource): ImportResult {
@@ -137,6 +147,8 @@ class BackupService(
         if (!isSupportedFormat(manifest.v)) return ImportResult.NewerFormat
 
         var skipped = 0
+        // Settings only go onto a phone that has nothing yet: importing an old backup must not change how the app looks
+        val wasEmpty = dao.getAllTimenotesOnce().isEmpty() && dao.getAllFoldersOnce().isEmpty()
 
         /** Reads and decodes every file under [prefix]; unreadable or too-new files are counted and left out. */
         fun <T> items(prefix: String, decode: (String) -> T): List<T> = source.paths(prefix).mapNotNull { path ->
@@ -175,12 +187,23 @@ class BackupService(
             }
         }
 
-        // 4. voice memos. Names come from the file, so only plain file names are accepted (no folders, no "..")
+        // 4. goals, templates, Inbox, day pages, smart folders; then the settings. Backups from before 2.0 have neither
+        var extrasChanged = 0
+        if (personal != null) items(SyncPaths.PERSONAL_FILE) { SyncJson.decodeFromString<SyncPersonal>(it) }.forEach {
+            extrasChanged += personal.apply(it).changedItems
+        }
+        var settingsRestored = false
+        if (settings != null && wasEmpty) source.readText(SETTINGS_PATH)?.let { text ->
+            val saved = runCatching { SyncJson.decodeFromString<JsonObject>(text) }.getOrNull()
+            if (saved == null) skipped++ else if (saved.isNotEmpty()) { settings.importSettings(saved); settingsRestored = true }
+        }
+
+        // 5. voice memos. Names come from the file, so only plain file names are accepted (no folders, no "..")
         var audioRestored = 0
         source.paths(AUDIO_DIR).map { it.removePrefix(AUDIO_DIR) }
             .filter { it.isNotEmpty() && it == audioFileName(it) && it != ".." && it != "." }
             .forEach { if (source.restoreAudio(it)) audioRestored++ }
 
-        return ImportResult.Done(notesAdded, notesUpdated, foldersAdded, foldersUpdated, tagsAdded, tagsUpdated, audioRestored, skipped)
+        return ImportResult.Done(notesAdded, notesUpdated, foldersAdded, foldersUpdated, tagsAdded, tagsUpdated, audioRestored, skipped, extrasChanged, settingsRestored)
     }
 }

@@ -2,7 +2,7 @@ package com.oblutack.timenote.feature_history
 
 import com.oblutack.timenote.feature_history.domain.PastSessionDraft
 import com.oblutack.timenote.feature_history.domain.buildPastSession
-import com.oblutack.timenote.feature_history.domain.clockText
+import com.oblutack.timenote.core.clockText
 import com.oblutack.timenote.feature_history.domain.defaultPastDraft
 import com.oblutack.timenote.feature_history.domain.endMillis
 import com.oblutack.timenote.feature_history.domain.overlappingSession

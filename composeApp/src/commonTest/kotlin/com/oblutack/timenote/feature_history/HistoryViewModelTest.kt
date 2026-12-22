@@ -547,10 +547,9 @@ class HistoryViewModelTest {
 
     @Test fun aCopyDoesNotCarryHowTheOriginalWent() = runAppTest {
         val env = HistoryEnv(this)
-        env.sessions.saveTimenote(testNote("a").copy(rating = 5, reflection = "Good", energy = 3, continuesId = "x", intention = "Read"))
+        env.sessions.saveTimenote(testNote("a").copy(rating = 5, continuesId = "x"))
         val copy = env.sessions.getTimenoteById(env.vm.duplicateTimenote("a")!!)!!
-        assertEquals(listOf(null, null, null, null), listOf(copy.rating, copy.reflection, copy.energy, copy.continuesId))
-        assertEquals("Read", copy.intention)
+        assertEquals(listOf(null, null), listOf(copy.rating, copy.continuesId))
     }
 
     @Test fun cancellingTheBulkQuestionDeletesNothingAndKeepsTheSelection() = runAppTest {

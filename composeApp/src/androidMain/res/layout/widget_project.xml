@@ -34,16 +34,6 @@
             android:textSize="20sp"
             android:textStyle="bold" />
 
-        <ProgressBar
-            android:id="@+id/proj_progress"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="6dp"
-            android:layout_marginTop="6dp"
-            android:max="100"
-            android:progress="33"
-            android:progressDrawable="@drawable/widget_progress" />
-
         <TextView
             android:id="@+id/proj_detail"
             android:layout_width="match_parent"

@@ -1,6 +1,5 @@
 package com.oblutack.timenote.data.database
 
-import com.oblutack.timenote.feature_history.domain.IntentionOutcome
 import com.oblutack.timenote.feature_history.domain.Timenote
 import com.oblutack.timenote.feature_history.domain.TimenoteFolder
 import com.oblutack.timenote.feature_timer.domain.TimelineEvent
@@ -31,11 +30,7 @@ fun Timenote.toEntity(updatedAt: Long): TimenoteEntity {
         deletedAt = this.deletedAt,
         updatedAt = updatedAt,
         continuesTimenoteId = this.continuesId,
-        intention = this.intention,
-        intentionOutcome = this.intentionOutcome?.name,
-        rating = this.rating,
-        reflection = this.reflection,
-        energy = this.energy
+        rating = this.rating
     )
 }
 
@@ -58,11 +53,7 @@ fun TimenoteEntity.toDomain(): Timenote {
         timelineEvents = Json.decodeFromString<List<TimelineEvent>>(this.timelineEventsJson),
         deletedAt = this.deletedAt,
         continuesId = this.continuesTimenoteId,
-        intention = this.intention,
-        intentionOutcome = this.intentionOutcome?.let { name -> IntentionOutcome.entries.firstOrNull { it.name == name } },
-        rating = this.rating,
-        reflection = this.reflection,
-        energy = this.energy
+        rating = this.rating
     )
 }
 
@@ -78,8 +69,6 @@ fun ProjectFolder.toEntity(updatedAt: Long): FolderEntity {
         description = this.description,
         deletedAt = this.deletedAt,
         updatedAt = updatedAt,
-        budgetHours = budgetHours,
-        deadlineDay = deadlineDay,
         isArchived = isArchived
     )
 }
@@ -93,8 +82,6 @@ fun FolderEntity.toDomain(): ProjectFolder {
         isPinned = this.isPinned,
         createdAt = this.createdAt,
         deletedAt = this.deletedAt,
-        budgetHours = budgetHours,
-        deadlineDay = deadlineDay,
         isArchived = isArchived
     )
 }

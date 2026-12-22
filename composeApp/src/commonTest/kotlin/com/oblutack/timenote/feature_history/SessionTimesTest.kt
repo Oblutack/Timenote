@@ -136,15 +136,13 @@ class SessionTimesTest {
         assertEquals(listOf("b.m4a"), r.second.voiceNotes)
     }
 
-    @Test fun theSecondPartKeepsTheFolderAndTagsButNotTheReview() {
+    @Test fun theSecondPartKeepsTheFolderAndTagsButNotTheRating() {
         var ids = 0
-        val note = hour().copy(folderId = "f", rating = 4, reflection = "good", intention = "write", energy = 3, isPinned = true)
+        val note = hour().copy(folderId = "f", rating = 4, isPinned = true)
         val r = splitSession(note, 1800, "s2") { "x" + (++ids) }!!
         assertEquals("f", r.second.folderId)
         assertEquals(4, r.first.rating)
         assertNull(r.second.rating)
-        assertNull(r.second.reflection)
-        assertNull(r.second.energy)
         assertEquals(false, r.second.isPinned)
     }
 

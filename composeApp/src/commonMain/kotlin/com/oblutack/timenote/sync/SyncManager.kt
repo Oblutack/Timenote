@@ -7,7 +7,6 @@ import com.oblutack.timenote.drive.RemoteException
 import com.oblutack.timenote.drive.deleteEverythingInAppFolder
 import com.oblutack.timenote.getCurrentTimeMillis
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -191,6 +190,12 @@ class SyncManager(
                 }
                 is SyncResult.AccountChanged -> transient.update { it.copy(accountChange = AccountChange(result.linked, result.current)) }
                 SyncResult.AlreadyRunning -> {}
+                SyncResult.CloudRemoved -> {
+                    scheduler.cancelAll()
+                    prefs.setSyncEnabled(false)
+                    engine.unlink()
+                    transient.update { it.copy(problem = problemOf(result), accountChange = null) }
+                }
                 else -> transient.update { it.copy(problem = problemOf(result)) }
             }
             return result
@@ -212,6 +217,8 @@ fun problemOf(result: SyncResult): SyncProblem? = when (result) {
         SyncProblem("Access to Google Drive was removed. Connect again to continue syncing.", needsUser = true)
     SyncResult.StorageFull ->
         SyncProblem("Your Google Drive is full, so changes cannot be saved there. Free up space in Google Drive, then sync again.", needsUser = true)
+    SyncResult.CloudRemoved ->
+        SyncProblem("The copy in your Google Drive was deleted from another phone, so sync was turned off here. Everything on this phone is still here. Connect again to make a new copy.", needsUser = true)
     is SyncResult.Failed -> when (result.error) {
         is RemoteException.Network ->
             SyncProblem("Could not reach Google Drive. Your notes are safe on this device and syncing will try again automatically.", needsUser = false)

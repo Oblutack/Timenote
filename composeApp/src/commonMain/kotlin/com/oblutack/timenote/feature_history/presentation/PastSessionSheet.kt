@@ -1,5 +1,7 @@
 package com.oblutack.timenote.feature_history.presentation
 
+import com.oblutack.timenote.core.hourText
+import com.oblutack.timenote.core.clockRange
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
@@ -42,9 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.oblutack.timenote.core.newId
 import com.oblutack.timenote.di.LocalAppContainer
 import com.oblutack.timenote.feature_history.domain.PAST_MAX_MINUTES
-import com.oblutack.timenote.feature_history.domain.PastSessionDraft
 import com.oblutack.timenote.feature_history.domain.buildPastSession
-import com.oblutack.timenote.feature_history.domain.clockText
 import com.oblutack.timenote.feature_history.domain.defaultPastDraft
 import com.oblutack.timenote.feature_history.domain.forPicking
 import com.oblutack.timenote.feature_history.domain.endMillis
@@ -121,7 +121,7 @@ fun PastSessionSheet(onDismiss: () -> Unit) {
             PastLabel("STARTED AT")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Stepper(
-                    text = (draft.startMinuteOfDay / 60).toString().padStart(2, '0') + " h",
+                    text = hourText(draft.startMinuteOfDay / 60),
                     onMinus = { draft = draft.copy(startMinuteOfDay = (draft.startMinuteOfDay - 60 + 1440) % 1440) },
                     onPlus = { draft = draft.copy(startMinuteOfDay = (draft.startMinuteOfDay + 60) % 1440) },
                     modifier = Modifier.weight(1f), textWidth = 84
@@ -163,7 +163,7 @@ fun PastSessionSheet(onDismiss: () -> Unit) {
             }
 
             Spacer(modifier = Modifier.height(20.dp))
-            val summary = "${clockText(draft.startMinuteOfDay)} \u2013 ${clockText(endMinute)}" +
+            val summary = clockRange(draft.startMinuteOfDay, endMinute, sameDay = draft.startMinuteOfDay + draft.totalMinutes < 1440) +
                 if (draft.totalMinutes > 0) " \u00B7 ${goalAmount(draft.totalMinutes)} in all" else ""
             Text(summary, color = TextPrimary, fontSize = TnType.BodyLarge, fontWeight = FontWeight.Bold)
             if (problem != null) {

@@ -6,7 +6,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
-/** What is kept for one day (on this device only): a free note, the plan for its first session, and when it was shut down. */
+/** What is kept for one day: a free note, the plan for its first session, and when it was shut down. */
 data class DayPage(
     /** Days since 1970-01-01 */
     val day: Int,

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -27,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.oblutack.timenote.core.LocalPermissionAsker
 import com.oblutack.timenote.core.MINUTES_PER_DAY
 import com.oblutack.timenote.core.ReminderSettings
-import com.oblutack.timenote.feature_history.domain.clockText
+import com.oblutack.timenote.core.clockText
 import com.oblutack.timenote.ui.theme.DefaultAccentColor
 import com.oblutack.timenote.ui.theme.SurfaceDark
 import com.oblutack.timenote.ui.theme.TextPrimary
@@ -133,7 +132,7 @@ private fun TimeStepper(label: String, minute: Int, onChange: (Int) -> Unit) {
             StepChip("\u2212") { onChange((minute - STEP_MINUTES + MINUTES_PER_DAY) % MINUTES_PER_DAY) }
             Text(
                 clockText(minute), color = TextPrimary, fontSize = TnType.BodyLarge, fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 72.dp).padding(horizontal = 8.dp)
+                textAlign = TextAlign.Center, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 84.dp).padding(horizontal = 8.dp)
             )
             StepChip("+") { onChange((minute + STEP_MINUTES) % MINUTES_PER_DAY) }
         }

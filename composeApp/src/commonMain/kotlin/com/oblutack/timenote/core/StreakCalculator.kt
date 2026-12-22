@@ -3,7 +3,6 @@ package com.oblutack.timenote.core
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 
@@ -40,8 +39,11 @@ fun calculateStreaks(activeDates: Set<LocalDate>, today: LocalDate): Pair<Int, I
     return Pair(current, best)
 }
 
+/** The least work of a day that counts, until the person chooses: a session of a few seconds by accident is not a day of work. */
+const val DEFAULT_STREAK_MINUTES = 5
+
 /** What counts as a streak day: the least work in a day (0 = any session) and the weekdays that never break a streak. */
-data class StreakRules(val minMinutes: Int = 0, val restDays: Set<DayOfWeek> = emptySet())
+data class StreakRules(val minMinutes: Int = DEFAULT_STREAK_MINUTES, val restDays: Set<DayOfWeek> = emptySet())
 
 /** Rest days are stored as ISO day numbers (1 = Monday ... 7 = Sunday). */
 fun restDaysFromNumbers(numbers: Collection<Int>): Set<DayOfWeek> = numbers.filter { it in 1..7 }.map { DayOfWeek(it) }.toSet()

@@ -4,7 +4,7 @@ import com.oblutack.timenote.feature_history.domain.DayPage
 
 /**
  * A saved way to start a session ("Gym: legs"): the title, folder, tags and focus block it begins with, and a checklist that
- * becomes the first lines of the session's text. Kept on this device only (like goals).
+ * becomes the first lines of the session's text.
  */
 data class SessionTemplate(
     val id: String,

@@ -151,6 +151,25 @@ class SyncManagerTest {
         assertNull(r.manager.state.value.problem)
     }
 
+    @Test fun whenAnotherPhoneDeletedTheCloudDataSyncTurnsOffHereAndSaysWhy() = runAppTest {
+        val cloud = FakeRemoteStore()
+        val r = rig(cloud)
+        r.replica.repo.saveTag(com.oblutack.timenote.testutil.testTag("t", "Focus")); r.replica.repo.saveTimenote(testNote("n1"))
+        r.manager.enable(); advanceUntilIdle()
+
+        com.oblutack.timenote.drive.deleteEverythingInAppFolder(cloud)
+        r.manager.syncNow(); advanceUntilIdle()
+
+        assertFalse(r.manager.state.value.enabled)
+        assertTrue(r.manager.state.value.problem!!.text.contains("Everything on this phone is still here"))
+        assertEquals(1, r.replica.dao.getAllTimenotesOnce().size)
+        assertTrue(cloud.snapshot().isEmpty(), "nothing is uploaded again behind the person's back")
+
+        r.manager.enable(); advanceUntilIdle()
+        assertTrue("notes/n1.json" in cloud.snapshot(), "turning it on again makes a new copy")
+        assertNull(r.manager.state.value.problem)
+    }
+
     @Test fun ifTheCloudDataCannotBeDeletedNothingChangesAndTheUserIsTold() = runAppTest {
         val cloud = FakeRemoteStore()
         val r = rig(cloud)

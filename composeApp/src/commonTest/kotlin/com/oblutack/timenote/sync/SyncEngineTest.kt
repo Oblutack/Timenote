@@ -50,6 +50,17 @@ class Clock(var now: Long = 1_000_000L) {
 class SyncEngineTest {
     private fun TestScope.replica(name: String, cloud: FakeRemoteStore, clock: Clock) = Replica(name, backgroundScope, cloud, clock)
 
+    @Test fun wipingTheCloudOnOnePhoneNeverDeletesAnythingOnAnother() = runAppTest {
+        val cloud = FakeRemoteStore(); val clock = Clock()
+        val a = replica("a", cloud, clock); val b = replica("b", cloud, clock)
+        a.repo.saveTag(testTag("t1", "Focus")); a.repo.saveFolder(testFolder("f1", "Writing")); a.repo.saveTimenote(testNote("n1"))
+        a.syncDone(); b.syncDone()
+        com.oblutack.timenote.drive.deleteEverythingInAppFolder(cloud)
+        assertEquals(SyncResult.CloudRemoved, b.sync())
+        assertEquals(1, b.dao.getAllTimenotesOnce().size)
+        assertEquals(1, b.dao.getAllFoldersOnce().size)
+    }
+
     // ---------------------------------------------------------------- basics
 
     @Test fun whatOneDeviceCreatesAnotherReceives() = runAppTest {

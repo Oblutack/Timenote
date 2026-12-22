@@ -1,7 +1,6 @@
 package com.oblutack.timenote.feature_timer.presentation
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Flag
 import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.ui.components.TnDropdownMenu
 import com.oblutack.timenote.ui.components.TnMenuItem
@@ -34,7 +33,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.oblutack.timenote.feature_history.domain.identityColor
-import com.oblutack.timenote.ui.theme.SurfaceDark
 import com.oblutack.timenote.ui.theme.TextPrimary
 import com.oblutack.timenote.ui.theme.TextSecondary
 import com.oblutack.timenote.ui.theme.TnShape
@@ -164,13 +162,13 @@ fun SessionChips(state: TimerState, onAction: (TimerAction) -> Unit) {
 }
 
 /** The title and the second line of the running session's summary row. */
-data class SessionSummaryText(val title: String, val details: String, val intention: String? = null)
+data class SessionSummaryText(val title: String, val details: String)
 
 /**
  * What the one-line summary says while a session runs: the title (or a placeholder), and under it the folder and the tags,
  * so the person sees at a glance what the clock is counting. Pure so it can be tested.
  */
-fun sessionSummaryText(title: String, folderName: String?, tagNames: List<String>, intention: String = ""): SessionSummaryText {
+fun sessionSummaryText(title: String, folderName: String?, tagNames: List<String>): SessionSummaryText {
     val shown = tagNames.take(SESSION_CHIPS_MAX_TAGS)
     val more = tagNames.size - shown.size
     val tags = when {
@@ -179,13 +177,13 @@ fun sessionSummaryText(title: String, folderName: String?, tagNames: List<String
         else -> shown.joinToString(", ")
     }
     val details = listOfNotNull(folderName ?: "No folder", tags ?: "No tags").joinToString(" \u00b7 ")
-    return SessionSummaryText(title.trim().ifEmpty { "Untitled session" }, details, intention.trim().ifEmpty { null })
+    return SessionSummaryText(title.trim().ifEmpty { "Untitled session" }, details)
 }
 
 /** One quiet line for the running session; tapping it opens the title, folder and tags. */
 @Composable
 fun SessionSummaryRow(state: TimerState, onClick: () -> Unit) {
-    val text = sessionSummaryText(state.sessionTitle, state.selectedFolder?.name, state.selectedCategories.map { it.name }, state.intention)
+    val text = sessionSummaryText(state.sessionTitle, state.selectedFolder?.name, state.selectedCategories.map { it.name })
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -199,13 +197,6 @@ fun SessionSummaryRow(state: TimerState, onClick: () -> Unit) {
         androidx.compose.foundation.layout.Column(modifier = Modifier.weight(1f)) {
             Text(text.title, color = TextPrimary, fontSize = TnType.BodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(text.details, color = TextSecondary, fontSize = TnType.Caption, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            text.intention?.let {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.Icon(Icons.Default.Flag, contentDescription = "Intention", tint = TextSecondary, modifier = Modifier.size(14.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(it, color = TextSecondary, fontSize = TnType.Caption, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                }
-            }
         }
         androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Edit, contentDescription = "Change title, folder and tags", tint = TextSecondary, modifier = Modifier.size(18.dp))
     }

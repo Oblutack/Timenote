@@ -34,7 +34,7 @@ private const val PREFS = "project_widgets"
 private fun Context.widgetPrefs() = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
 /**
- * The 2 x 2 Project widget: one folder (chosen when the widget is placed) with the time put in, a bar against its budget, the deadline
+ * The 2 x 2 Project widget: one folder (chosen when the widget is placed) with the time put in, this week's time
  * and a Start button that starts a session in that folder. Each widget remembers its own folder.
  */
 class ProjectWidgetProvider : AppWidgetProvider() {
@@ -71,7 +71,6 @@ class ProjectWidgetProvider : AppWidgetProvider() {
             if (folder == null) {
                 views.setTextViewText(R.id.proj_name, "")
                 views.setTextViewText(R.id.proj_headline, "No folder")
-                views.setViewVisibility(R.id.proj_progress, View.GONE)
                 views.setTextViewText(R.id.proj_detail, "This folder is gone. Remove the widget and add it again.")
                 views.setViewVisibility(R.id.proj_primary, View.GONE)
                 views.setOnClickPendingIntent(R.id.proj_root, TimerWidgetProvider.openApp(context, code, "timer"))
@@ -82,9 +81,7 @@ class ProjectWidgetProvider : AppWidgetProvider() {
             val view = projectWidgetView(folder, ProjectWidgetData.sessions, today, zone)
             views.setTextViewText(R.id.proj_name, view.name.uppercase())
             views.setTextViewText(R.id.proj_headline, view.headline)
-            views.setViewVisibility(R.id.proj_progress, if (view.percent != null) View.VISIBLE else View.GONE)
-            view.percent?.let { views.setProgressBar(R.id.proj_progress, 100, it, false) }
-            views.setTextViewText(R.id.proj_detail, view.detail.orEmpty())
+            views.setTextViewText(R.id.proj_detail, view.detail)
             views.setViewVisibility(R.id.proj_primary, View.VISIBLE)
             views.setOnClickPendingIntent(R.id.proj_primary, TimerWidgetProvider.openApp(context, code + 1, startFolderRoute(folder.id)))
             views.setOnClickPendingIntent(R.id.proj_info, TimerWidgetProvider.openApp(context, code, "folder_details/${folder.id}"))

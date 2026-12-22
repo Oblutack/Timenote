@@ -10,8 +10,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-/** The person's Inbox of quick notes. It stays on this device (not part of the Drive sync or the backup file). */
-class InboxRepository(private val dao: InboxDao, private val now: () -> Long) {
+/** The person's Inbox of quick notes. It is part of the backup file and of the Drive sync. */
+class InboxRepository(
+    private val dao: InboxDao,
+    private val edits: PersonalEdits = PersonalEdits.Plain,
+    private val now: () -> Long
+) {
     /** Newest first. */
     val items: Flow<List<InboxItem>> = dao.observeItems().map { list -> list.map { InboxItem(it.id, it.text, it.createdAt) } }
 
@@ -19,9 +23,10 @@ class InboxRepository(private val dao: InboxDao, private val now: () -> Long) {
     suspend fun add(raw: String): Boolean {
         val text = cleanInboxText(raw) ?: return false
         if (dao.observeItems().first().size >= MAX_INBOX_ITEMS) return false
-        dao.upsert(InboxItemEntity(newId(), text, now()))
+        val item = InboxItemEntity(newId(), text, now())
+        edits.edit(PersonalKeys.INBOX + item.id) { dao.upsert(item) }
         return true
     }
 
-    suspend fun delete(id: String) = dao.delete(id)
+    suspend fun delete(id: String) = edits.edit(PersonalKeys.INBOX + id, removed = true) { dao.delete(id) }
 }

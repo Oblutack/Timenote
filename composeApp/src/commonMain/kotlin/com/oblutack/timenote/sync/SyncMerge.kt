@@ -9,7 +9,7 @@ package com.oblutack.timenote.sync
  */
 
 /** The write with the larger time wins; equal times are decided by device id so every device picks the same one. */
-private fun <T> newest(a: SyncField<T>, b: SyncField<T>): SyncField<T> =
+internal fun <T> newest(a: SyncField<T>, b: SyncField<T>): SyncField<T> =
     if (a.t != b.t) { if (a.t > b.t) a else b } else if (a.d >= b.d) a else b
 
 private fun newest(a: SyncSetEntry, b: SyncSetEntry): SyncSetEntry =
@@ -50,11 +50,7 @@ fun mergeNotes(a: SyncNote, b: SyncNote): SyncNote {
             parentId = newest(a.fields.parentId, b.fields.parentId),
             parentWaypointId = newest(a.fields.parentWaypointId, b.fields.parentWaypointId),
             continuesId = newest(a.fields.continuesId, b.fields.continuesId),
-            intention = newest(a.fields.intention, b.fields.intention),
-            intentionOutcome = newest(a.fields.intentionOutcome, b.fields.intentionOutcome),
             rating = newest(a.fields.rating, b.fields.rating),
-            reflection = newest(a.fields.reflection, b.fields.reflection),
-            energy = newest(a.fields.energy, b.fields.energy),
             timing = newest(a.fields.timing, b.fields.timing)
         ),
         tags = mergeSet(a.tags, b.tags),
@@ -76,8 +72,6 @@ fun mergeFolders(a: SyncFolder, b: SyncFolder): SyncFolder {
             color = newest(a.fields.color, b.fields.color),
             isPinned = newest(a.fields.isPinned, b.fields.isPinned),
             deletedAt = newest(a.fields.deletedAt, b.fields.deletedAt),
-            budgetHours = newest(a.fields.budgetHours, b.fields.budgetHours),
-            deadline = newest(a.fields.deadline, b.fields.deadline),
             archived = newest(a.fields.archived, b.fields.archived)
         )
     )

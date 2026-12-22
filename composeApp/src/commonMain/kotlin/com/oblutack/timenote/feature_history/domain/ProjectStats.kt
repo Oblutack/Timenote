@@ -17,11 +17,7 @@ data class ProjectStats(
     /** When the last session was saved, or null without sessions. */
     val lastActivity: Long?,
     /** Work per week, oldest first, the last entry being the week of today. */
-    val perWeek: List<Int>,
-    /** Share of the time budget that is used, 0 or more (it can pass 1); null without a budget. */
-    val budgetFraction: Double?,
-    /** Days until the deadline: negative once it passed; null without a deadline. */
-    val daysLeft: Int?
+    val perWeek: List<Int>
 )
 
 fun projectStats(folder: ProjectFolder, sessions: List<Timenote>, today: LocalDate, zone: TimeZone): ProjectStats {
@@ -41,19 +37,8 @@ fun projectStats(folder: ProjectFolder, sessions: List<Timenote>, today: LocalDa
         totalSeconds = total,
         weekSeconds = week,
         lastActivity = mine.maxOfOrNull { it.createdAt },
-        perWeek = perWeek,
-        budgetFraction = folder.budgetHours?.takeIf { it > 0 }?.let { total / (it * 3600.0) },
-        daysLeft = folder.deadlineDay?.let { it - today.toEpochDays().toInt() }
+        perWeek = perWeek
     )
-}
-
-/** A deadline note: "due in 5 days", "due today", "3 days overdue". */
-fun deadlineText(daysLeft: Int): String = when {
-    daysLeft == 0 -> "due today"
-    daysLeft == 1 -> "due tomorrow"
-    daysLeft > 1 -> "due in $daysLeft days"
-    daysLeft == -1 -> "1 day overdue"
-    else -> "${-daysLeft} days overdue"
 }
 
 /** The folders to offer when picking one for a session: archived ones are left out, except [keep] (the one already chosen). */

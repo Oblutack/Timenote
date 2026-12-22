@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Delete
@@ -28,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.oblutack.timenote.ui.theme.BackgroundDark
 import com.oblutack.timenote.ui.theme.DefaultAccentColor
 import com.oblutack.timenote.ui.theme.SurfaceDark
@@ -269,17 +267,10 @@ fun SessionSummarySheet(
                 )
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // How it went: the intention (if one was set) and whether it happened, a rating, one line. All optional.
-                com.oblutack.timenote.feature_history.presentation.ReviewFields(
-                    intention = state.intention,
-                    editableIntention = false,
-                    onIntentionChange = {},
-                    outcome = state.reviewOutcome,
-                    onOutcome = { onAction(TimerAction.SetReviewOutcome(it)) },
+                // How it went: one optional tap
+                com.oblutack.timenote.feature_history.presentation.RatingStars(
                     rating = state.reviewRating,
-                    onRating = { onAction(TimerAction.SetReviewRating(it)) },
-                    reflection = state.reviewReflection,
-                    onReflection = { onAction(TimerAction.UpdateReviewReflection(it)) }
+                    onRating = { onAction(TimerAction.SetReviewRating(it)) }
                 )
                 Spacer(modifier = Modifier.height(24.dp))
 

@@ -63,7 +63,6 @@ import com.oblutack.timenote.feature_insights.domain.sessionDay
 import com.oblutack.timenote.feature_insights.domain.weekLabel
 import com.oblutack.timenote.feature_insights.domain.weekStartOf
 import com.oblutack.timenote.feature_insights.domain.weeklyReview
-import com.oblutack.timenote.getCurrentTimeMillis
 import com.oblutack.timenote.ui.theme.DefaultAccentColor
 import com.oblutack.timenote.ui.theme.SurfaceDark
 import com.oblutack.timenote.ui.theme.TextPrimary
@@ -72,10 +71,8 @@ import com.oblutack.timenote.ui.theme.TnShape
 import com.oblutack.timenote.ui.theme.TnTheme
 import com.oblutack.timenote.ui.theme.TnType
 import kotlinx.datetime.DatePeriod
-import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
-import kotlinx.datetime.toLocalDateTime
 
 private const val SWIPE_DISTANCE = 120f
 private val DAY_LETTERS = listOf("M", "T", "W", "T", "F", "S", "S")
@@ -94,7 +91,7 @@ fun InsightsScreen(onBackClick: () -> Unit, onTimenoteClick: (String) -> Unit) {
     val today = com.oblutack.timenote.ui.components.rememberToday()
     val thisWeek = weekStartOf(today)
     var weeksBack by rememberSaveable { mutableIntStateOf(0) }
-    // 0 week review, 1 year, 2 month, 3 trends; the month shown (as year * 12 + month - 1), the picked day (epoch day) and the filter
+    // 0 week review, 1 year, 2 month; the month shown (as year * 12 + month - 1), the picked day (epoch day) and the filter
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var monthIndex by rememberSaveable { mutableIntStateOf(today.year * 12 + today.monthNumber - 1) }
     var pickedDay by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -127,7 +124,7 @@ fun InsightsScreen(onBackClick: () -> Unit, onTimenoteClick: (String) -> Unit) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(TnShape.Pill).background(SurfaceDark).padding(4.dp)
         ) {
-            listOf("Week", "Year", "Month", "Trends").forEachIndexed { index, label ->
+            listOf("Week", "Year", "Month").forEachIndexed { index, label ->
                 val selected = tab == index
                 Box(
                     modifier = Modifier
@@ -143,14 +140,6 @@ fun InsightsScreen(onBackClick: () -> Unit, onTimenoteClick: (String) -> Unit) {
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
-
-        if (tab == 3) {
-            Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                TrendsContent(sessions, folders, today, zone, rules, onTimenoteClick)
-                Spacer(modifier = Modifier.height(32.dp))
-            }
-            return@Column
-        }
 
         if (tab != 0) {
             Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {

@@ -1,5 +1,7 @@
 package com.oblutack.timenote.drive
 
+import com.oblutack.timenote.sync.SyncPaths
+
 private const val TEST_FILE = "debug/selftest.json"
 
 /**
@@ -83,7 +85,14 @@ suspend fun deleteDebugFiles(store: RemoteStore): Int {
  * stored by the app. Returns how many files were removed.
  */
 suspend fun deleteEverythingInAppFolder(store: RemoteStore): Int {
-    val files = store.list()
+    // The personal file and the tags go first: another phone that syncs meanwhile recognises the wipe by them and deletes nothing
+    val files = store.list().sortedBy {
+        when {
+            it.name == SyncPaths.PERSONAL_FILE -> 0
+            it.name.startsWith(SyncPaths.TAGS_DIR) -> 1
+            else -> 2
+        }
+    }
     files.forEach { store.delete(it.id) }
     return files.size
 }

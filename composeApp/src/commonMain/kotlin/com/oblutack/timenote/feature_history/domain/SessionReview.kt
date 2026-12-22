@@ -1,37 +1,8 @@
 package com.oblutack.timenote.feature_history.domain
 
-import kotlinx.serialization.Serializable
-
-/** Whether the person did what they set out to do ("Did you?" on the summary). Stored by name. */
-@Serializable
-enum class IntentionOutcome(val displayName: String) {
-    YES("Yes"), PARTLY("Partly"), NO("No")
-}
-
 /** The highest "How did it go?" rating. */
 const val MAX_RATING = 5
 
-/** The highest energy level: 1 drained to 5 great. */
-const val MAX_ENERGY = 5
-
-/** One word for an energy level, for screens and for screen readers. */
-fun energyWord(level: Int): String = when (level.coerceIn(1, MAX_ENERGY)) {
-    1 -> "Drained"
-    2 -> "Low"
-    3 -> "Okay"
-    4 -> "Good"
-    else -> "Great"
-}
-
-/** Cleans what was typed for storage: trimmed, and nothing at all when it is blank. */
-fun String?.orNullIfBlank(): String? = this?.trim()?.takeIf { it.isNotEmpty() }
-
-/** The session's own words about how it went, for exports: "Intention: ... \u2014 Yes", "Rating: ...", "Reflection: ...". */
-fun reviewLines(note: Timenote): List<String> = buildList {
-    note.intention.orNullIfBlank()?.let { intention ->
-        add("Intention: $intention" + (note.intentionOutcome?.let { " \u2014 ${it.displayName}" } ?: ""))
-    }
-    note.rating?.let { add("Rating: ${it.coerceIn(0, MAX_RATING)} of $MAX_RATING") }
-    note.energy?.let { add("Energy: ${energyWord(it)} ($it of $MAX_ENERGY)") }
-    note.reflection.orNullIfBlank()?.let { add("Reflection: $it") }
-}
+/** How the session went, for exports: "Rating: 4 of 5". Empty without a rating. */
+fun reviewLines(note: Timenote): List<String> =
+    listOfNotNull(note.rating?.let { "Rating: ${it.coerceIn(0, MAX_RATING)} of $MAX_RATING" })

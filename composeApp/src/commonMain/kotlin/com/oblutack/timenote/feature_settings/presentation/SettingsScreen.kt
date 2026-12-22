@@ -3,7 +3,6 @@ package com.oblutack.timenote.feature_settings.presentation
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.material.icons.filled.SettingsBackupRestore
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.ChevronRight
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -40,7 +38,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.oblutack.timenote.ui.theme.BackgroundDark
 import com.oblutack.timenote.ui.theme.DefaultAccentColor
@@ -85,7 +82,6 @@ fun SettingsScreen(
 
     var isColorPickerOpen by remember { mutableStateOf(false) }
     var isExportSheetOpen by remember { mutableStateOf(false) }
-    var isImportSheetOpen by remember { mutableStateOf(false) }
     var colorToRemove by remember { mutableStateOf<Long?>(null) }
     val pickerStartColor = Palette.Blue
     var tempPickedColor by remember { mutableStateOf(pickerStartColor) }
@@ -177,26 +173,6 @@ fun SettingsScreen(
             SilenceSessionsRow(dnd = dnd, enabled = silence, onEnabled = viewModel::setSilenceDuringSessions)
             Spacer(modifier = Modifier.height(12.dp))
         }
-        val breakCoach by viewModel.breakCoach.collectAsState()
-        SwitchRow(
-            "Break coach", "On a break: a countdown (5, 10 or 15 minutes, by how long you worked), then a soft buzz and a note that it is over.",
-            checked = breakCoach, onCheckedChange = viewModel::setBreakCoach
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        if (breakCoach) {
-            val breakSuggestions by viewModel.breakSuggestions.collectAsState()
-            SwitchRow(
-                "Suggestions during breaks", "One short line, like Stand up and stretch.",
-                checked = breakSuggestions, onCheckedChange = viewModel::setBreakSuggestions
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-        }
-        val askEnergy by viewModel.askEnergy.collectAsState()
-        SwitchRow(
-            "Ask about my energy", "Before a session: one tap, 1 to 5, how energetic you feel. Insights then show when you start with the most energy.",
-            checked = askEnergy, onCheckedChange = viewModel::setAskEnergy
-        )
-        Spacer(modifier = Modifier.height(12.dp))
         SwitchRow(
             "Haptic feedback", "Vibrates on button presses and timer actions.",
             checked = enableHaptics, onCheckedChange = viewModel::toggleHaptics
@@ -320,7 +296,7 @@ fun SettingsScreen(
                     Column {
                         Text("Export backup", color = TextPrimary, fontSize = TnType.BodyLarge)
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text("Save all timenotes, folders, tags and voice memos to one file. Keep it safe, for example in Google Drive.", color = TextSecondary, fontSize = TnType.Caption)
+                        Text("Save everything to one file: timenotes, voice memos, folders, tags, goals, templates, day pages and settings. Keep it safe, for example in Google Drive.", color = TextSecondary, fontSize = TnType.Caption)
                     }
                 }
 
@@ -336,21 +312,6 @@ fun SettingsScreen(
                         Text("Export sessions", color = TextPrimary, fontSize = TnType.BodyLarge)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text("A spreadsheet (CSV) or a Markdown document of all sessions, a folder or a tag. To read or analyse them elsewhere; for safekeeping use the backup.", color = TextSecondary, fontSize = TnType.Caption)
-                    }
-                }
-
-                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(BackgroundDark))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { isImportSheetOpen = true }.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, tint = TextPrimary)
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Column {
-                        Text("Import sessions", color = TextPrimary, fontSize = TnType.BodyLarge)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text("Bring in sessions from Toggl, Clockify or a Timenote export (CSV). They are added to what you have; nothing is changed.", color = TextSecondary, fontSize = TnType.Caption)
                     }
                 }
 
@@ -497,7 +458,6 @@ fun SettingsScreen(
     }
 
     if (isExportSheetOpen) ExportSheet(onDismiss = { isExportSheetOpen = false })
-    if (isImportSheetOpen) ImportSheet(onDismiss = { isImportSheetOpen = false })
 
     // --- THE COLOR WHEEL BOTTOM SHEET ---
     if (isColorPickerOpen) {
@@ -661,7 +621,7 @@ fun SettingsScreen(
                     Text("A day has its own page: its sessions, a note, what is still open, and the first session of tomorrow, which waits on the timer as Next up.", color = TextSecondary)
 
                     Text("Insights and goals", color = TextPrimary, fontWeight = FontWeight.Bold)
-                    Text("Insights show your week, year, month and trends. Set a daily or weekly goal there, for everything or for one folder or tag.", color = TextSecondary)
+                    Text("Insights show your week, year and month. Set a daily or weekly goal there, for everything or for one folder or tag.", color = TextSecondary)
 
                     Text("Widgets", color = TextPrimary, fontWeight = FontWeight.Bold)
                     Text("Press and hold your home screen and choose Widgets: the running session, today, the week, a project, templates and a quick note. Pause and Start also fit in the quick settings as a tile.", color = TextSecondary)
@@ -696,7 +656,7 @@ fun SettingsScreen(
 }
 
 
-private val STREAK_MINUTE_CHOICES = listOf(0 to "Any session", 15 to "15 min", 30 to "30 min", 60 to "1 hour")
+private val STREAK_MINUTE_CHOICES = listOf(0 to "Any session", 5 to "5 min", 15 to "15 min", 30 to "30 min", 60 to "1 hour")
 private val WEEKDAY_NAMES = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 /** How a streak is counted: the least work per day, and the days off that do not break it. */

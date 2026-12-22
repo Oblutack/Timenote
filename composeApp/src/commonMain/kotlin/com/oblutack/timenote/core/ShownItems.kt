@@ -22,12 +22,8 @@ enum class ShownItem(val key: String, val group: ShownGroup, val label: String, 
     InsightsByTag("insights_by_tag", ShownGroup.Insights, "By tag"),
     InsightsHours("insights_hours", ShownGroup.Insights, "Best hours"),
     InsightsHighlights("insights_highlights", ShownGroup.Insights, "Highlights", "Longest session, streak and the like"),
-    InsightsStarred("insights_starred", ShownGroup.Insights, "Key moments", "Starred waypoints; week and Trends tabs"),
+    InsightsStarred("insights_starred", ShownGroup.Insights, "Key moments", "Starred notes of the week"),
     InsightsMarked("insights_marked", ShownGroup.Insights, "Ideas and blockers"),
-    InsightsOnThisDay("insights_on_this_day", ShownGroup.Insights, "On this day", "Trends tab"),
-    InsightsMilestones("insights_milestones", ShownGroup.Insights, "Milestones", "Trends tab"),
-    InsightsEnergy("insights_energy", ShownGroup.Insights, "Energy", "Trends tab; only when you note your energy"),
-    InsightsRatingTrends("insights_rating_trends", ShownGroup.Insights, "What goes with good sessions", "Trends tab"),
 
     HistoryStrip("history_strip", ShownGroup.History, "Last 14 days strip"),
     HistoryGoalMarks("history_goal_marks", ShownGroup.History, "Goal marks on the strip", "A dot on days that reached your daily goals"),
@@ -53,7 +49,7 @@ enum class ShownItem(val key: String, val group: ShownGroup, val label: String, 
 
     DetailStrip("detail_strip", ShownGroup.Details, "Session strip and work/pause split"),
     DetailFocusBreaks("detail_focus_breaks", ShownGroup.Details, "Focus and break times"),
-    DetailReview("detail_review", ShownGroup.Details, "Intention, rating and reflection"),
+    DetailReview("detail_review", ShownGroup.Details, "Rating"),
     DetailMentions("detail_mentions", ShownGroup.Details, "Mentioned in");
 }
 

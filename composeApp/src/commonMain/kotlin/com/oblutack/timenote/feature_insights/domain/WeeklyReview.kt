@@ -185,8 +185,8 @@ fun comparedToBefore(activeSeconds: Int, previousSeconds: Int, previousName: Str
     return if (diffMinutes > 0) "$amount more than $previousName" else "$amount less than $previousName"
 }
 
-/** "9:00 – 10:00" for the hour [hour]. */
-fun hourRange(hour: Int): String = "$hour:00 – ${(hour + 1) % 24}:00"
+/** "09:00 – 10:00" (or "9:00 – 10:00 AM") for the hour [hour]. */
+fun hourRange(hour: Int): String = com.oblutack.timenote.core.clockRange(hour * 60, (hour + 1) % 24 * 60)
 
 /** A note as it reads: without the "Note: " it is stored with, and a link as its words. */
 private fun noteWords(title: String): String = linkWordsOnly(title.removePrefix("Note: "))

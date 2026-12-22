@@ -1,16 +1,15 @@
 <div align="center">
   <h1>Timenote</h1>
-  <p><b>The ultimate local-first productivity and time-tracking ecosystem.</b></p>
+  <p><b>A local-first time tracker for focused work, with notes, folders and a graph of how your sessions connect.</b></p>
 
   <p>
     <img src="https://img.shields.io/badge/Kotlin-0095D5?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin" />
     <img src="https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android" />
-    <img src="https://img.shields.io/badge/iOS-000000?style=for-the-badge&logo=ios&logoColor=white" alt="iOS" />
     <img src="https://img.shields.io/badge/Compose_Multiplatform-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Compose Multiplatform" />
   </p>
 
   <p>
-    <i>Built for precision execution, extensive tracking, and deep reflection. Engineered entirely with Kotlin Multiplatform and Compose Multiplatform, Timenote delivers an uncompromising, hardware-accelerated experience inside a unified, dark-theme-exclusive architecture.</i>
+    <i>Start a session, write down what matters while it runs, and see afterwards where your time went. Built with Kotlin and Compose Multiplatform.</i>
   </p>
   <p>
   <a href="https://play.google.com/store/apps/details?id=com.oblutack.timenote">
@@ -30,73 +29,79 @@
 
 ## Overview
 
-Timenote is designed for focused work environments requiring rigorous time tracking and local-first data ownership. For the 2026 software landscape, it prioritizes a fully minimalist, tactile user interface with absolutely zero cloud dependency. Data is yours, processed locally, and visualized dynamically.
+Timenote measures focused work and keeps the notes that belong to it. Everything is stored on your phone and works without an account or a connection. If you want, it can also sync through a private folder in your own Google Drive.
 
----
-
-## Core Architecture
-
-Timenote champions a clean architecture standard through strict MVVM methodologies. UI state relies inherently on StateFlow subscriptions hoisted properly up the ViewModels, avoiding lifecycle degradation across platform back-stack architectures. All SQL routines are mapped logically via DAOs, feeding asynchronous flows directly to the application layer.
-
-> **Performance First:** Hardware-accelerated rendering and background timekeeping ensure maximum performance without battery drain or data drift.
+It runs on Android 7.0 and newer.
 
 ---
 
 ## Features
 
-- **Spatial Workflow Mapping**
-  A dynamic, pannable node-graph built in pure Canvas that visualizes the hierarchical relationship between parent and child timer sessions. 
-- **Resilient Timekeeping**
-  A mathematically bulletproof background engine utilizing Android Foreground Services, absolute time calculations, and native OS Chronometers to prevent battery-throttling drift.
-- **Rich Media Environment**
-  A dedicated full-screen Markdown text editor with interactive inline checklists, paired with native KMP Voice Memos featuring OS-level audio ducking.
-- **Advanced Analytics**
-  A GitHub-style Flow-State Heatmap that tracks deep-work streaks and calculates total clustered time across branching workflows.
-- **Tactile UX**
-  Hardware-accelerated dynamic background blurring, morphing component animations, and a precision Haptic Feedback engine set a new standard for local-first applications.
+**While you work**
+- A timer with pauses and interruptions that keeps the right time in the background and after the app was closed
+- Notes, quick labels and voice memos on the session's timeline
+- Focus blocks with a chime at the end, and templates for sessions you repeat
+- An Inbox for notes taken while no session runs
+- Controls in the notification, a quick settings tile and home screen widgets
+
+**Afterwards**
+- A Markdown editor with checklists, links between sessions, ratings and starred moments
+- Folders, tags, smart folders, search operators and filters
+- Branches: continue from any note of an earlier session
+- A graph of all sessions as families, as a map or on a timeline
+- Correct a session's times, split it, or log work you did without the timer
+
+**The bigger picture**
+- A weekly review, year and month heatmaps, goals and streaks
+- A page for each day with a note and a plan for tomorrow
+- Optional reminders with quiet hours
+
+**Yours**
+- Light, dark and black themes, or the colours of your wallpaper
+- A backup file with everything in it, and export to CSV, Markdown and pictures
+- Optional sync through your own Google Drive, merging changes from several phones
+- Optional app lock
 
 ---
 
-## Tech Stack
+## Privacy
 
-The entire ecosystem exists in `commonMain`, with absolute minimal platform-specific code.
+Timenote has no server, no ads and no analytics. Your data leaves the phone only when you export or share it, or when you turn on sync, which stores it in the app's private folder in your own Google Drive.
 
-| Technology | Description |
+---
+
+## Architecture
+
+The interface, the logic and the data layer live in `commonMain`; `androidMain` holds what only Android can do, such as the timer service, notifications, widgets and the Google sign-in.
+
+- **MVVM with StateFlow.** One session engine for the whole app is shared by the screens, the notification, the tile and the widgets.
+- **Room** stores the data. Every change is stamped per field, which is what lets backups and sync merge instead of overwrite.
+- **Manual dependency injection** through one container, so the logic can be tested without Android.
+
+| Technology | Used for |
 | :--- | :--- |
-| **Kotlin Multiplatform (KMP)** | Core business logic and shared data layer |
-| **Compose Multiplatform** | 100% shared declarative UI |
-| **KMP Room** | Native SQLite data persistence |
-| **KMP DataStore** | Multiplatform preferences architecture |
-| **kotlinx-datetime** | Standardized multiplatform chronometrics |
-| **kotlinx-coroutines** | Asynchronous execution framework |
+| **Kotlin Multiplatform** | Shared logic and data layer |
+| **Compose Multiplatform** | User interface |
+| **Room** (bundled SQLite) | Sessions, notes, folders and tags |
+| **DataStore** | Settings |
+| **Ktor** | Google Drive requests |
+| **WorkManager** | Background sync and reminders |
+| **kotlinx-datetime, coroutines, serialization** | Time, concurrency and file formats |
 
 ---
 
-## Build Instructions
+## Build
 
-### Prerequisites
-- **Android Studio** (Latest version recommended) or IntelliJ IDEA with KMP plugins.
-- **Xcode** (If building for iOS).
+You need a recent Android Studio. Open the project, choose the `composeApp` run configuration and run it on an emulator or a phone.
 
-### Android
-1. Open the project inside Android Studio.
-2. Select the `composeApp` run configuration.
-3. Build and run onto your Android emulator or physical device.
-
-*Alternatively, from the root terminal:*
-- macOS/Linux: `./gradlew :composeApp:assembleDebug`
+From a terminal:
 - Windows: `.\gradlew.bat :composeApp:assembleDebug`
+- macOS or Linux: `./gradlew :composeApp:assembleDebug`
 
-### iOS
-1. Open the project inside Android Studio and allow Gradle sync.
-2. Run the `iosApp` run configuration targeted to an active iOS Simulator.
-
-*Or to build natively via Xcode:*
-1. Pre-build the shared Compose frameworks via Gradle.
-2. Open the `/iosApp` directory natively into Xcode and execute the default configuration.
+Tests: `./gradlew :composeApp:testDebugUnitTest`
 
 ---
 
 <div align="center">
-  <i>Timenote - Built with Kotlin Multiplatform.</i>
+  <i>All rights reserved.</i>
 </div>

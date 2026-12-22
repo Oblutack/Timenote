@@ -103,9 +103,6 @@ fun buildSessionOfLength(
 /** The day before or after, for the day stepper. */
 fun LocalDate.shiftDays(days: Int): LocalDate = plus(DatePeriod(days = days))
 
-/** "14:05" for minutes after midnight. */
-fun clockText(minuteOfDay: Int): String = "${(minuteOfDay / 60).toString().padStart(2, '0')}:${(minuteOfDay % 60).toString().padStart(2, '0')}"
-
 /** The draft's day and start for "now rounded down to 5 minutes", the default when the sheet opens. */
 fun defaultPastDraft(nowMillis: Long, zone: TimeZone): PastSessionDraft {
     val local = Instant.fromEpochMilliseconds(nowMillis).toLocalDateTime(zone)

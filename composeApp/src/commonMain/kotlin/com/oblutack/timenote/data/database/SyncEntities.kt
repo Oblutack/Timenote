@@ -10,6 +10,10 @@ object SyncKind {
 
     /** Voice memo files: the id is the file name. Only used in sync_state. */
     const val AUDIO = "audio"
+
+    /** Goals, templates, Inbox, day pages and smart folders: together one item with the id [PERSONAL_ID]. */
+    const val PERSONAL = "personal"
+    const val PERSONAL_ID = "all"
 }
 
 /**
@@ -97,16 +101,10 @@ object FieldNames {
     const val PARENT_ID = "parentId"
     const val PARENT_WAYPOINT_ID = "parentWaypointId"
     const val CONTINUES_ID = "continuesId"
-    const val INTENTION = "intention"
-    const val INTENTION_OUTCOME = "intentionOutcome"
     const val RATING = "rating"
-    const val REFLECTION = "reflection"
-    const val ENERGY = "energy"
 
     /** The corrected start, end and timeline of a session. Not in [NOTE_ALL]: only a corrected session has this stamp. */
     const val TIMING = "timing"
-    const val BUDGET_HOURS = "budgetHours"
-    const val DEADLINE = "deadline"
     const val ARCHIVED = "archived"
     const val NAME = "name"
     const val COLOR = "color"
@@ -120,7 +118,7 @@ object FieldNames {
     /** Whether a waypoint of a note (by its id) is starred. */
     fun highlight(eventId: String) = "highlight:$eventId"
 
-    val NOTE_ALL = listOf(TITLE, DESCRIPTION, FOLDER_ID, IS_PINNED, DELETED_AT, PARENT_ID, PARENT_WAYPOINT_ID, CONTINUES_ID, INTENTION, INTENTION_OUTCOME, RATING, REFLECTION, ENERGY)
-    val FOLDER_ALL = listOf(NAME, DESCRIPTION, COLOR, IS_PINNED, DELETED_AT, BUDGET_HOURS, DEADLINE, ARCHIVED)
+    val NOTE_ALL = listOf(TITLE, DESCRIPTION, FOLDER_ID, IS_PINNED, DELETED_AT, PARENT_ID, PARENT_WAYPOINT_ID, CONTINUES_ID, RATING)
+    val FOLDER_ALL = listOf(NAME, DESCRIPTION, COLOR, IS_PINNED, DELETED_AT, ARCHIVED)
     val TAG_ALL = listOf(NAME, DESCRIPTION, COLOR, DELETED_AT)
 }

@@ -73,15 +73,6 @@ class AndroidTimerServiceManager(private val context: Context) : TimerServiceMan
         BlockEndScheduler.show(context, title, minutes)
     }
 
-    override fun scheduleBreakEnd(delayMillis: Long, title: String, minutes: Int) = BreakEndScheduler.schedule(context, delayMillis, title, minutes)
-
-    override fun cancelBreakEnd() = BreakEndScheduler.cancel(context)
-
-    override fun announceBreakEnd(title: String, minutes: Int) {
-        BreakEndScheduler.cancelAlarm(context)
-        BreakEndScheduler.show(context, title, minutes)
-    }
-
     override fun offerEndUndo(title: String, activeText: String) = EndUndoNotification.show(context, title, activeText)
 
     override fun cancelEndUndo() = EndUndoNotification.cancel(context)

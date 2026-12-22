@@ -66,10 +66,8 @@ class FakeTimenoteDao : TimenoteDao {
         updateNote(id) { it.copy(title = title, updatedAt = updatedAt) }
     override suspend fun updateTimenoteDescription(id: String, description: String, updatedAt: Long) =
         updateNote(id) { it.copy(description = description, updatedAt = updatedAt) }
-    override suspend fun updateTimenoteReview(id: String, intention: String?, outcome: String?, rating: Int?, reflection: String?, updatedAt: Long) =
-        updateNote(id) { it.copy(intention = intention, intentionOutcome = outcome, rating = rating, reflection = reflection, updatedAt = updatedAt) }
-    override suspend fun updateTimenoteEnergy(id: String, energy: Int?, updatedAt: Long) =
-        updateNote(id) { it.copy(energy = energy, updatedAt = updatedAt) }
+    override suspend fun updateTimenoteRating(id: String, rating: Int?, updatedAt: Long) =
+        updateNote(id) { it.copy(rating = rating, updatedAt = updatedAt) }
     override suspend fun updateTimenoteTiming(
         id: String, createdAt: Long, activeSeconds: Int, pauseSeconds: Int, duration: String,
         timelineEventsJson: String, voiceNotesJson: String, updatedAt: Long
@@ -225,13 +223,6 @@ class FakeTimerServiceManager : TimerServiceManager {
     override fun scheduleBlockEnd(delayMillis: Long, title: String, minutes: Int) { scheduledBlockEnds += BlockEnd(delayMillis, title, minutes) }
     override fun cancelBlockEnd() { cancelBlockCalls++ }
     override fun announceBlockEnd(title: String, minutes: Int) { announcedBlocks += title to minutes }
-
-    val scheduledBreakEnds = mutableListOf<BlockEnd>()
-    var cancelBreakCalls = 0
-    val announcedBreaks = mutableListOf<Pair<String, Int>>()
-    override fun scheduleBreakEnd(delayMillis: Long, title: String, minutes: Int) { scheduledBreakEnds += BlockEnd(delayMillis, title, minutes) }
-    override fun cancelBreakEnd() { cancelBreakCalls++ }
-    override fun announceBreakEnd(title: String, minutes: Int) { announcedBreaks += title to minutes }
 
     val endUndoOffers = mutableListOf<Pair<String, String>>()
     var cancelEndUndoCalls = 0

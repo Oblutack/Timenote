@@ -13,6 +13,7 @@ fun describeSyncResult(result: SyncResult): List<String> = when (result) {
     }
     SyncResult.NeedsSignIn -> listOf("Not signed in to Google Drive (or access was revoked).")
     SyncResult.StorageFull -> listOf("Your Google Drive is full.")
+    SyncResult.CloudRemoved -> listOf("The cloud copy was deleted from another phone. Nothing was changed here; sync is turned off.")
     SyncResult.AlreadyRunning -> listOf("A sync is already running.")
     is SyncResult.AccountChanged -> listOf("Another Google account is signed in (was ${result.linked}, now ${result.current}). Nothing was changed.")
     is SyncResult.Failed -> listOf("Sync failed: ${result.error.message}. It will continue where it stopped next time.")

@@ -31,14 +31,16 @@ import com.oblutack.timenote.sync.SyncManager
 class AppContainer(
     val sessionRepository: SessionRepository,
     val settingsRepository: SettingsRepository,
-    /** The person's time goals (kept on this device). */
+    /** The person's time goals. */
     val goalRepository: GoalRepository,
-    /** The person's session templates (kept on this device). */
+    /** The person's session templates. */
     val templateRepository: TemplateRepository,
-    /** The person's Inbox of quick notes (kept on this device). */
+    /** The person's Inbox of quick notes. */
     val inboxRepository: InboxRepository,
-    /** The pages of the days (kept on this device). */
+    /** The pages of the days. */
     val dayPageRepository: DayPageRepository,
+    /** The smart folders (searches kept under a name). */
+    val savedSearchRepository: com.oblutack.timenote.data.repository.SavedSearchRepository,
     val timerServiceManager: TimerServiceManager,
     val audioRecorder: AudioRecorder,
     val audioPlayer: AudioPlayer,

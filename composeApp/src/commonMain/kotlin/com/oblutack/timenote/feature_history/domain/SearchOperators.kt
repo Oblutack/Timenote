@@ -14,13 +14,12 @@ import kotlinx.serialization.json.Json
  * search field narrow the list; the other words are searched as before. A leading minus turns an operator around (`-tag:work`),
  * and a value with spaces goes in quotes (`tag:"deep work"`).
  */
-val SEARCH_OPERATORS = listOf("tag", "folder", "has", "before", "after", "on", "rating", "longer", "shorter", "is", "outcome")
+val SEARCH_OPERATORS = listOf("tag", "folder", "has", "before", "after", "on", "rating", "longer", "shorter", "is")
 
 /** The operators shown first, when someone starts a new word. */
 private val STARTER_OPERATORS = listOf("tag", "folder", "has", "before", "after", "rating", "longer")
 
-val HAS_VALUES = listOf("voice", "notes", "branches", "intention", "rating", "description", "tags", "folder")
-private val OUTCOME_VALUES = listOf("yes", "partly", "no")
+val HAS_VALUES = listOf("voice", "notes", "branches", "rating", "description", "tags", "folder")
 private val IS_VALUES = listOf("pinned")
 private val DAY_VALUES = listOf("today", "yesterday", "7d", "30d")
 private val LENGTH_VALUES = listOf("15m", "30m", "1h", "2h")
@@ -114,7 +113,6 @@ fun clauseMatches(
             "voice" -> hasVoice(session)
             "notes" -> noteCountOf(session) > 0
             "branches" -> false // needs the whole list; handled by filterSessions
-            "intention" -> session.intention != null
             "rating" -> session.rating != null
             "description" -> session.description.isNotBlank()
             "tags" -> session.tags.isNotEmpty()
@@ -128,7 +126,6 @@ fun clauseMatches(
         "longer" -> parseLengthMinutes(v)?.let { session.activeSeconds > it * 60 } ?: false
         "shorter" -> parseLengthMinutes(v)?.let { session.activeSeconds < it * 60 } ?: false
         "is" -> v == "pinned" && session.isPinned
-        "outcome" -> session.intentionOutcome?.name?.equals(v, ignoreCase = true) == true
         else -> false
     }
     // a turned-around operator with a value that makes no sense still matches nothing
@@ -142,7 +139,6 @@ private fun operatorValueMakesSense(clause: SearchClause): Boolean = when (claus
     "rating" -> clause.value.toIntOrNull() != null
     "longer", "shorter" -> parseLengthMinutes(clause.value) != null
     "is" -> clause.value in IS_VALUES
-    "outcome" -> clause.value in OUTCOME_VALUES
     else -> false
 }
 
@@ -181,7 +177,6 @@ fun searchSuggestions(query: String, tagNames: List<String>, folderNames: List<S
         "rating" -> RATING_VALUES
         "longer", "shorter" -> LENGTH_VALUES
         "is" -> IS_VALUES
-        "outcome" -> OUTCOME_VALUES
         else -> emptyList()
     }
     return candidates

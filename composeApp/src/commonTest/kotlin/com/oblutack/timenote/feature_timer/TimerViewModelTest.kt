@@ -1950,7 +1950,7 @@ class TimerViewModelTest {
         }
     }
 
-    // --- intention, rating and reflection (F28, F9) ---
+    // --- rating (F9) ---
 
     private suspend fun Env.endAndSave(seconds: Long = 5_000) {
         vm.onAction(TimerAction.Start)
@@ -1959,47 +1959,26 @@ class TimerViewModelTest {
         vm.onAction(TimerAction.SaveSession)
     }
 
-    @Test fun theIntentionAndTheAnswersAreSavedWithTheSession() = runAppTest {
+    @Test fun theRatingIsSavedWithTheSessionAndNotCarriedOver() = runAppTest {
         timerTest {
-            vm.onAction(TimerAction.UpdateIntention("  Finish chapter 3 "))
             vm.onAction(TimerAction.Start)
             advance(5_000)
             vm.onAction(TimerAction.End)
-            vm.onAction(TimerAction.SetReviewOutcome(com.oblutack.timenote.feature_history.domain.IntentionOutcome.PARTLY))
             vm.onAction(TimerAction.SetReviewRating(4))
-            vm.onAction(TimerAction.UpdateReviewReflection(" got distracted "))
             vm.onAction(TimerAction.SaveSession)
-            val saved = sessions.timenotes.value.single()
-            assertEquals("Finish chapter 3", saved.intention)
-            assertEquals(com.oblutack.timenote.feature_history.domain.IntentionOutcome.PARTLY, saved.intentionOutcome)
-            assertEquals(4, saved.rating)
-            assertEquals("got distracted", saved.reflection)
-            assertEquals("", state.intention, "the next session starts without it")
-            assertNull(state.reviewRating)
-            assertEquals("", state.reviewReflection)
+            assertEquals(4, sessions.timenotes.value.single().rating)
+            assertNull(state.reviewRating, "the next session starts without it")
         }
     }
 
-    @Test fun savingWithNothingFilledInStoresNoReview() = runAppTest {
+    @Test fun savingWithoutARatingStoresNone() = runAppTest {
         timerTest {
             endAndSave()
-            val saved = sessions.timenotes.value.single()
-            assertNull(saved.intention); assertNull(saved.intentionOutcome); assertNull(saved.rating); assertNull(saved.reflection)
+            assertNull(sessions.timenotes.value.single().rating)
         }
     }
 
-    @Test fun anAnswerToDidYouIsDroppedWhenThereWasNoIntention() = runAppTest {
-        timerTest {
-            vm.onAction(TimerAction.Start)
-            advance(1_000)
-            vm.onAction(TimerAction.End)
-            vm.onAction(TimerAction.SetReviewOutcome(com.oblutack.timenote.feature_history.domain.IntentionOutcome.YES))
-            vm.onAction(TimerAction.SaveSession)
-            assertNull(sessions.timenotes.value.single().intentionOutcome)
-        }
-    }
-
-    @Test fun pickingTheChosenAnswerOrStarAgainClearsIt() = runAppTest {
+    @Test fun pickingTheChosenStarAgainClearsIt() = runAppTest {
         timerTest {
             vm.onAction(TimerAction.SetReviewRating(3))
             vm.onAction(TimerAction.SetReviewRating(3))
@@ -2007,201 +1986,18 @@ class TimerViewModelTest {
             vm.onAction(TimerAction.SetReviewRating(2))
             vm.onAction(TimerAction.SetReviewRating(5))
             assertEquals(5, state.reviewRating)
-            val yes = com.oblutack.timenote.feature_history.domain.IntentionOutcome.YES
-            vm.onAction(TimerAction.SetReviewOutcome(yes))
-            vm.onAction(TimerAction.SetReviewOutcome(yes))
-            assertNull(state.reviewOutcome)
         }
     }
 
-    @Test fun theIntentionCanBeChangedWhileTheSessionRunsAndSurvivesAKill() = runAppTest {
+    @Test fun discardingTheSessionDropsTheRating() = runAppTest {
         timerTest {
-            vm.onAction(TimerAction.Start)
-            vm.onAction(TimerAction.UpdateIntention("Plan the week"))
-            runCurrent()
-            val backup = settings.activeSessionBackupFlow.first()
-            assertTrue(backup != null && backup.contains("Plan the week"), backup)
-        }
-    }
-
-    @Test fun discardingTheSessionDropsTheIntentionAndTheAnswers() = runAppTest {
-        timerTest {
-            vm.onAction(TimerAction.UpdateIntention("x"))
             vm.onAction(TimerAction.Start)
             advance(1_000)
             vm.onAction(TimerAction.End)
             vm.onAction(TimerAction.SetReviewRating(5))
             vm.onAction(TimerAction.DiscardSession)
-            assertEquals("", state.intention)
             assertNull(state.reviewRating)
             assertTrue(sessions.timenotes.value.isEmpty())
-        }
-    }
-
-    // --- energy (I11) ---
-
-    @Test fun theEnergyPickedBeforeStartingIsSavedWithTheSessionAndNotCarriedOver() = runAppTest {
-        timerTest {
-            vm.onAction(TimerAction.SetEnergy(4))
-            vm.onAction(TimerAction.Start)
-            advance(5_000)
-            assertEquals(4, state.energy, "starting keeps it")
-            endAndSave()
-            assertEquals(4, sessions.timenotes.value.single().energy)
-            assertNull(state.energy, "the next session asks again")
-        }
-    }
-
-    @Test fun pickingTheChosenEnergyAgainClearsItAndAnOutOfRangeLevelIsIgnored() = runAppTest {
-        timerTest {
-            vm.onAction(TimerAction.SetEnergy(2))
-            vm.onAction(TimerAction.SetEnergy(2))
-            assertNull(state.energy)
-            vm.onAction(TimerAction.SetEnergy(9))
-            assertNull(state.energy)
-            endAndSave()
-            assertNull(sessions.timenotes.value.single().energy, "no energy picked: none stored")
-        }
-    }
-
-    @Test fun theEnergySurvivesTheAppBeingKilledAndDiscardingDropsIt() = runAppTest {
-        timerTest {
-            vm.onAction(TimerAction.SetEnergy(5))
-            vm.onAction(TimerAction.Start)
-            runCurrent()
-            val backup = settings.activeSessionBackupFlow.first()
-            assertTrue(backup != null && backup.contains("\"energy\":5"), backup)
-            advance(1_000)
-            vm.onAction(TimerAction.End)
-            vm.onAction(TimerAction.DiscardSession)
-            assertNull(state.energy)
-        }
-    }
-
-    // --- break coach (C13) ---
-
-    @Test fun aBreakAfterShortWorkIsFiveMinutesAndAsksForTheNoteAtItsEnd() = runAppTest {
-        timerTest {
-            vm.onAction(TimerAction.UpdateSessionTitle("Write chapter"))
-            vm.onAction(TimerAction.Start)
-            advance(20 * 60_000L)
-            vm.onAction(TimerAction.Pause)
-            assertEquals(5, state.breakTargetMinutes)
-            assertFalse(state.breakReached)
-            assertEquals(listOf(BlockEndExpect(5 * 60_000L, "Write chapter", 5)), service.scheduledBreakEnds.map { BlockEndExpect(it.delayMillis, it.title, it.minutes) })
-        }
-    }
-
-    @Test fun theBreakGrowsAfterLongerWork() = runAppTest {
-        timerTest {
-            vm.onAction(TimerAction.Start)
-            advance(55 * 60_000L)
-            vm.onAction(TimerAction.Pause)
-            assertEquals(10, state.breakTargetMinutes)
-            vm.onAction(TimerAction.Resume)
-            advance(95 * 60_000L)
-            vm.onAction(TimerAction.Pause)
-            assertEquals(15, state.breakTargetMinutes)
-        }
-    }
-
-    @Test fun theNextBreakIsSizedByTheWorkSinceTheLastOneNotTheWholeSession() = runAppTest {
-        timerTest {
-            vm.onAction(TimerAction.Start)
-            advance(95 * 60_000L)
-            vm.onAction(TimerAction.Pause)
-            assertEquals(15, state.breakTargetMinutes)
-            vm.onAction(TimerAction.Resume)
-            advance(10 * 60_000L)
-            vm.onAction(TimerAction.Pause)
-            assertEquals(5, state.breakTargetMinutes, "only 10 minutes of work since the last break")
-        }
-    }
-
-    @Test fun whenTheBreakIsOverTheScreenBuzzesOnceAndTheNotificationShows() = runAppTest {
-        timerTest {
-            var buzzes = 0
-            val job = scope.backgroundScope.launch { vm.breakEnded.collect { buzzes++ } }
-            vm.onAction(TimerAction.UpdateSessionTitle("Write"))
-            vm.onAction(TimerAction.Start)
-            advance(10 * 60_000L)
-            vm.onAction(TimerAction.Pause)
-            advance(5 * 60_000L - 2_000L)
-            assertEquals(0, buzzes)
-            assertFalse(state.breakReached)
-            advance(3_000L)
-            assertTrue(state.breakReached)
-            assertEquals(1, buzzes)
-            assertEquals(listOf("Write" to 5), service.announcedBreaks)
-            advance(120_000L)
-            assertEquals(1, buzzes, "only once")
-            assertTrue(state.isPaused, "nothing resumes by itself")
-            job.cancel()
-        }
-    }
-
-    @Test fun resumingTakesTheBreakNoteBackAndClearsTheCoach() = runAppTest {
-        timerTest {
-            vm.onAction(TimerAction.Start)
-            advance(10 * 60_000L)
-            vm.onAction(TimerAction.Pause)
-            val cancelsBefore = service.cancelBreakCalls
-            vm.onAction(TimerAction.Resume)
-            assertEquals(cancelsBefore + 1, service.cancelBreakCalls)
-            assertNull(state.breakTargetMinutes)
-            assertNull(state.breakSuggestion)
-            assertFalse(state.breakReached)
-        }
-    }
-
-    @Test fun endingTheSessionOnABreakTakesTheNoteBack() = runAppTest {
-        timerTest {
-            vm.onAction(TimerAction.Start)
-            advance(60_000L)
-            vm.onAction(TimerAction.Pause)
-            val cancelsBefore = service.cancelBreakCalls
-            vm.onAction(TimerAction.End)
-            assertTrue(service.cancelBreakCalls > cancelsBefore)
-        }
-    }
-
-    @Test fun eachBreakGetsTheNextSuggestion() = runAppTest {
-        timerTest {
-            vm.onAction(TimerAction.Start)
-            advance(60_000L)
-            vm.onAction(TimerAction.Pause)
-            val first = state.breakSuggestion
-            assertEquals(com.oblutack.timenote.feature_timer.domain.breakSuggestion(1), first)
-            vm.onAction(TimerAction.Resume)
-            advance(60_000L)
-            vm.onAction(TimerAction.Pause)
-            assertEquals(com.oblutack.timenote.feature_timer.domain.breakSuggestion(2), state.breakSuggestion)
-        }
-    }
-
-    @Test fun suggestionsCanBeTurnedOffAndTheCountdownStays() = runAppTest {
-        timerTest {
-            settings.setBreakSuggestions(false)
-            advance(1)
-            vm.onAction(TimerAction.Start)
-            advance(60_000L)
-            vm.onAction(TimerAction.Pause)
-            assertNull(state.breakSuggestion)
-            assertEquals(5, state.breakTargetMinutes)
-        }
-    }
-
-    @Test fun theCoachCanBeTurnedOffCompletely() = runAppTest {
-        timerTest {
-            settings.setBreakCoach(false)
-            advance(1)
-            vm.onAction(TimerAction.Start)
-            advance(60 * 60_000L)
-            vm.onAction(TimerAction.Pause)
-            assertNull(state.breakTargetMinutes)
-            assertTrue(service.scheduledBreakEnds.isEmpty())
-            advance(20 * 60_000L)
-            assertTrue(service.announcedBreaks.isEmpty())
         }
     }
 

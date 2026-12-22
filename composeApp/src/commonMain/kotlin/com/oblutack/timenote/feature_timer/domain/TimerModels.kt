@@ -62,10 +62,7 @@ data class ActiveSessionBackup(
     val continuesTimenoteId: String? = null,
     /** What the session starts with as its description (the open items of the session it continues). */
     val description: String = "",
-    val intention: String = "",
     /** The focus block chosen for the session, in minutes; null when there is none. */
-    val targetMinutes: Int? = null,
-    /** How energetic the person said they felt at the start (1 to 5), if they said. */
-    val energy: Int? = null
+    val targetMinutes: Int? = null
 )
 

@@ -2,7 +2,7 @@ package com.oblutack.timenote.feature_timer.domain
 
 import com.oblutack.timenote.feature_history.domain.Timenote
 
-/** A quick note taken while no session ran, waiting to be used. Kept on this device only. */
+/** A quick note taken while no session ran, waiting to be used. */
 data class InboxItem(val id: String, val text: String, val createdAt: Long)
 
 const val MAX_INBOX_ITEMS = 200

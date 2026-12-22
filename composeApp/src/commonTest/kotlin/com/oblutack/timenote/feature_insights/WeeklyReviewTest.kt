@@ -16,7 +16,6 @@ import com.oblutack.timenote.testutil.testTag
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -170,8 +169,8 @@ class WeeklyReviewTest {
     }
 
     @Test fun anHourRangeWrapsAtMidnight() {
-        assertEquals("9:00 \u2013 10:00", hourRange(9))
-        assertEquals("23:00 \u2013 0:00", hourRange(23))
+        assertEquals("09:00 \u2013 10:00", hourRange(9))
+        assertEquals("23:00 \u2013 00:00", hourRange(23))
     }
 
     @Test fun starredWaypointsOfTheWeekAreListedAndOnlyNotesCount() {

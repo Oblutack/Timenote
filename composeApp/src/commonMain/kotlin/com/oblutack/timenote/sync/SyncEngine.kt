@@ -41,6 +41,12 @@ sealed class SyncResult {
     /** Something temporary or unexpected. Local data is untouched; a later run continues where this one stopped. */
     data class Failed(val error: RemoteException) : SyncResult()
 
+    /**
+     * Timenote's copy in the cloud was deleted from another phone. Nothing here was touched: the person's data stays, and sync has
+     * to be switched off on this device instead of following that as if every single item had been deleted.
+     */
+    data object CloudRemoved : SyncResult()
+
     /** A sync was already in progress. */
     data object AlreadyRunning : SyncResult()
 
@@ -97,7 +103,9 @@ class SyncEngine(
     /** Identifies the signed-in Google account; null when the platform cannot tell (the guard is then off). */
     private val accountId: suspend () -> String? = { null },
     /** Voice memos; null when audio is not synced. */
-    private val audio: AudioSync? = null
+    private val audio: AudioSync? = null,
+    /** Goals, templates, Inbox, day pages and smart folders; null when they are not synced. */
+    private val personal: PersonalStore? = null
 ) {
     private val writeLock = writeLock
     private val applier = SyncApplier(dao, deviceIdSource, writeLock, now)
@@ -196,6 +204,8 @@ class SyncEngine(
             SyncResult.Done(stats)
         } catch (e: RemoteException) {
             resultFor(e)
+        } catch (e: CloudWiped) {
+            SyncResult.CloudRemoved
         }
 
         // ------------------------------------------------------------------ pull
@@ -292,6 +302,7 @@ class SyncEngine(
                         applier.applyNote(note, mode = ConflictMode.SYNC, baseTextHash = states[kind to id]?.baseTextHash)
                     }
                     SyncKind.FOLDER -> applier.applyFolder(SyncJson.decodeFromString<SyncFolder>(text))
+                    SyncKind.PERSONAL -> (personal ?: return).apply(SyncJson.decodeFromString<SyncPersonal>(text)).outcome
                     else -> applier.applyTag(SyncJson.decodeFromString<SyncTag>(text))
                 }
             } catch (e: kotlinx.serialization.SerializationException) {
@@ -307,10 +318,28 @@ class SyncEngine(
             saveState(kind, id, file, if (sameAsCloud) serializeLocal(kind, id)?.let(::contentHash) else null, remoteTextHash)
         }
 
+        private var wipeChecked = false
+
+        /**
+         * "Delete your data from Google Drive" on another phone removes every file. That must never be read as "the person deleted
+         * each of these". The signs: the personal file is gone (nothing else ever removes it), all tags are gone at once (deleted
+         * tags leave a record first, and only very old records are cleaned up one by one), or nothing this device knows is left.
+         */
+        private suspend fun stopIfTheCloudWasWiped() {
+            if (wipeChecked) return
+            val left = remote.list().map { it.id }.toSet()
+            val known = states.values.filter { it.entityKind != SyncKind.AUDIO && it.remoteFileId != null }
+            fun allGone(items: List<SyncStateEntity>) = items.size > 1 && items.none { it.remoteFileId in left }
+            val personalGone = known.any { it.entityKind == SyncKind.PERSONAL && it.remoteFileId !in left }
+            if (personalGone || allGone(known.filter { it.entityKind == SyncKind.TAG }) || allGone(known)) throw CloudWiped()
+            wipeChecked = true
+        }
+
         private suspend fun handleRemoteRemoval(fileId: String) {
             val state = states.values.find { it.remoteFileId == fileId } ?: return // not ours / already handled
             val key = state.entityKind to state.entityId
             if (state.entityKind == SyncKind.AUDIO) { forget(key); return } // the memo left the cloud; the local file stays
+            stopIfTheCloudWasWiped()
             val currentHash = serializeLocal(state.entityKind, state.entityId)?.let(::contentHash)
             val unchangedSinceSync = currentHash != null && currentHash == state.contentHash
 
@@ -457,10 +486,12 @@ class SyncEngine(
             dao.getAllTimenotesOnce().sortedBy { it.id }.forEach {
                 result[SyncKind.NOTE to it.id] = SyncJson.encodeToString(it.toSync(versions[SyncKind.NOTE to it.id].orEmpty(), device))
             }
+            personal?.snapshot()?.let { result[SyncKind.PERSONAL to SyncKind.PERSONAL_ID] = SyncJson.encodeToString(it) }
             return result
         }
 
         private suspend fun serializeLocal(kind: String, id: String): String? {
+            if (kind == SyncKind.PERSONAL) return personal?.snapshot()?.let { SyncJson.encodeToString(it) }
             val device = deviceIdSource.deviceId()
             val versions = dao.getFieldVersions(kind, id)
             return when (kind) {
@@ -485,3 +516,6 @@ class SyncEngine(
         }
     }
 }
+
+/** Ends a run when the cloud copy turns out to have been wiped (see [SyncResult.CloudRemoved]). */
+private class CloudWiped : Exception()

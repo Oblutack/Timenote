@@ -8,7 +8,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
-/** A note waiting in the Inbox (kept on this device only). */
+/** A note waiting in the Inbox. */
 @Entity(tableName = "inbox_items")
 data class InboxItemEntity(
     @PrimaryKey val id: String,

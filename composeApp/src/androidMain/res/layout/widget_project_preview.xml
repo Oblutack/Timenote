@@ -34,17 +34,7 @@
             android:textColor="@color/widget_text"
             android:textSize="20sp"
             android:textStyle="bold"
-            android:text="40 h of 120 h" />
-
-        <ProgressBar
-            android:id="@+id/proj_progress"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="6dp"
-            android:layout_marginTop="6dp"
-            android:max="100"
-            android:progress="33"
-            android:progressDrawable="@drawable/widget_progress" />
+            android:text="40 h 15 min" />
 
         <TextView
             android:id="@+id/proj_detail"
@@ -55,7 +45,7 @@
             android:maxLines="2"
             android:textColor="@color/widget_text_muted"
             android:textSize="12sp"
-            android:text="33% · due in 5 days" />
+            android:text="6 h 20 min this week" />
     </LinearLayout>
 
     <TextView

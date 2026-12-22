@@ -1,5 +1,12 @@
 package com.oblutack.timenote.data.repository
 
+import com.oblutack.timenote.core.DEFAULT_STREAK_MINUTES
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonArray
 import com.oblutack.timenote.feature_history.domain.HistoryDensity
 import com.oblutack.timenote.ui.theme.ThemeMode
 import com.oblutack.timenote.feature_welcome.TipIds
@@ -32,8 +39,6 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     private val ENABLE_BACKGROUND_BLUR = booleanPreferencesKey("enable_background_blur")
     private val ENABLE_HAPTICS = booleanPreferencesKey("enable_haptics")
     private val SESSION_ON_LOCK_SCREEN = booleanPreferencesKey("session_on_lock_screen")
-    private val BREAK_COACH = booleanPreferencesKey("break_coach")
-    private val ASK_ENERGY = booleanPreferencesKey("ask_energy")
     private val APP_LOCK = booleanPreferencesKey("app_lock")
     private val HIDDEN_ITEMS = stringSetPreferencesKey("hidden_items")
     private val SAVED_SEARCHES = stringPreferencesKey("saved_searches")
@@ -51,7 +56,6 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     private val LAST_REMINDER_DAY = longPreferencesKey("last_reminder_day")
     private val STREAK_MIN_MINUTES = intPreferencesKey("streak_min_minutes")
     private val STREAK_REST_DAYS = stringSetPreferencesKey("streak_rest_days")
-    private val BREAK_SUGGESTIONS = booleanPreferencesKey("break_suggestions")
     private val SILENCE_DURING_SESSIONS = booleanPreferencesKey("silence_during_sessions")
     private val DND_SET_BY_SESSION = booleanPreferencesKey("dnd_set_by_session")
     private val CUSTOM_COLORS_JSON = stringPreferencesKey("custom_colors_json")
@@ -307,18 +311,6 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
         dataStore.edit { it[ENABLE_HAPTICS] = enabled }
     }
 
-    /** Break coach: a countdown on a break, a buzz and a notification when it is over (on by default). */
-    val breakCoachFlow: Flow<Boolean>
-        get() = dataStore.data.catch { emit(emptyPreferences()) }.map { it[BREAK_COACH] ?: true }
-
-    /** Ask how energetic the person feels before a session starts (off by default). */
-    val askEnergyFlow: Flow<Boolean>
-        get() = dataStore.data.catch { emit(emptyPreferences()) }.map { it[ASK_ENERGY] ?: false }
-
-    /** One short suggestion on the break screen (on by default; only matters while the break coach is on). */
-    val breakSuggestionsFlow: Flow<Boolean>
-        get() = dataStore.data.catch { emit(emptyPreferences()) }.map { it[BREAK_SUGGESTIONS] ?: true }
-
     /** App lock: the app asks for the phone's fingerprint, face or screen lock to open (off by default). */
     val appLockFlow: Flow<Boolean>
         get() = dataStore.data.catch { emit(emptyPreferences()) }.map { it[APP_LOCK] ?: false }
@@ -327,7 +319,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     val streakRulesFlow: Flow<StreakRules>
         get() = dataStore.data.catch { emit(emptyPreferences()) }.map { prefs ->
             StreakRules(
-                minMinutes = prefs[STREAK_MIN_MINUTES] ?: 0,
+                minMinutes = prefs[STREAK_MIN_MINUTES] ?: DEFAULT_STREAK_MINUTES,
                 restDays = restDaysFromNumbers(prefs[STREAK_REST_DAYS].orEmpty().mapNotNull { it.toIntOrNull() })
             )
         }
@@ -400,7 +392,44 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
 
     suspend fun setLastReminderDay(day: Long) { dataStore.edit { it[LAST_REMINDER_DAY] = day } }
 
-    /** Searches kept under a name ("smart folders"). They live on this phone only: not in sync and not in backups. */
+    // --- SETTINGS IN THE BACKUP FILE ---
+
+    /**
+     * What a backup carries: the looks, the streak rules, what is hidden, the times. Left out is what belongs to this phone or needs its
+     * permission (reminder switches, Do Not Disturb, app lock) and all bookkeeping.
+     */
+    private val backupSwitches = listOf(
+        USE_MONOCHROME_NODES, ENABLE_BACKGROUND_BLUR, ENABLE_HAPTICS, SESSION_ON_LOCK_SCREEN, QUIET_ON, VOICE_WIFI_ONLY, DYNAMIC_COLORS
+    )
+    private val backupNumbers = listOf(
+        REMINDER_STREAK_MINUTE, REMINDER_WEEKLY_MINUTE, REMINDER_SHUTDOWN_MINUTE, REMINDER_NEXT_UP_MINUTE, QUIET_START, QUIET_END, STREAK_MIN_MINUTES
+    )
+    private val backupTexts = listOf(CUSTOM_COLORS_JSON, THEME_MODE, HISTORY_DENSITY, GRAPH_VIEW)
+    private val backupLists = listOf(HIDDEN_ITEMS, STREAK_REST_DAYS)
+
+    /** The chosen settings as plain JSON; a setting that was never touched is not in it. */
+    suspend fun exportSettings(): JsonObject {
+        val prefs = dataStore.data.catch { emit(emptyPreferences()) }.first()
+        return buildJsonObject {
+            backupSwitches.forEach { key -> prefs[key]?.let { put(key.name, JsonPrimitive(it)) } }
+            backupNumbers.forEach { key -> prefs[key]?.let { put(key.name, JsonPrimitive(it)) } }
+            backupTexts.forEach { key -> prefs[key]?.let { put(key.name, JsonPrimitive(it)) } }
+            backupLists.forEach { key -> prefs[key]?.let { list -> put(key.name, JsonArray(list.sorted().map { JsonPrimitive(it) })) } }
+        }
+    }
+
+    /** Puts the settings of a backup in place. What is unknown or of the wrong kind is left out. */
+    suspend fun importSettings(saved: JsonObject) {
+        dataStore.edit { prefs ->
+            fun one(name: String) = saved[name] as? JsonPrimitive
+            backupSwitches.forEach { key -> one(key.name)?.booleanOrNull?.let { prefs[key] = it } }
+            backupNumbers.forEach { key -> one(key.name)?.intOrNull?.let { prefs[key] = it } }
+            backupTexts.forEach { key -> one(key.name)?.takeIf { it.isString }?.let { prefs[key] = it.content } }
+            backupLists.forEach { key -> (saved[key.name] as? JsonArray)?.let { list -> prefs[key] = list.mapNotNull { (it as? JsonPrimitive)?.content }.toSet() } }
+        }
+    }
+
+    /** Searches kept under a name ("smart folders"); saved and deleted through SavedSearchRepository. */
     val savedSearchesFlow: Flow<List<SavedSearch>>
         get() = dataStore.data.catch { emit(emptyPreferences()) }.map { decodeSavedSearches(it[SAVED_SEARCHES]) }
 
@@ -414,17 +443,21 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
         }
     }
 
+    /** For backups and sync: adds or replaces, whatever the number (nothing that was saved is dropped). */
+    suspend fun putSearch(search: SavedSearch) {
+        dataStore.edit { prefs ->
+            val current = decodeSavedSearches(prefs[SAVED_SEARCHES])
+            prefs[SAVED_SEARCHES] = encodeSavedSearches(
+                if (current.any { it.id == search.id }) current.map { if (it.id == search.id) search else it } else current + search
+            )
+        }
+    }
+
     suspend fun deleteSearch(id: String) {
         dataStore.edit { prefs -> prefs[SAVED_SEARCHES] = encodeSavedSearches(decodeSavedSearches(prefs[SAVED_SEARCHES]).filter { it.id != id }) }
     }
 
     suspend fun setAppLock(enabled: Boolean) { dataStore.edit { it[APP_LOCK] = enabled } }
-
-    suspend fun setBreakCoach(enabled: Boolean) { dataStore.edit { it[BREAK_COACH] = enabled } }
-
-    suspend fun setAskEnergy(enabled: Boolean) { dataStore.edit { it[ASK_ENERGY] = enabled } }
-
-    suspend fun setBreakSuggestions(enabled: Boolean) { dataStore.edit { it[BREAK_SUGGESTIONS] = enabled } }
 
     suspend fun setShowSessionOnLockScreen(enabled: Boolean) {
         dataStore.edit { it[SESSION_ON_LOCK_SCREEN] = enabled }

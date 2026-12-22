@@ -2,9 +2,6 @@ package com.oblutack.timenote
 
 import com.oblutack.timenote.core.sharedNoteText
 import com.oblutack.timenote.core.TextSharer
-import com.oblutack.timenote.core.ScreenController
-import com.oblutack.timenote.core.LocalScreenController
-import android.content.pm.ActivityInfo
 import android.view.WindowManager
 import com.oblutack.timenote.core.LocalTextSharer
 import android.Manifest
@@ -62,23 +59,6 @@ class MainActivity : FragmentActivity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
-    }
-
-    /** Desk mode: the screen stays awake, turns to landscape and is dimmed; closing it puts everything back. */
-    private val screenController = object : ScreenController {
-        override fun setDeskMode(on: Boolean) {
-            val attributes = window.attributes
-            if (on) {
-                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                attributes.screenBrightness = DESK_MODE_BRIGHTNESS
-            } else {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                attributes.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-            }
-            window.attributes = attributes
         }
     }
 
@@ -195,6 +175,8 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // the person may have changed it in the phone's settings meanwhile
+        com.oblutack.timenote.core.ClockStyle.is24Hour = android.text.format.DateFormat.is24HourFormat(this)
         if (unlocked && relockDue(leftAtMillis, System.currentTimeMillis())) unlocked = false
         if (!unlocked) unlockPromptKey++
 
@@ -241,7 +223,7 @@ class MainActivity : FragmentActivity() {
             sharedText = sharedTextOf(intent)
         }
         setContent {
-            CompositionLocalProvider(LocalPermissionAsker provides permissionAsker, LocalTextSharer provides textSharer, com.oblutack.timenote.feature_history.presentation.LocalCardSharer provides cardSharer, com.oblutack.timenote.core.LocalFileSaver provides fileSaver, com.oblutack.timenote.core.LocalFileOpener provides fileOpener, LocalScreenController provides screenController, LocalAppLocker provides appLocker) {
+            CompositionLocalProvider(LocalPermissionAsker provides permissionAsker, LocalTextSharer provides textSharer, com.oblutack.timenote.feature_history.presentation.LocalCardSharer provides cardSharer, com.oblutack.timenote.core.LocalFileSaver provides fileSaver, com.oblutack.timenote.core.LocalFileOpener provides fileOpener, LocalAppLocker provides appLocker) {
                 val enabled = lockEnabled
                 if (enabled == null) {
                     // the lock setting is being read: nothing of the app is shown yet
@@ -279,7 +261,5 @@ class MainActivity : FragmentActivity() {
         const val STATE_UNLOCKED = "unlocked"
         const val STATE_LEFT_AT = "left_at"
 
-        /** The screen brightness in Desk mode, 0 (darkest) to 1. */
-        const val DESK_MODE_BRIGHTNESS = 0.2f
     }
 }

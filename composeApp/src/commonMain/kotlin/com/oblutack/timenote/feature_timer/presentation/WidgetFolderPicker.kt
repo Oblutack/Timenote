@@ -91,7 +91,7 @@ fun WidgetFolderPickerCard(folders: List<ProjectFolder>, onPick: (ProjectFolder)
     WidgetCardFrame(onCancel) {
         Text("Which folder?", color = TextPrimary, fontSize = TnType.Title, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(4.dp))
-        Text("The widget shows this folder's time, budget and deadline.", color = TextSecondary, fontSize = TnType.Caption)
+        Text("The widget shows this folder's time in total and this week.", color = TextSecondary, fontSize = TnType.Caption)
         Spacer(modifier = Modifier.height(14.dp))
         Column(
             modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),

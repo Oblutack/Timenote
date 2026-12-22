@@ -8,13 +8,11 @@ import com.oblutack.timenote.core.ShownItem
 import com.oblutack.timenote.core.shown
 
 import androidx.compose.material.icons.filled.PanTool
-import androidx.compose.material.icons.filled.Fullscreen
 import com.oblutack.timenote.ui.haptics.rememberHaptics
 import com.oblutack.timenote.ui.haptics.Beat
 import com.oblutack.timenote.feature_timer.domain.canEditWhileRunning
 import com.oblutack.timenote.feature_timer.domain.blockFraction
 import com.oblutack.timenote.feature_timer.domain.blockLabel
-import com.oblutack.timenote.feature_timer.domain.breakCoachLine
 import com.oblutack.timenote.feature_timer.domain.canDeleteWhileRunning
 import com.oblutack.timenote.ui.theme.TnShape
 import com.oblutack.timenote.ui.theme.TnTheme
@@ -27,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Close
@@ -53,7 +50,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import kotlinx.coroutines.launch
-import kotlinx.datetime.toLocalDateTime
 import com.oblutack.timenote.getCurrentTimeMillis
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -66,8 +62,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -101,12 +95,6 @@ fun TimerScreen(
     @OptIn(ExperimentalLayoutApi::class)
     val keyboardUp = androidx.compose.foundation.layout.WindowInsets.isImeVisible
     val typingANote = composerFocused && keyboardUp && state.isRunning
-    // Desk mode: the clock alone on a dimmed screen. Remembered across the turn to landscape (the activity is recreated).
-    var deskMode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    if (deskMode && !state.isRunning && !state.isPaused) deskMode = false
-    val screenController = com.oblutack.timenote.core.LocalScreenController.current
-    androidx.compose.runtime.LaunchedEffect(deskMode) { screenController.setDeskMode(deskMode) }
-
     // 2. Check if ANY popup is open
     val isPopupOpen = showSessionSheet || state.isAddNoteDialogOpen || state.summary != null || state.isCreateTagDialogOpen || state.isManageTagsSheetOpen
 
@@ -313,14 +301,6 @@ fun TimerScreen(
             }
         } else {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                if (state.isRunning || state.isPaused) {
-                    androidx.compose.material3.IconButton(
-                        onClick = { deskMode = true },
-                        modifier = Modifier.align(Alignment.TopEnd)
-                    ) {
-                        Icon(Icons.Default.Fullscreen, contentDescription = "Desk mode: show only the clock", tint = TextSecondary)
-                    }
-                }
                 // The "Branched from" banner above takes room too, so the ring is smaller then and the timeline keeps a place
                 val fullRing = minOf(maxWidth, 260.dp, windowHeight * (if (state.parentSessionTitle != null || (state.continuesTitle != null && isIdle)) 0.17f else 0.21f))
                 // While a session runs the ring is smaller, so the timeline below has room to show several entries
@@ -332,23 +312,6 @@ fun TimerScreen(
                 TimerRing(progress = ringProgress, color = ringColor, breathing = state.isRunning && !state.isPaused, size = ringSize) {
                     clockColumn(Modifier.width(ringSize * (if (state.isRunning) 0.78f else 0.70f)))
                 }
-            }
-        }
-
-        // Break coach: the countdown of the break, a line of advice, and the question when it is over
-        val breakTarget = state.breakTargetMinutes
-        if (state.isPaused && breakTarget != null) {
-            Text(
-                text = breakCoachLine(breakTarget, state.pauseSeconds).uppercase(),
-                color = if (state.breakReached) TnTheme.colors.success else TnTheme.colors.pause,
-                fontFamily = TnTheme.mono,
-                fontSize = TnType.Caption,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.sp,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-            state.breakSuggestion?.let { advice ->
-                Text(advice, color = TextSecondary, fontSize = TnType.Caption, modifier = Modifier.padding(top = 2.dp))
             }
         }
 
@@ -382,13 +345,6 @@ fun TimerScreen(
             SessionControls(state = state, onAction = viewModel::onAction, focusManager = focusManager)
         } else if (!typingANote) {
             SessionSummaryRow(state = state, onClick = { showSessionSheet = true })
-        }
-
-        // Idle, if asked for in Settings: how energetic the person feels, one optional tap before Start
-        val askEnergy by settingsRepository.askEnergyFlow.collectAsState(initial = false)
-        if (isIdle && askEnergy && !typingANote) {
-            Spacer(modifier = Modifier.height(12.dp))
-            com.oblutack.timenote.ui.components.EnergyPicker(level = state.energy, onPick = { viewModel.onAction(TimerAction.SetEnergy(it)) })
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -824,11 +780,6 @@ fun TimerScreen(
         }
     }
 
-    // The break is over (break coach): the same distinct buzz
-    LaunchedEffect(Unit) {
-        viewModel.breakEnded.collect { haptics.play(Beat.BlockEnd) }
-    }
-
     // A focus block is full: one distinct buzz (the notification chimes by itself)
     LaunchedEffect(Unit) {
         viewModel.blockEnded.collect { haptics.play(Beat.BlockEnd) }
@@ -860,18 +811,6 @@ fun TimerScreen(
         SessionDetailsSheet(state = state, onAction = viewModel::onAction, onDismiss = { showSessionSheet = false })
     }
 
-    if (deskMode) {
-        DeskMode(
-            state = state,
-            onPauseResume = {
-                haptics.play(if (state.isPaused) Beat.Tick else Beat.Pause)
-                viewModel.onAction(if (state.isPaused) TimerAction.Resume else TimerAction.Pause)
-            },
-            // typing needs the whole screen: in landscape the keyboard would cover the note, so the note opens in portrait
-            onAddNote = { deskMode = false; viewModel.onAction(TimerAction.OpenAddNoteDialog) },
-            onClose = { deskMode = false }
-        )
-    }
 
     if (state.isAddNoteDialogOpen) {
         AddNoteSheet(state = state, customColors = customColors, onAction = viewModel::onAction)
@@ -908,28 +847,6 @@ private fun SessionControls(state: TimerState, onAction: (TimerAction) -> Unit, 
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }), // Done closes the keyboard
-            modifier = Modifier.fillMaxWidth(),
-            shape = TnShape.Medium,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = SurfaceDark,
-                unfocusedContainerColor = SurfaceDark,
-                focusedBorderColor = Color.Transparent,
-                unfocusedBorderColor = Color.Transparent,
-                focusedTextColor = TextPrimary,
-                unfocusedTextColor = TextPrimary
-            )
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // What the session is for: optional, asked again on the summary ("Did you?")
-        OutlinedTextField(
-            value = state.intention,
-            onValueChange = { onAction(TimerAction.UpdateIntention(it)) },
-            placeholder = { Text("Intention (optional)", color = TextSecondary) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
             modifier = Modifier.fillMaxWidth(),
             shape = TnShape.Medium,
             colors = OutlinedTextFieldDefaults.colors(

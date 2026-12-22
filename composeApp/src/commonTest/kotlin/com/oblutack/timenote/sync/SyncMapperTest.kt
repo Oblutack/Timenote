@@ -175,43 +175,17 @@ class SyncMapperTest {
         assertNull(back.fields.continuesId.value)
     }
 
-    @Test fun theReviewOfASessionTravelsThroughTheSyncFile() {
-        val note = fullNote().copy(
-            intention = "Finish ch 3", intentionOutcome = com.oblutack.timenote.feature_history.domain.IntentionOutcome.PARTLY,
-            rating = 4, reflection = "Slow start"
-        )
-        val sync = stamped(note).toSync(emptyList(), "dev")
-        assertEquals("Finish ch 3", sync.fields.intention.value)
-        assertEquals("PARTLY", sync.fields.intentionOutcome.value)
+    @Test fun theRatingOfASessionTravelsThroughTheSyncFile() {
+        val sync = stamped(fullNote().copy(rating = 4)).toSync(emptyList(), "dev")
         assertEquals(4, sync.fields.rating.value)
-        val back = sync.toEntity(lookup).first.toDomain()
-        assertEquals(note.intention, back.intention)
-        assertEquals(note.intentionOutcome, back.intentionOutcome)
-        assertEquals(4, back.rating)
-        assertEquals("Slow start", back.reflection)
+        assertEquals(4, sync.toEntity(lookup).first.toDomain().rating)
     }
 
-    @Test fun theEnergyOfASessionTravelsThroughTheSyncFileAndIsAbsentWhenUnset() {
-        val note = fullNote().copy(energy = 2)
-        val sync = stamped(note).toSync(emptyList(), "dev")
-        assertEquals(2, sync.fields.energy.value)
-        assertEquals(2, sync.toEntity(lookup).first.toDomain().energy)
-        val stampedUnset = stamped(fullNote()).toSync(emptyList(), "dev")
-        val unset = stampedUnset.copy(fields = stampedUnset.fields.copy(energy = com.oblutack.timenote.sync.SyncField(null, 0L, "")))
-        val text = com.oblutack.timenote.sync.SyncJson.encodeToString(unset)
-        assertTrue("energy" !in text, "a file written before energy existed has no energy in it, and reads as unset")
-        assertNull(com.oblutack.timenote.sync.SyncJson.decodeFromString<com.oblutack.timenote.sync.SyncNote>(text).fields.energy.value)
-    }
-
-    @Test fun aSyncFileWithoutAReviewIsUnchangedAndStillReads() {
+    @Test fun aSyncFileWithoutARatingIsUnchangedAndStillReads() {
         val sync = stamped(fullNote()).toSync(emptyList(), "dev")
-        val unset = sync.fields.copy(
-            intention = com.oblutack.timenote.sync.SyncField(null, 0L, ""), intentionOutcome = com.oblutack.timenote.sync.SyncField(null, 0L, ""),
-            rating = com.oblutack.timenote.sync.SyncField(null, 0L, ""), reflection = com.oblutack.timenote.sync.SyncField(null, 0L, "")
-        )
-        val text = com.oblutack.timenote.sync.SyncJson.encodeToString(sync.copy(fields = unset))
-        assertTrue("intention" !in text && "rating" !in text && "reflection" !in text, "unset review fields add nothing to the file")
-        assertNull(com.oblutack.timenote.sync.SyncJson.decodeFromString<com.oblutack.timenote.sync.SyncNote>(text).fields.rating.value)
+        val text = SyncJson.encodeToString(sync.copy(fields = sync.fields.copy(rating = SyncField(null, 0L, ""))))
+        assertTrue("rating" !in text, "an unset rating adds nothing to the file")
+        assertNull(SyncJson.decodeFromString<SyncNote>(text).fields.rating.value)
     }
 
     @Test fun foldersRoundTripIncludingTrashAndPin() {
@@ -261,25 +235,20 @@ class SyncMapperTest {
         assertFalse(text.contains("highlights"), "older files and older apps are unaffected")
     }
 
-    @Test fun aProjectFolderKeepsItsBudgetDeadlineAndArchiveThroughSync() {
-        val folder = FolderEntity("f1", "Thesis", null, Color(0xFF4CAF50).value.toLong(), 1_000, false, false, null, 5_000,
-            budgetHours = 120, deadlineDay = 20_500, isArchived = true)
+    @Test fun anArchivedFolderStaysArchivedThroughSync() {
+        val folder = FolderEntity("f1", "Thesis", null, Color(0xFF4CAF50).value.toLong(), 1_000, false, false, null, 5_000, isArchived = true)
         val sync = folder.toSync(emptyList(), "dev")
-        assertEquals(120, sync.fields.budgetHours.value)
-        assertEquals(20_500, sync.fields.deadline.value)
         assertTrue(sync.fields.archived.value)
         val (back, versions) = sync.toEntity()
         assertEquals(folder, back)
-        assertTrue(versions.any { it.field == FieldNames.BUDGET_HOURS } && versions.any { it.field == FieldNames.ARCHIVED })
+        assertTrue(versions.any { it.field == FieldNames.ARCHIVED })
     }
 
-    @Test fun aFolderWithoutProjectSettingsLooksLikeBeforeInTheFile() {
+    @Test fun aFolderThatWasNeverArchivedLooksLikeBeforeInTheFile() {
         val plain = FolderEntity("f", "n", null, Color(0xFF4CAF50).value.toLong(), 1, false, false, null, 1).toSync(emptyList(), "d")
-        val unsetAsOlderApps = plain.copy(fields = plain.fields.copy(
-            budgetHours = SyncField(null, 0L, ""), deadline = SyncField(null, 0L, ""), archived = SyncField(false, 0L, "")
-        ))
+        val unsetAsOlderApps = plain.copy(fields = plain.fields.copy(archived = SyncField(false, 0L, "")))
         val text = SyncJson.encodeToString(SyncFolder.serializer(), unsetAsOlderApps)
-        assertFalse(text.contains("budgetHours") || text.contains("deadline") || text.contains("archived"), text)
+        assertFalse(text.contains("archived"), text)
         assertEquals(unsetAsOlderApps, SyncJson.decodeFromString(SyncFolder.serializer(), text), "and such a file reads back as unset")
     }
 }

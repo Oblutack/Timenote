@@ -34,7 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.oblutack.timenote.core.humanDuration
 import com.oblutack.timenote.feature_history.domain.Timenote
-import com.oblutack.timenote.feature_history.domain.clockText
+import com.oblutack.timenote.core.clockText
 import com.oblutack.timenote.feature_history.domain.dayNumberLabel
 import com.oblutack.timenote.feature_history.domain.retimeSession
 import com.oblutack.timenote.feature_history.domain.sessionStartMillis
@@ -42,7 +42,6 @@ import com.oblutack.timenote.feature_history.domain.shiftMillis
 import com.oblutack.timenote.feature_history.domain.splitOffsetFor
 import com.oblutack.timenote.feature_history.domain.splitSession
 import com.oblutack.timenote.feature_timer.domain.EventType
-import com.oblutack.timenote.ui.theme.DefaultAccentColor
 import com.oblutack.timenote.ui.theme.SurfaceDark
 import com.oblutack.timenote.ui.theme.TextPrimary
 import com.oblutack.timenote.ui.theme.TextSecondary

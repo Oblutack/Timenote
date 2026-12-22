@@ -14,8 +14,6 @@ data class FolderEntity(
     val isDeleted: Boolean,
     val deletedAt: Long? = null,
     val updatedAt: Long = 0L,
-    /** Project settings: time budget in hours, deadline as a day number (epoch days), archived. */
-    val budgetHours: Int? = null,
-    val deadlineDay: Int? = null,
+    /** Left out of the folder pickers. */
     val isArchived: Boolean = false
 )

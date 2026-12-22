@@ -1,5 +1,6 @@
 package com.oblutack.timenote.feature_insights.presentation
 
+import com.oblutack.timenote.core.clockText
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.core.dayDescription
@@ -59,7 +60,6 @@ import com.oblutack.timenote.feature_insights.domain.dayColorParts
 import com.oblutack.timenote.feature_insights.domain.dayFolderColorParts
 import com.oblutack.timenote.feature_insights.domain.dayPaint
 import com.oblutack.timenote.feature_insights.domain.dayTotals
-import com.oblutack.timenote.feature_insights.domain.intensityLevel
 import com.oblutack.timenote.feature_insights.domain.intensityLimits
 import com.oblutack.timenote.feature_insights.domain.matching
 import com.oblutack.timenote.feature_insights.domain.monthGrid
@@ -69,7 +69,6 @@ import com.oblutack.timenote.feature_insights.domain.sessionsOnDay
 import com.oblutack.timenote.feature_insights.domain.shiftMonth
 import com.oblutack.timenote.feature_insights.domain.shortHours
 import com.oblutack.timenote.feature_insights.domain.weekColumns
-import com.oblutack.timenote.feature_insights.domain.weekStartOf
 import com.oblutack.timenote.feature_insights.domain.sessionDay
 import com.oblutack.timenote.ui.theme.DefaultAccentColor
 import com.oblutack.timenote.ui.theme.SurfaceDark
@@ -82,7 +81,6 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
 
@@ -452,7 +450,7 @@ private fun DayDetails(sessions: List<Timenote>, day: LocalDate?, zone: TimeZone
                 Column(modifier = Modifier.weight(1f)) {
                     Text(s.title.ifBlank { "Untitled session" }, color = TextPrimary, fontSize = TnType.Body, maxLines = 1)
                     Text(
-                        "until ${saved.hour.toString().padStart(2, '0')}:${saved.minute.toString().padStart(2, '0')}",
+                        "until ${clockText(saved.hour * 60 + saved.minute)}",
                         color = TextSecondary, fontSize = TnType.Caption
                     )
                 }

@@ -10,19 +10,19 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** The person's session templates. They stay on this device (they are not part of the Drive sync). */
-class TemplateRepository(private val dao: TemplateDao) {
+/** The person's session templates. They are part of the backup file and of the Drive sync. */
+class TemplateRepository(private val dao: TemplateDao, private val edits: PersonalEdits = PersonalEdits.Plain) {
     val templates: Flow<List<SessionTemplate>> = dao.observeTemplates().map { list -> list.map { it.toTemplate() } }
 
     /** Saves a new template or changes one with the same id. A new one is refused (false) when [MAX_TEMPLATES] exist. */
     suspend fun save(template: SessionTemplate): Boolean {
         val existing = dao.observeTemplates().first()
         if (existing.none { it.id == template.id } && existing.size >= MAX_TEMPLATES) return false
-        dao.upsert(template.toEntity())
+        edits.edit(PersonalKeys.TEMPLATE + template.id) { dao.upsert(template.toEntity()) }
         return true
     }
 
-    suspend fun delete(id: String) = dao.delete(id)
+    suspend fun delete(id: String) = edits.edit(PersonalKeys.TEMPLATE + id, removed = true) { dao.delete(id) }
 }
 
 internal fun TemplateEntity.toTemplate() = SessionTemplate(

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -35,7 +34,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.oblutack.timenote.ui.theme.DefaultAccentColor
 import com.oblutack.timenote.ui.theme.SurfaceDark
 import com.oblutack.timenote.ui.theme.TextPrimary
@@ -78,7 +76,7 @@ fun SyncSettingsSection(viewModel: SyncSettingsViewModel, session: DriveSession)
         if (!state.enabled) {
             Text("Keep your timenotes on all your devices", color = TextPrimary, fontSize = TnType.BodyLarge)
             Text(
-                "Your timenotes and voice memos are copied to your own Google Drive, in a hidden folder that only Timenote can " +
+                "Your timenotes, voice memos, goals, templates and day pages are copied to your own Google Drive, in a hidden folder that only Timenote can " +
                     "open. If you lose your phone, sign in on a new one and everything comes back. Timenote has no server and cannot see your data.",
                 color = TextSecondary, fontSize = TnType.Caption
             )
@@ -170,8 +168,8 @@ fun SyncSettingsSection(viewModel: SyncSettingsViewModel, session: DriveSession)
             title = { Text("Delete your data from Google Drive?", color = TextPrimary) },
             text = {
                 Text(
-                    "This removes every timenote, tag, folder and voice memo that Timenote saved in your Google Drive and turns sync off. " +
-                        "Everything on this phone stays. Other phones that sync with it will keep their own copy.",
+                    "This removes everything Timenote saved in your Google Drive (timenotes, folders, tags, voice memos, goals, templates, day pages) and turns sync off. " +
+                        "Everything on this phone stays. Other phones that sync with it keep their own copy and stop syncing.",
                     color = TextSecondary
                 )
             },

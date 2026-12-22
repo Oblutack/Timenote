@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.Color
 import com.oblutack.timenote.core.ColorSerializer
 import com.oblutack.timenote.feature_timer.domain.TimelineEvent
 import kotlinx.serialization.Serializable
-import kotlinx.datetime.LocalDate
 
 @Serializable
 data class ProjectFolder(
@@ -17,10 +16,7 @@ data class ProjectFolder(
     val isPinned: Boolean = false,
     val isDeleted: Boolean = false,
     val deletedAt: Long? = null,
-    /** Project settings (I4): all optional. */
-    val budgetHours: Int? = null,
-    /** The deadline as a day number (days since 1970-01-01). */
-    val deadlineDay: Int? = null,
+    /** Left out of the folder pickers. */
     val isArchived: Boolean = false
 )
 
@@ -68,13 +64,8 @@ data class Timenote(
     val deletedAt: Long? = null,
     /** The earlier session this one continues, if any. */
     val continuesId: String? = null,
-    /** What the session set out to do, whether it did, how it went (1 to 5) and one line about it. */
-    val intention: String? = null,
-    val intentionOutcome: IntentionOutcome? = null,
-    val rating: Int? = null,
-    val reflection: String? = null,
-    /** How energetic the person felt when the session began (1 to 5), if they said. */
-    val energy: Int? = null
+    /** How it went (1 to 5), if the person said. */
+    val rating: Int? = null
 )
 
 val mockFolders = listOf(

@@ -8,7 +8,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
-/** The page of one day (kept on this device only). */
+/** The page of one day. */
 @Entity(tableName = "day_pages")
 data class DayPageEntity(
     /** Days since 1970-01-01 */
@@ -26,6 +26,9 @@ interface DayPageDao {
 
     @Query("SELECT * FROM day_pages WHERE day = :day")
     suspend fun get(day: Int): DayPageEntity?
+
+    @Query("SELECT * FROM day_pages")
+    suspend fun getAll(): List<DayPageEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(page: DayPageEntity)

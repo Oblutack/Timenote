@@ -27,11 +27,6 @@ data class TimenoteEntity(
     val updatedAt: Long = 0L,
     /** The session this one continues ("Continue" on the timer or on a session's details), or null. */
     val continuesTimenoteId: String? = null,
-    /** "What do I want to get done?", whether it was (YES, PARTLY, NO), the 1 to 5 rating and one line of reflection. All optional. */
-    val intention: String? = null,
-    val intentionOutcome: String? = null,
-    val rating: Int? = null,
-    val reflection: String? = null,
-    /** How energetic the person felt at the start, 1 to 5. Optional. */
-    val energy: Int? = null
+    /** How the session went, 1 to 5. Optional. */
+    val rating: Int? = null
 )

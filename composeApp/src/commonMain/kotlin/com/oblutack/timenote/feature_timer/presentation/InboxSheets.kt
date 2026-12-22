@@ -40,7 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.oblutack.timenote.feature_history.domain.Timenote
-import com.oblutack.timenote.feature_history.domain.clockText
+import com.oblutack.timenote.core.clockText
 import com.oblutack.timenote.feature_history.domain.dayNumberLabel
 import com.oblutack.timenote.feature_timer.domain.InboxItem
 import com.oblutack.timenote.feature_timer.domain.MAX_INBOX_TEXT
@@ -113,7 +113,7 @@ fun InboxSheet(
         Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 32.dp).verticalScroll(rememberScrollState())) {
             Text("Inbox", color = TextPrimary, fontSize = TnType.Title, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(4.dp))
-            Text("Notes you took while no session ran. Kept on this phone.", color = TextSecondary, fontSize = TnType.Caption)
+            Text("Notes you took while no session ran.", color = TextSecondary, fontSize = TnType.Caption)
             Spacer(modifier = Modifier.height(16.dp))
             if (items.isEmpty()) {
                 Text("Nothing waiting.", color = TextSecondary, fontSize = TnType.Body)

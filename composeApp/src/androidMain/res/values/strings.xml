@@ -9,5 +9,5 @@
     <string name="widget_week_description">The last eight weeks as a heatmap, this week\'s total and your best day</string>
     <string name="widget_templates_bar_description">Up to four of your templates, one tap starts a session from it</string>
     <string name="widget_templates_description">Up to six of your templates, one tap starts a session from it</string>
-    <string name="widget_project_description">One folder\'s time against its budget and deadline, with a Start button</string>
+    <string name="widget_project_description">One folder\'s time, in total and this week, with a Start button</string>
 </resources>

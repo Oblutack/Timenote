@@ -9,6 +9,9 @@ object SyncPaths {
     const val TAGS_DIR = "tags/"
     const val AUDIO_DIR = "audio/"
 
+    /** Goals, templates, Inbox, day pages and smart folders. Apps older than 2.0 do not know the name and leave the file alone. */
+    const val PERSONAL_FILE = "personal/${SyncKind.PERSONAL_ID}.json"
+
     /** "audio/<fileName>" */
     fun audio(name: String): String = "$AUDIO_DIR$name"
 
@@ -23,11 +26,13 @@ object SyncPaths {
         SyncKind.NOTE -> "$NOTES_DIR$id.json"
         SyncKind.FOLDER -> "$FOLDERS_DIR$id.json"
         SyncKind.TAG -> "$TAGS_DIR$id.json"
+        SyncKind.PERSONAL -> PERSONAL_FILE
         else -> error("Unknown kind $kind")
     }
 
     /** "notes/<id>.json" to (kind, id); null for anything that is not an item file (debug files, audio, junk). */
     fun parse(name: String): Pair<String, String>? {
+        if (name == PERSONAL_FILE) return SyncKind.PERSONAL to SyncKind.PERSONAL_ID
         val (kind, dir) = when {
             name.startsWith(NOTES_DIR) -> SyncKind.NOTE to NOTES_DIR
             name.startsWith(FOLDERS_DIR) -> SyncKind.FOLDER to FOLDERS_DIR

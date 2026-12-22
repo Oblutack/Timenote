@@ -16,7 +16,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * ([cloudCopy]) and copies every field that exists only in the cloud copy into the outgoing file, at any depth,
  * also inside the timeline events (matched by their id). Everything this app knows is left exactly as it is.
  *
- * The two membership maps ("tags" and "voiceNotes") hold data keyed by id, not field names: an entry that exists only
+ * The membership maps ("tags", "voiceNotes", the lists of the personal file, ...) hold data keyed by id, not field names: an entry that exists only
  * in the cloud copy is a membership this device has not merged, not an unknown field, so it is not copied (merging
  * is the job of the normal sync).
  */
@@ -29,7 +29,7 @@ fun carryUnknownFields(outgoing: String, cloudCopy: String?): String {
     return SyncJson.encodeToString(JsonObject.serializer(), merged)
 }
 
-private val MEMBERSHIP_MAPS = setOf("tags", "voiceNotes", "highlights")
+private val MEMBERSHIP_MAPS = setOf("tags", "voiceNotes", "highlights", "goals", "templates", "inbox", "searches", "days")
 
 private fun parseObject(text: String): JsonObject? =
     runCatching { SyncJson.parseToJsonElement(text) }.getOrNull() as? JsonObject

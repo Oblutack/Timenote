@@ -50,7 +50,7 @@ import com.oblutack.timenote.di.LocalAppContainer
 import com.oblutack.timenote.feature_history.domain.DayPage
 import com.oblutack.timenote.feature_history.domain.MAX_DAY_NOTE
 import com.oblutack.timenote.feature_history.domain.MAX_PLAN_TITLE
-import com.oblutack.timenote.feature_history.domain.clockText
+import com.oblutack.timenote.core.clockText
 import com.oblutack.timenote.feature_history.domain.dayNumberLabel
 import com.oblutack.timenote.feature_history.domain.daySummary
 import com.oblutack.timenote.feature_history.domain.forPicking

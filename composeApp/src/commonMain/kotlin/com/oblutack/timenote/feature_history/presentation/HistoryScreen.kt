@@ -9,8 +9,6 @@ import com.oblutack.timenote.core.shown
 import com.oblutack.timenote.feature_history.domain.tagCoverage
 import com.oblutack.timenote.feature_history.domain.filterSessions
 import com.oblutack.timenote.feature_history.domain.DateFilter
-import androidx.compose.material.icons.filled.ViewAgenda
-import androidx.compose.material.icons.filled.ViewList
 import com.oblutack.timenote.feature_history.domain.ShownHistory
 import com.oblutack.timenote.feature_history.domain.Timenote
 import com.oblutack.timenote.feature_history.domain.groupSessionsByDay
@@ -31,7 +29,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -44,15 +41,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.rememberSwipeToDismissBoxState
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.graphics.PathEffect
@@ -62,35 +52,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.oblutack.timenote.ui.theme.BackgroundDark
-import com.oblutack.timenote.ui.theme.SurfaceDark
 import com.oblutack.timenote.ui.theme.TextPrimary
 import com.oblutack.timenote.ui.theme.TextSecondary
 import com.oblutack.timenote.feature_history.domain.ProjectFolder
 import com.oblutack.timenote.ui.theme.DefaultAccentColor
-import androidx.compose.material3.IconButton
 import kotlinx.datetime.*
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.Label
-import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.AccountTree
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.style.TextOverflow
 import com.oblutack.timenote.getCurrentTimeMillis
 import com.oblutack.timenote.di.historyViewModel
 import com.oblutack.timenote.di.LocalAppContainer
@@ -137,7 +117,8 @@ fun HistoryScreen(
     var isSortSheetOpen by remember { mutableStateOf(false) }
     var isLogPastOpen by remember { mutableStateOf(false) }
     var isSaveSearchOpen by remember { mutableStateOf(false) }
-    val savedSearches by settingsRepository.savedSearchesFlow.collectAsState(initial = emptyList())
+    val savedSearchRepository = LocalAppContainer.current.savedSearchRepository
+    val savedSearches by savedSearchRepository.searches.collectAsState(initial = emptyList())
     var isTagFilterSheetOpen by remember { mutableStateOf(false) }
     var isDateSheetOpen by remember { mutableStateOf(false) }
     var isFolderSheetOpen by remember { mutableStateOf(false) }
@@ -299,7 +280,6 @@ fun HistoryScreen(
                     onToggleBranches = { viewModel.toggleHasBranches() },
                     onTogglePinned = { viewModel.togglePinnedOnly() },
                     onCycleRating = { viewModel.cycleMinRating() },
-                    onCycleOutcome = { viewModel.cycleOutcomeFilter() },
                     onClearAll = { viewModel.clearAllFilters() }
                 )
 
@@ -490,7 +470,7 @@ fun HistoryScreen(
                         viewModel.updateSearchQuery(search.query)
                         onTabSelected(0)
                     },
-                    onRemove = { search -> coroutineScope.launch { settingsRepository.deleteSearch(search.id) } }
+                    onRemove = { search -> coroutineScope.launch { savedSearchRepository.delete(search.id) } }
                 )
 
                 val archivedCount = folders.count { it.isArchived }
@@ -594,7 +574,7 @@ fun HistoryScreen(
             query = searchQuery.trim(),
             existingCount = savedSearches.size,
             onSave = { name ->
-                coroutineScope.launch { settingsRepository.saveSearch(SavedSearch(com.oblutack.timenote.core.newId(), name, searchQuery.trim())) }
+                coroutineScope.launch { savedSearchRepository.save(SavedSearch(com.oblutack.timenote.core.newId(), name, searchQuery.trim())) }
                 isSaveSearchOpen = false
             },
             onDismiss = { isSaveSearchOpen = false }

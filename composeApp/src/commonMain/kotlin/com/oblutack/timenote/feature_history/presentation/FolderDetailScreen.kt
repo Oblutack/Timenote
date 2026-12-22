@@ -11,7 +11,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -70,7 +69,6 @@ fun FolderDetailScreen(
     val folder = allFolders.find { it.id == folderId }
 
     var isAddSessionDialogOpen by remember { mutableStateOf(false) }
-    var isProjectSheetOpen by remember { mutableStateOf(false) }
 
     val zone = TimeZone.currentSystemDefault()
     val today = Instant.fromEpochMilliseconds(getCurrentTimeMillis()).toLocalDateTime(zone).date
@@ -157,7 +155,7 @@ fun FolderDetailScreen(
                 }
                 if (stats != null) {
                     Spacer(modifier = Modifier.height(16.dp))
-                    ProjectHeader(folder, stats, today, zone) { isProjectSheetOpen = true }
+                    ProjectHeader(folder, stats, today, zone)
                 }
             } }
 
@@ -223,22 +221,6 @@ fun FolderDetailScreen(
                 )
             }
         }
-    }
-
-    if (isProjectSheetOpen && folder != null) {
-        ProjectSettingsSheet(
-            folder = folder,
-            today = today,
-            onSave = { budget, deadline ->
-                sessionRepository.saveFolder(folder.copy(budgetHours = budget, deadlineDay = deadline))
-                isProjectSheetOpen = false
-            },
-            onToggleArchived = {
-                sessionRepository.saveFolder(folder.copy(isArchived = !folder.isArchived))
-                isProjectSheetOpen = false
-            },
-            onDismiss = { isProjectSheetOpen = false }
-        )
     }
 
     if (isAddSessionDialogOpen && folder != null) {

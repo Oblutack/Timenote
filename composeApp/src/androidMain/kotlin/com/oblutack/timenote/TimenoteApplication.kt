@@ -1,5 +1,8 @@
 package com.oblutack.timenote
 
+import com.oblutack.timenote.sync.PersonalStore
+import com.oblutack.timenote.data.repository.StampedPersonalEdits
+import com.oblutack.timenote.data.repository.SavedSearchRepository
 import com.oblutack.timenote.feature_timer.domain.ActiveSessionBackup
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.first
@@ -61,6 +64,7 @@ class TimenoteApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.oblutack.timenote.core.ClockStyle.is24Hour = android.text.format.DateFormat.is24HourFormat(this)
 
         backupDatabaseBeforeUpgrade(this, DATABASE_NAME, DATABASE_VERSION)
         val database = instantiateDatabase(
@@ -75,6 +79,15 @@ class TimenoteApplication : Application() {
         val dao = database.timenoteDao()
         val sessionRepository = SessionRepository(dao, appScope, settingsRepository, settingsRepository)
 
+        // Goals, templates, the Inbox, day pages and smart folders: every change is stamped, so backups and sync can merge them
+        val personalEditsMade = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 64)
+        val personalEdits = StampedPersonalEdits(dao, settingsRepository, sessionRepository.writeLock) { personalEditsMade.tryEmit(Unit) }
+        val personalStore = PersonalStore(
+            database.goalDao(), database.templateDao(), database.inboxDao(), database.dayPageDao(),
+            settingsRepository, dao, settingsRepository, sessionRepository.writeLock
+        )
+        val dayPageRepository = DayPageRepository(database.dayPageDao(), personalEdits)
+
         // Google Drive sync: built here, started by nothing yet (the debug panel can run it; the settings screen comes later)
         val drive = AndroidDriveSession(this)
         val audioSync = AudioSync(dao, drive.store, AndroidAudioStorage(audioDir), AndroidAudioNetworkPolicy(this, settingsRepository))
@@ -85,7 +98,8 @@ class TimenoteApplication : Application() {
             deviceIdSource = settingsRepository,
             writeLock = sessionRepository.writeLock,
             accountId = { drive.accountId() },
-            audio = audioSync
+            audio = audioSync,
+            personal = personalStore
         )
         val syncManager = SyncManager(
             engine = syncEngine,
@@ -96,14 +110,16 @@ class TimenoteApplication : Application() {
         )
         // A burst of edits by the user leads to one sync shortly after (nothing happens while sync is off)
         appScope.launch { sessionRepository.localEdits.collect { syncManager.onLocalEdit() } }
+        appScope.launch { personalEditsMade.collect { syncManager.onLocalEdit() } }
 
         container = AppContainer(
             sessionRepository = sessionRepository,
             settingsRepository = settingsRepository,
-            goalRepository = GoalRepository(database.goalDao()),
-            templateRepository = TemplateRepository(database.templateDao()),
-            dayPageRepository = DayPageRepository(database.dayPageDao()),
-            inboxRepository = InboxRepository(database.inboxDao(), now = { System.currentTimeMillis() }),
+            goalRepository = GoalRepository(database.goalDao(), personalEdits),
+            templateRepository = TemplateRepository(database.templateDao(), personalEdits),
+            dayPageRepository = dayPageRepository,
+            savedSearchRepository = SavedSearchRepository(settingsRepository, personalEdits),
+            inboxRepository = InboxRepository(database.inboxDao(), personalEdits, now = { System.currentTimeMillis() }),
             timerServiceManager = AndroidTimerServiceManager(this),
             doNotDisturb = AndroidDoNotDisturb(this),
             audioRecorder = AndroidAudioRecorder(this),
@@ -114,7 +130,7 @@ class TimenoteApplication : Application() {
             ),
             backupRunner = AndroidBackupRunner(
                 context = this,
-                service = BackupService(database.timenoteDao(), settingsRepository, writeLock = sessionRepository.writeLock),
+                service = BackupService(dao, settingsRepository, writeLock = sessionRepository.writeLock, personal = personalStore, settings = settingsRepository),
                 scope = appScope,
                 audioDir = audioDir,
                 onExported = {
@@ -127,7 +143,7 @@ class TimenoteApplication : Application() {
             syncManager = syncManager,
             audioFetcher = audioSync,
             backupReminderCheck = BackupReminderCheck(dao, settingsRepository),
-            reminderCheck = com.oblutack.timenote.core.ReminderCheck(dao, settingsRepository, DayPageRepository(database.dayPageDao())),
+            reminderCheck = com.oblutack.timenote.core.ReminderCheck(dao, settingsRepository, dayPageRepository),
             appInfo = AppInfo(
                 versionName = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty(),
                 platformSummary = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}"

@@ -222,11 +222,6 @@
             android:name="com.oblutack.timenote.BlockEndReceiver"
             android:exported="false" />
 
-        <!-- The note that a break is over (break coach) -->
-        <receiver
-            android:name="com.oblutack.timenote.BreakEndReceiver"
-            android:exported="false" />
-
     </application>
 
 </manifest>

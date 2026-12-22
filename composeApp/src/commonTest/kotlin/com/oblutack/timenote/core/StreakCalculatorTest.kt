@@ -76,5 +76,11 @@ class StreakCalculatorTest {
 
     @Test fun restDaysComeFromIsoNumbers() =
         assertEquals(setOf(DayOfWeek.MONDAY, DayOfWeek.SUNDAY), restDaysFromNumbers(listOf(1, 7, 9, 0)))
-}
 
+    @Test fun byDefaultAFewSecondsAreNotADayOfWork() {
+        val today = LocalDate(2026, 10, 10)
+        assertEquals(Pair(0, 0), streaksWithRules(mapOf(today to 15), StreakRules(), today))
+        assertEquals(Pair(1, 1), streaksWithRules(mapOf(today to 5 * 60), StreakRules(), today))
+        assertEquals(Pair(1, 1), streaksWithRules(mapOf(today to 15), StreakRules(minMinutes = 0), today), "Any session can still be chosen")
+    }
+}

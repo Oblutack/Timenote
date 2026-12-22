@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -118,7 +117,7 @@ fun SaveSearchDialog(query: String, existingCount: Int, onSave: (String) -> Unit
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("It shows next to your folders. It lives on this phone only.", color = TextSecondary, fontSize = TnType.Caption)
+                    Text("It shows next to your folders.", color = TextSecondary, fontSize = TnType.Caption)
                 }
             }
         },

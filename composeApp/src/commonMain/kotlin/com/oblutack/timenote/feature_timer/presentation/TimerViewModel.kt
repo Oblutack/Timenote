@@ -20,11 +20,8 @@ import com.oblutack.timenote.feature_timer.domain.NoteLabel
 import com.oblutack.timenote.feature_timer.domain.ContinueChip
 import com.oblutack.timenote.feature_timer.domain.blockRemainingMillis
 import com.oblutack.timenote.feature_timer.domain.cleanFocusBlockMinutes
-import com.oblutack.timenote.feature_history.domain.IntentionOutcome
-import com.oblutack.timenote.feature_history.domain.MAX_ENERGY
 import com.oblutack.timenote.feature_history.domain.forPicking
 import com.oblutack.timenote.feature_history.domain.MAX_RATING
-import com.oblutack.timenote.feature_history.domain.orNullIfBlank
 import com.oblutack.timenote.feature_timer.domain.continueChips
 import com.oblutack.timenote.feature_timer.domain.uncheckedItems
 import com.oblutack.timenote.feature_timer.domain.TimelineEvent
@@ -47,10 +44,6 @@ import com.oblutack.timenote.feature_history.domain.Timenote
 import com.oblutack.timenote.getCurrentTimeMillis
 import com.oblutack.timenote.feature_timer.domain.AudioRecorder
 import com.oblutack.timenote.feature_timer.domain.TimerServiceCommand
-import com.oblutack.timenote.feature_timer.domain.breakIsOver
-import com.oblutack.timenote.feature_timer.domain.breakRemainingMillis
-import com.oblutack.timenote.feature_timer.domain.breakSuggestion
-import com.oblutack.timenote.feature_timer.domain.breakTargetMinutes
 import com.oblutack.timenote.feature_timer.domain.TimerServiceManager
 import kotlinx.coroutines.flow.Flow
 import com.oblutack.timenote.core.newId
@@ -131,20 +124,10 @@ data class TimerState(
     /** The focus block chosen for the session (minutes), and whether its time is already full. Null target means no block. */
     val targetMinutes: Int? = null,
     val blockReached: Boolean = false,
-    /** Break coach: how long this break should be (minutes), whether it is over, and the one line of advice. Null target: no coach. */
-    val breakTargetMinutes: Int? = null,
-    val breakReached: Boolean = false,
-    val breakSuggestion: String? = null,
     /** Time worked so far, in seconds (breaks not counted): what a focus block is measured by. */
     val activeSeconds: Long = 0,
-    /** "What do I want to get done?": typed before starting (or during), saved with the session. */
-    val intention: String = "",
-    /** How energetic the person feels at the start (1 to 5), picked before the session; saved with it. */
-    val energy: Int? = null,
-    /** The answers on the summary: did the intention happen, the 1 to 5 rating, one line of reflection. */
-    val reviewOutcome: IntentionOutcome? = null,
+    /** How the session went, 1 to 5, picked on the summary. */
     val reviewRating: Int? = null,
-    val reviewReflection: String = "",
     /** Recent sessions offered as "Continue" chips while idle. */
     val continueChips: List<ContinueChip> = emptyList(),
 
@@ -226,9 +209,6 @@ class TimerViewModel(
     /** Emits when a running focus block becomes full, so the screen can play its haptic. */
     private val _blockEnded = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val blockEnded = _blockEnded.asSharedFlow()
-    /** The break is over (break coach): the screen buzzes. */
-    private val _breakEnded = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val breakEnded = _breakEnded.asSharedFlow()
 
     private val _interruptionLogged = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
     /** Emits the id of an entry the Interrupted button just added, so the screen can offer a short Undo. */
@@ -255,11 +235,6 @@ class TimerViewModel(
     private var lastNotification: SessionNotification? = null
     /** Whether the notification may show the title on a locked screen (a Settings choice). */
     private var showOnLockScreen = false
-    /** Break coach choices (Settings). */
-    private var breakCoachOn = true
-    private var breakSuggestionsOn = true
-    /** The active time (millis) at which the stretch of work before the next break began: a break is sized by that stretch. */
-    private var stretchStartActiveMillis = 0L
 
     // NATIVE JSON PARSER: Ignores unknown data and prevents crashes!
     private val jsonParser = Json {
@@ -364,8 +339,6 @@ class TimerViewModel(
         }
 
         viewModelScope.launch { settingsRepository.showSessionOnLockScreenFlow.collect { showOnLockScreen = it } }
-        viewModelScope.launch { settingsRepository.breakCoachFlow.collect { breakCoachOn = it } }
-        viewModelScope.launch { settingsRepository.breakSuggestionsFlow.collect { breakSuggestionsOn = it } }
 
         // 5. Listen for Android Notification Buttons
         viewModelScope.launch {
@@ -416,8 +389,6 @@ class TimerViewModel(
             parentWaypointId = backup.parentWaypointId,
             continuesId = backup.continuesTimenoteId,
             carriedDescription = backup.description,
-            intention = backup.intention,
-            energy = backup.energy,
             targetMinutes = backup.targetMinutes,
             blockReached = backup.targetMinutes != null &&
                 blockRemainingMillis(backup.targetMinutes, clock.activeMillis(now())) <= 0L
@@ -427,9 +398,6 @@ class TimerViewModel(
         silenceNotifications()
         scheduleForgottenCheck()
         scheduleBlockEnd()
-        // a restored session counts its whole work as one stretch (the breaks before are not known any more)
-        stretchStartActiveMillis = 0L
-        if (backup.isPaused) beginBreakCoach()
         startTicking()
         if (endedAtMillis != null) {
             if (!backup.isPaused) {
@@ -479,11 +447,7 @@ class TimerViewModel(
             is TimerAction.SaveNote -> saveNote()
             is TimerAction.SetFocusTarget -> setFocusTarget(action.minutes)
             is TimerAction.ApplyTemplate -> applyTemplate(action.template, action.planDay)
-            is TimerAction.UpdateIntention -> { _state.update { it.copy(intention = action.text) }; backupCurrentState() }
-            is TimerAction.SetEnergy -> { _state.update { it.copy(energy = if (it.energy == action.level) null else action.level.takeIf { l -> l in 1..MAX_ENERGY }) }; backupCurrentState() }
-            is TimerAction.SetReviewOutcome -> _state.update { it.copy(reviewOutcome = if (it.reviewOutcome == action.outcome) null else action.outcome) }
             is TimerAction.SetReviewRating -> _state.update { it.copy(reviewRating = if (it.reviewRating == action.rating) null else action.rating) }
-            is TimerAction.UpdateReviewReflection -> _state.update { it.copy(reviewReflection = action.text) }
             is TimerAction.Continue -> {
                 // Navigation can deliver the same request again (tab re-entry): apply each one once, by its token
                 if (action.token != null) {
@@ -673,8 +637,6 @@ class TimerViewModel(
                     continuesId = it.continuesId,
                     continuesTitle = it.continuesTitle,
                     carriedDescription = it.carriedDescription,
-                    intention = it.intention,
-                    energy = it.energy,
                     targetMinutes = it.targetMinutes,
                     continueChips = it.continueChips
                 )
@@ -684,8 +646,7 @@ class TimerViewModel(
         clock.start(now())
         hasRestoredBackup = true
         scheduleForgottenCheck()
-        _state.update { it.copy(planDay = null, blockReached = false, activeSeconds = 0, breakTargetMinutes = null, breakReached = false, breakSuggestion = null) }
-        stretchStartActiveMillis = 0L
+        _state.update { it.copy(planDay = null, blockReached = false, activeSeconds = 0) }
 
         addEventToTimeline("Session Started", EventType.START)
 
@@ -711,44 +672,7 @@ class TimerViewModel(
         addEventToTimeline("Paused", EventType.PAUSE)
 
         _state.update { it.copy(isPaused = true) }
-        beginBreakCoach()
         backupCurrentState()
-    }
-
-    /** Break coach: sizes the break by the work before it, and asks for the notification at its end. */
-    private fun beginBreakCoach() {
-        if (!breakCoachOn) return
-        val now = now()
-        val worked = clock.activeMillis(now) - stretchStartActiveMillis
-        val target = breakTargetMinutes(worked)
-        val breakNumber = _state.value.timelineEvents.count { it.type == EventType.PAUSE }.coerceAtLeast(1)
-        val over = breakIsOver(target, clock.currentPauseMillis(now) / 1000)
-        _state.update {
-            it.copy(
-                breakTargetMinutes = target,
-                breakReached = over,
-                breakSuggestion = if (breakSuggestionsOn) breakSuggestion(breakNumber) else null
-            )
-        }
-        if (!over) {
-            val remaining = breakRemainingMillis(target, clock.currentPauseMillis(now))
-            timerServiceManager.scheduleBreakEnd(remaining, _state.value.sessionTitle.ifBlank { "Break" }, target)
-        }
-    }
-
-    /** Break coach, on every tick of a break: once, when the break is over, the screen buzzes and the notification shows. */
-    private fun checkBreakReached(now: Long) {
-        val target = _state.value.breakTargetMinutes ?: return
-        if (_state.value.breakReached) return
-        if (!breakIsOver(target, clock.currentPauseMillis(now) / 1000)) return
-        _state.update { it.copy(breakReached = true) }
-        _breakEnded.tryEmit(Unit)
-        timerServiceManager.announceBreakEnd(_state.value.sessionTitle.ifBlank { "Break" }, target)
-    }
-
-    private fun endBreakCoach() {
-        timerServiceManager.cancelBreakEnd()
-        _state.update { it.copy(breakTargetMinutes = null, breakReached = false, breakSuggestion = null) }
     }
 
     private fun resumeTimer() {
@@ -760,8 +684,6 @@ class TimerViewModel(
         addEventToTimeline("Resumed (Break was $pauseDurationStr)", EventType.RESUME)
 
         _state.update { it.copy(isPaused = false) }
-        endBreakCoach()
-        stretchStartActiveMillis = clock.activeMillis(now())
         scheduleBlockEnd()
         backupCurrentState()
     }
@@ -778,7 +700,6 @@ class TimerViewModel(
         timerServiceManager.stopService()
         timerServiceManager.cancelForgottenCheck()
         timerServiceManager.cancelBlockEnd()
-        timerServiceManager.cancelBreakEnd()
         restoreNotifications()
 
         // Freeze the math right now, BEFORE we change the state
@@ -860,7 +781,6 @@ class TimerViewModel(
         silenceNotifications()
         scheduleForgottenCheck()
         scheduleBlockEnd()
-        if (wasPaused) beginBreakCoach()
         backupCurrentState()
         startTicking()
     }
@@ -895,13 +815,9 @@ class TimerViewModel(
             continuesId = null,
             continuesTitle = null,
             carriedDescription = "",
-            intention = "",
-            energy = null,
             targetMinutes = null,
             blockReached = false,
-            reviewOutcome = null,
-            reviewRating = null,
-            reviewReflection = ""
+            reviewRating = null
         ) }
     }
 
@@ -916,7 +832,6 @@ class TimerViewModel(
             if (e.type == EventType.END) e.copy(title = "Session Ended: $title") else e
         }
 
-        val intention = _state.value.intention.orNullIfBlank()
         val timestampId = newId()
         lastSessionId = timestampId
         lastSessionSeen = false
@@ -938,11 +853,7 @@ class TimerViewModel(
             parentTimenoteId = _state.value.parentTimenoteId,
             parentWaypointId = _state.value.parentWaypointId,
             continuesId = _state.value.continuesId,
-            intention = intention,
-            intentionOutcome = _state.value.reviewOutcome.takeIf { intention != null },
-            rating = _state.value.reviewRating?.takeIf { it in 1..MAX_RATING },
-            reflection = _state.value.reviewReflection.orNullIfBlank(),
-            energy = _state.value.energy?.takeIf { it in 1..MAX_ENERGY }
+            rating = _state.value.reviewRating?.takeIf { it in 1..MAX_RATING }
         )
 
         sessionRepository.saveTimenote(newTimenote)
@@ -962,13 +873,9 @@ class TimerViewModel(
             continuesId = null,
             continuesTitle = null,
             carriedDescription = "",
-            intention = "",
-            energy = null,
             targetMinutes = null,
             blockReached = false,
-            reviewOutcome = null,
-            reviewRating = null,
-            reviewReflection = ""
+            reviewRating = null
         ) }
     }
 
@@ -1288,8 +1195,6 @@ class TimerViewModel(
                         activeSeconds = clock.activeMillis(now) / 1000,
                         pauseSeconds = clock.currentPauseMillis(now) / 1000
                     ) }
-
-                    checkBreakReached(now)
                     postNotification(isPaused = true, clockBaseMillis = now - clock.currentPauseMillis(now))
                 } else {
                     // 1. The Main Timer (Ticking Total Time)
@@ -1355,9 +1260,7 @@ class TimerViewModel(
             parentWaypointId = _state.value.parentWaypointId,
             continuesTimenoteId = _state.value.continuesId,
             description = _state.value.carriedDescription,
-            intention = _state.value.intention,
-            targetMinutes = _state.value.targetMinutes,
-            energy = _state.value.energy
+            targetMinutes = _state.value.targetMinutes
         )
         return jsonParser.encodeToString(backup)
     }
@@ -1389,14 +1292,8 @@ sealed class TimerAction {
     data class SetFocusTarget(val minutes: Int?) : TimerAction()
     /** Fills the idle timer from a template (title, folder, tags, focus block, checklist), or from the plan of [planDay]. Does not start the session. */
     data class ApplyTemplate(val template: SessionTemplate, val planDay: Int? = null) : TimerAction()
-    data class UpdateIntention(val text: String) : TimerAction()
-    /** Picks the 1 to 5 energy level before the session; tapping the chosen one again clears it. */
-    data class SetEnergy(val level: Int) : TimerAction()
-    /** Picks the answer to "Did you?"; picking the chosen one again clears it. */
-    data class SetReviewOutcome(val outcome: IntentionOutcome) : TimerAction()
     /** Picks the 1 to 5 rating; tapping the chosen one again clears it. */
     data class SetReviewRating(val rating: Int) : TimerAction()
-    data class UpdateReviewReflection(val text: String) : TimerAction()
     /** Prepares a new session that continues [sessionId]: its title, folder and tags, and its open checklist items. Does not start it. */
     data class Continue(val sessionId: String, val token: String? = null) : TimerAction()
     /** As [Continue], and starts the session. */

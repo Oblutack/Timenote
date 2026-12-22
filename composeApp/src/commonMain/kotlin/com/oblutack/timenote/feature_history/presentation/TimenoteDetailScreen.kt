@@ -30,7 +30,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ArrowBack
@@ -57,8 +56,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oblutack.timenote.ui.theme.BackgroundDark
 import com.oblutack.timenote.feature_history.domain.Timenote
-import com.oblutack.timenote.feature_history.domain.IntentionOutcome
-import com.oblutack.timenote.feature_history.domain.reviewLines
 import com.oblutack.timenote.ui.theme.DefaultAccentColor
 import com.oblutack.timenote.ui.theme.SurfaceDark
 import com.oblutack.timenote.ui.theme.TextPrimary
@@ -536,36 +533,12 @@ fun TimenoteDetailScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // What the person said about the session: intention and whether it happened, rating, reflection (tap to change)
-        var reviewSheetOpen by remember { mutableStateOf(false) }
-        val hasReview = timenote.intention != null || timenote.rating != null || timenote.reflection != null || timenote.energy != null
-        if (!shown(ShownItem.DetailReview)) {
-            // hidden in Customize
-        } else if (hasReview) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(TnShape.Medium)
-                    .background(SurfaceDark)
-                    .clickable(role = Role.Button) { reviewSheetOpen = true }
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                reviewLines(timenote).forEach { line ->
-                    Text(line, color = TextPrimary, fontSize = TnType.Body)
-                }
-            }
-        } else {
-            androidx.compose.material3.TextButton(onClick = { reviewSheetOpen = true }) {
-                Text("+ Intention, rating, reflection", color = TextSecondary)
-            }
-        }
-        if (reviewSheetOpen) {
-            ReviewSheet(timenote = timenote, onDismiss = { reviewSheetOpen = false }, onSave = { intention, outcome, rating, reflection, energy ->
-                sessionRepository.updateTimenoteReview(timenote.id, intention, outcome, rating, reflection)
-                sessionRepository.updateTimenoteEnergy(timenote.id, energy)
-                reviewSheetOpen = false
-            })
+        // How it went, 1 to 5; tapping the chosen star again clears it
+        if (shown(ShownItem.DetailReview)) {
+            RatingStars(
+                rating = timenote.rating,
+                onRating = { star -> sessionRepository.updateTimenoteRating(timenote.id, if (timenote.rating == star) null else star) }
+            )
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -1127,52 +1100,5 @@ fun TimenoteDetailScreen(
             },
             onDismiss = { isEditTagsSheetOpen = false }
         )
-    }
-}
-
-/** Add or change what a saved session says about itself: intention, whether it happened, a rating, a reflection. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ReviewSheet(
-    timenote: Timenote,
-    onDismiss: () -> Unit,
-    onSave: (String?, IntentionOutcome?, Int?, String?, Int?) -> Unit
-) {
-    var intention by remember { mutableStateOf(timenote.intention ?: "") }
-    var outcome by remember { mutableStateOf(timenote.intentionOutcome) }
-    var rating by remember { mutableStateOf(timenote.rating) }
-    var reflection by remember { mutableStateOf(timenote.reflection ?: "") }
-    var energy by remember { mutableStateOf(timenote.energy) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceDark) {
-        Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 32.dp).verticalScroll(rememberScrollState())) {
-            Text("How it went", color = TextPrimary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(16.dp))
-            ReviewFields(
-                intention = intention,
-                editableIntention = true,
-                onIntentionChange = { intention = it },
-                outcome = outcome,
-                onOutcome = { outcome = if (outcome == it) null else it },
-                rating = rating,
-                onRating = { rating = if (rating == it) null else it },
-                reflection = reflection,
-                onReflection = { reflection = it },
-                fieldBackground = BackgroundDark
-            )
-            // Energy is off until asked for in Settings; a session that has it can still be corrected
-            val askEnergy by com.oblutack.timenote.di.LocalAppContainer.current.settingsRepository.askEnergyFlow.collectAsState(initial = false)
-            if (askEnergy || timenote.energy != null) {
-                Spacer(modifier = Modifier.height(16.dp))
-                Text("Energy at the start", color = TextSecondary, fontSize = TnType.Caption)
-                Spacer(modifier = Modifier.height(6.dp))
-                com.oblutack.timenote.ui.components.EnergyPicker(level = energy, onPick = { energy = if (energy == it) null else it })
-            }
-            Spacer(modifier = Modifier.height(24.dp))
-            androidx.compose.material3.Button(
-                onClick = { onSave(intention, outcome, rating, reflection, energy) },
-                modifier = Modifier.fillMaxWidth(),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = TnTheme.colors.accent, contentColor = TnTheme.colors.onAccent)
-            ) { Text("Save") }
-        }
     }
 }
