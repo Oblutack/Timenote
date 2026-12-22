@@ -401,6 +401,9 @@ class SessionRepository(
                     if (existing.description != folder.description) add(FieldNames.DESCRIPTION)
                     if (existing.color != folder.color) add(FieldNames.COLOR)
                     if (existing.isPinned != folder.isPinned) add(FieldNames.IS_PINNED)
+                    if (existing.budgetHours != folder.budgetHours) add(FieldNames.BUDGET_HOURS)
+                    if (existing.deadlineDay != folder.deadlineDay) add(FieldNames.DEADLINE)
+                    if (existing.isArchived != folder.isArchived) add(FieldNames.ARCHIVED)
                 }
             }
             stamp(SyncKind.FOLDER, folder.id, time, changed)

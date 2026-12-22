@@ -16,7 +16,12 @@ data class ProjectFolder(
     val createdAt: Long,
     val isPinned: Boolean = false,
     val isDeleted: Boolean = false,
-    val deletedAt: Long? = null
+    val deletedAt: Long? = null,
+    /** Project settings (I4): all optional. */
+    val budgetHours: Int? = null,
+    /** The deadline as a day number (days since 1970-01-01). */
+    val deadlineDay: Int? = null,
+    val isArchived: Boolean = false
 )
 
 @Serializable

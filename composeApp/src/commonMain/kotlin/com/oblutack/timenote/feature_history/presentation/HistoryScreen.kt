@@ -65,6 +65,7 @@ import com.oblutack.timenote.ui.theme.BackgroundDark
 import com.oblutack.timenote.ui.theme.SurfaceDark
 import com.oblutack.timenote.ui.theme.TextPrimary
 import com.oblutack.timenote.ui.theme.TextSecondary
+import com.oblutack.timenote.feature_history.domain.ProjectFolder
 import com.oblutack.timenote.ui.theme.DefaultAccentColor
 import androidx.compose.material3.IconButton
 import kotlinx.datetime.*
@@ -193,6 +194,7 @@ fun HistoryScreen(
     var newFolderDescription by remember { mutableStateOf("") }
     var newFolderColor by remember { mutableStateOf(Palette.Blue) }
     var folderOptionsId by remember { mutableStateOf<String?>(null) }
+    var showArchived by remember { mutableStateOf(false) }
 
     val customColors by settingsRepository.customColorsFlow.collectAsState(initial = emptyList())
 
@@ -492,9 +494,10 @@ fun HistoryScreen(
                     onRemove = { search -> coroutineScope.launch { settingsRepository.deleteSearch(search.id) } }
                 )
 
-                val sortedFolders = folders.sortedByDescending { it.isPinned }
+                val archivedCount = folders.count { it.isArchived }
+                val sortedFolders = folders.filter { !it.isArchived || showArchived }.sortedWith(compareBy<ProjectFolder> { it.isArchived }.thenByDescending { it.isPinned })
 
-                if (sortedFolders.isEmpty()) {
+                if (sortedFolders.isEmpty() && archivedCount == 0) {
                     EmptyState(
                         icon = Icons.Default.Folder,
                         title = "No folders yet",
@@ -517,8 +520,18 @@ fun HistoryScreen(
                             onClick = { onFolderClick(folder.id) },
                             onOptionsClick = {
                                 folderOptionsId = folder.id
-                            }
+                            },
+                            archived = folder.isArchived
                         )
+                    }
+                    if (archivedCount > 0) {
+                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
+                            Text(
+                                text = if (showArchived) "Hide archived ($archivedCount)" else "Show archived ($archivedCount)",
+                                color = DefaultAccentColor, fontSize = TnType.Body, fontWeight = FontWeight.Medium,
+                                modifier = Modifier.clickable(role = Role.Button) { showArchived = !showArchived }.padding(vertical = 8.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -554,6 +567,10 @@ fun HistoryScreen(
             onDismiss = { folderOptionsId = null },
             onTogglePin = {
                 viewModel.toggleFolderPin(optionsFolder.id)
+                folderOptionsId = null
+            },
+            onToggleArchive = {
+                viewModel.toggleFolderArchived(optionsFolder.id)
                 folderOptionsId = null
             },
             onDelete = {

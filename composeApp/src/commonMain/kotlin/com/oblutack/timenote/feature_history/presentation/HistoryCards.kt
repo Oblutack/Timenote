@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -47,12 +48,14 @@ fun FolderCard(
     folder: ProjectFolder,
     sessionCount: Int,
     onClick: () -> Unit,
-    onOptionsClick: () -> Unit
+    onOptionsClick: () -> Unit,
+    archived: Boolean = false
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(90.dp)
+            .alpha(if (archived) 0.55f else 1f)
             .clip(TnShape.Card)
             .background(SurfaceDark)
             // --- NEW: The thin color-coded border ---
@@ -87,7 +90,7 @@ fun FolderCard(
                     Spacer(modifier = Modifier.width(4.dp))
                 }
                 Text(
-                    text = folder.description?.takeIf { it.isNotBlank() } ?: if (sessionCount == 1) "1 session" else "$sessionCount sessions",
+                    text = (if (archived) "Archived \u00B7 " else "") + (folder.description?.takeIf { it.isNotBlank() } ?: if (sessionCount == 1) "1 session" else "$sessionCount sessions"),
                     color = TextSecondary,
                     fontSize = TnType.Caption,
                     maxLines = 1,

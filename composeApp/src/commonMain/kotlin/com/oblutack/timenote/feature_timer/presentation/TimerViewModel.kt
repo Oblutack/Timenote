@@ -21,6 +21,7 @@ import com.oblutack.timenote.feature_timer.domain.blockRemainingMillis
 import com.oblutack.timenote.feature_timer.domain.cleanFocusBlockMinutes
 import com.oblutack.timenote.feature_history.domain.IntentionOutcome
 import com.oblutack.timenote.feature_history.domain.MAX_ENERGY
+import com.oblutack.timenote.feature_history.domain.forPicking
 import com.oblutack.timenote.feature_history.domain.MAX_RATING
 import com.oblutack.timenote.feature_history.domain.orNullIfBlank
 import com.oblutack.timenote.feature_timer.domain.continueChips
@@ -301,7 +302,7 @@ class TimerViewModel(
                 _state.update { currentState ->
                     val folderId = currentState.selectedFolder?.id ?: restoredId
                     val updatedSelectedFolder = dbFolders.find { it.id == folderId }
-                    currentState.copy(availableFolders = dbFolders, selectedFolder = updatedSelectedFolder)
+                    currentState.copy(availableFolders = dbFolders.forPicking(folderId), selectedFolder = updatedSelectedFolder)
                 }
             }
         }

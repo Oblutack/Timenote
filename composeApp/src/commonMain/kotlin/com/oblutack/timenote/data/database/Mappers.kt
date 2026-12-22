@@ -77,7 +77,10 @@ fun ProjectFolder.toEntity(updatedAt: Long): FolderEntity {
         isPinned = this.isPinned,
         description = this.description,
         deletedAt = this.deletedAt,
-        updatedAt = updatedAt
+        updatedAt = updatedAt,
+        budgetHours = budgetHours,
+        deadlineDay = deadlineDay,
+        isArchived = isArchived
     )
 }
 
@@ -89,6 +92,9 @@ fun FolderEntity.toDomain(): ProjectFolder {
         color = Color(this.colorLong.toULong()),
         isPinned = this.isPinned,
         createdAt = this.createdAt,
-        deletedAt = this.deletedAt
+        deletedAt = this.deletedAt,
+        budgetHours = budgetHours,
+        deadlineDay = deadlineDay,
+        isArchived = isArchived
     )
 }

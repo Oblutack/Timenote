@@ -105,7 +105,17 @@ data class SyncFolderFields(
     val description: SyncField<String?>,
     val color: SyncField<String>,
     val isPinned: SyncField<Boolean>,
-    val deletedAt: SyncField<Long?>
+    val deletedAt: SyncField<Long?>,
+    /** Project settings; unset in older files. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val budgetHours: SyncField<Int?> = SyncField(null, 0L, ""),
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val deadline: SyncField<Int?> = SyncField(null, 0L, ""),
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val archived: SyncField<Boolean> = SyncField(false, 0L, ""),
 )
 
 @Serializable

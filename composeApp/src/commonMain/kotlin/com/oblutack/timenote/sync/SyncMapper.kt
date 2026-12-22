@@ -204,7 +204,10 @@ fun FolderEntity.toSync(versions: List<FieldVersionEntity>, deviceId: String): S
             description = stamps.field(FieldNames.DESCRIPTION, description),
             color = stamps.field(FieldNames.COLOR, Color(colorLong.toULong()).toRgbHex()),
             isPinned = stamps.field(FieldNames.IS_PINNED, isPinned),
-            deletedAt = stamps.field(FieldNames.DELETED_AT, deletedAt.takeIf { isDeleted })
+            deletedAt = stamps.field(FieldNames.DELETED_AT, deletedAt.takeIf { isDeleted }),
+            budgetHours = stamps.field(FieldNames.BUDGET_HOURS, budgetHours),
+            deadline = stamps.field(FieldNames.DEADLINE, deadlineDay),
+            archived = stamps.field(FieldNames.ARCHIVED, isArchived)
         )
     )
 }
@@ -215,7 +218,10 @@ fun SyncFolder.toEntity(): Pair<FolderEntity, List<FieldVersionEntity>> {
         FieldVersionEntity(SyncKind.FOLDER, id, FieldNames.DESCRIPTION, fields.description.t, fields.description.d),
         FieldVersionEntity(SyncKind.FOLDER, id, FieldNames.COLOR, fields.color.t, fields.color.d),
         FieldVersionEntity(SyncKind.FOLDER, id, FieldNames.IS_PINNED, fields.isPinned.t, fields.isPinned.d),
-        FieldVersionEntity(SyncKind.FOLDER, id, FieldNames.DELETED_AT, fields.deletedAt.t, fields.deletedAt.d)
+        FieldVersionEntity(SyncKind.FOLDER, id, FieldNames.DELETED_AT, fields.deletedAt.t, fields.deletedAt.d),
+        FieldVersionEntity(SyncKind.FOLDER, id, FieldNames.BUDGET_HOURS, fields.budgetHours.t, fields.budgetHours.d),
+        FieldVersionEntity(SyncKind.FOLDER, id, FieldNames.DEADLINE, fields.deadline.t, fields.deadline.d),
+        FieldVersionEntity(SyncKind.FOLDER, id, FieldNames.ARCHIVED, fields.archived.t, fields.archived.d)
     )
     val deletedAt = fields.deletedAt.value
     val color = parseRgbHex(fields.color.value) ?: Color.Gray
@@ -228,7 +234,10 @@ fun SyncFolder.toEntity(): Pair<FolderEntity, List<FieldVersionEntity>> {
         isPinned = fields.isPinned.value,
         isDeleted = deletedAt != null,
         deletedAt = deletedAt,
-        updatedAt = maxOf(createdAt, versions.maxOf { it.updatedAt })
+        updatedAt = maxOf(createdAt, versions.maxOf { it.updatedAt }),
+        budgetHours = fields.budgetHours.value,
+        deadlineDay = fields.deadline.value,
+        isArchived = fields.archived.value
     ) to versions
 }
 

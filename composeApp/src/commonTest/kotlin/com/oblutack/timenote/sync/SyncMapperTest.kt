@@ -260,4 +260,26 @@ class SyncMapperTest {
         val text = SyncJson.encodeToString(SyncNote.serializer(), stamped(fullNote()).toSync(emptyList(), "dev"))
         assertFalse(text.contains("highlights"), "older files and older apps are unaffected")
     }
+
+    @Test fun aProjectFolderKeepsItsBudgetDeadlineAndArchiveThroughSync() {
+        val folder = FolderEntity("f1", "Thesis", null, Color(0xFF4CAF50).value.toLong(), 1_000, false, false, null, 5_000,
+            budgetHours = 120, deadlineDay = 20_500, isArchived = true)
+        val sync = folder.toSync(emptyList(), "dev")
+        assertEquals(120, sync.fields.budgetHours.value)
+        assertEquals(20_500, sync.fields.deadline.value)
+        assertTrue(sync.fields.archived.value)
+        val (back, versions) = sync.toEntity()
+        assertEquals(folder, back)
+        assertTrue(versions.any { it.field == FieldNames.BUDGET_HOURS } && versions.any { it.field == FieldNames.ARCHIVED })
+    }
+
+    @Test fun aFolderWithoutProjectSettingsLooksLikeBeforeInTheFile() {
+        val plain = FolderEntity("f", "n", null, Color(0xFF4CAF50).value.toLong(), 1, false, false, null, 1).toSync(emptyList(), "d")
+        val unsetAsOlderApps = plain.copy(fields = plain.fields.copy(
+            budgetHours = SyncField(null, 0L, ""), deadline = SyncField(null, 0L, ""), archived = SyncField(false, 0L, "")
+        ))
+        val text = SyncJson.encodeToString(SyncFolder.serializer(), unsetAsOlderApps)
+        assertFalse(text.contains("budgetHours") || text.contains("deadline") || text.contains("archived"), text)
+        assertEquals(unsetAsOlderApps, SyncJson.decodeFromString(SyncFolder.serializer(), text), "and such a file reads back as unset")
+    }
 }

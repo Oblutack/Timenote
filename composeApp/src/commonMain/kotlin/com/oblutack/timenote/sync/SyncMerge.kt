@@ -74,7 +74,10 @@ fun mergeFolders(a: SyncFolder, b: SyncFolder): SyncFolder {
             description = newest(a.fields.description, b.fields.description),
             color = newest(a.fields.color, b.fields.color),
             isPinned = newest(a.fields.isPinned, b.fields.isPinned),
-            deletedAt = newest(a.fields.deletedAt, b.fields.deletedAt)
+            deletedAt = newest(a.fields.deletedAt, b.fields.deletedAt),
+            budgetHours = newest(a.fields.budgetHours, b.fields.budgetHours),
+            deadline = newest(a.fields.deadline, b.fields.deadline),
+            archived = newest(a.fields.archived, b.fields.archived)
         )
     )
 }

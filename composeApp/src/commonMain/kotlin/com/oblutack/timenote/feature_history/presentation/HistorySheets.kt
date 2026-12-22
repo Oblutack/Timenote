@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
@@ -178,6 +180,7 @@ fun FolderOptionsSheet(
     folder: ProjectFolder,
     onDismiss: () -> Unit,
     onTogglePin: () -> Unit,
+    onToggleArchive: () -> Unit,
     onDelete: () -> Unit
 ) {
         ModalBottomSheet(
@@ -209,6 +212,20 @@ fun FolderOptionsSheet(
                     Icon(imageVector = Icons.Default.PushPin, contentDescription = if (folder.isPinned) "Unpin" else "Pin", tint = TextPrimary)
                     Spacer(modifier = Modifier.width(16.dp))
                     Text(text = if (folder.isPinned) "Unpin Folder" else "Pin Folder", color = TextPrimary, fontSize = TnType.BodyLarge)
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button) {
+                            onToggleArchive()
+                        }
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(imageVector = if (folder.isArchived) Icons.Default.Unarchive else Icons.Default.Archive, contentDescription = null, tint = TextPrimary)
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Text(text = if (folder.isArchived) "Unarchive Folder" else "Archive Folder", color = TextPrimary, fontSize = TnType.BodyLarge)
                 }
 
                 Row(

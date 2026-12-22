@@ -152,4 +152,21 @@ class SyncMergeTest {
         assertTrue(merged.highlights.getValue("e3").present)
         assertEquals(mergeNotes(phone, tablet).highlights, mergeNotes(tablet, phone).highlights)
     }
+
+    @Test fun projectSettingsOfAFolderMergePerFieldLikeEverythingElse() {
+        fun folder(budget: Pair<Int?, Long>, archived: Pair<Boolean, Long>, d: String) = SyncFolder(
+            id = "f", createdAt = 1,
+            fields = SyncFolderFields(
+                name = SyncField("n", 1, d), description = SyncField(null, 1, d), color = SyncField("#000000", 1, d),
+                isPinned = SyncField(false, 1, d), deletedAt = SyncField(null, 1, d),
+                budgetHours = SyncField(budget.first, budget.second, d), archived = SyncField(archived.first, archived.second, d)
+            )
+        )
+        val phone = folder(100 to 20, false to 5, "phone")
+        val tablet = folder(80 to 10, true to 30, "tablet")
+        val merged = mergeFolders(phone, tablet)
+        assertEquals(100, merged.fields.budgetHours.value, "the newer budget wins")
+        assertTrue(merged.fields.archived.value, "the newer archive choice wins")
+        assertEquals(merged, mergeFolders(tablet, phone))
+    }
 }

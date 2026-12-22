@@ -48,6 +48,12 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
 import com.oblutack.timenote.di.LocalAppContainer
+import com.oblutack.timenote.feature_history.domain.projectStats
+import com.oblutack.timenote.getCurrentTimeMillis
+import androidx.compose.ui.unit.Dp
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 @Composable
 fun FolderDetailScreen(
@@ -60,15 +66,15 @@ fun FolderDetailScreen(
     val allTimenotes by sessionRepository.timenotes.collectAsState()
     val folderTimenotes = allTimenotes.filter { it.folderId == folderId }
     val unassignedTimenotes = allTimenotes.filter { it.folderId == null }
-    val folder = sessionRepository.folders.value.find { it.id == folderId }
+    val allFolders by sessionRepository.folders.collectAsState()
+    val folder = allFolders.find { it.id == folderId }
 
     var isAddSessionDialogOpen by remember { mutableStateOf(false) }
+    var isProjectSheetOpen by remember { mutableStateOf(false) }
 
-    val totalActiveSeconds = folderTimenotes.sumOf { it.activeSeconds }
-    val hours = totalActiveSeconds / 3600
-    val minutes = (totalActiveSeconds % 3600) / 60
-    val seconds = totalActiveSeconds % 60
-    val formattedTime = "${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
+    val zone = TimeZone.currentSystemDefault()
+    val today = Instant.fromEpochMilliseconds(getCurrentTimeMillis()).toLocalDateTime(zone).date
+    val stats = remember(folder, allTimenotes, today) { folder?.let { projectStats(it, allTimenotes, today, zone) } }
 
     Column(
         modifier = Modifier
@@ -99,10 +105,10 @@ fun FolderDetailScreen(
 
         if (folder != null) {
             // Header
-            Column(
+            val headerContent: @Composable (Dp) -> Unit = { horizontal -> Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 16.dp)
+                    .padding(horizontal = horizontal, vertical = 16.dp)
             ) {
                 Text(
                     text = folder.name,
@@ -120,12 +126,6 @@ fun FolderDetailScreen(
                         lineHeight = 20.sp
                     )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "${folderTimenotes.size} sessions • Total time: $formattedTime",
-                    color = TextSecondary,
-                    fontSize = TnType.BodyLarge
-                )
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -155,10 +155,15 @@ fun FolderDetailScreen(
                         Text("+ Add Sessions")
                     }
                 }
-            }
+                if (stats != null) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    ProjectHeader(folder, stats, today, zone) { isProjectSheetOpen = true }
+                }
+            } }
 
             // List or Empty State
             if (folderTimenotes.isEmpty()) {
+                headerContent(24.dp)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -177,7 +182,6 @@ fun FolderDetailScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
                         // --- THE FIX: Fading Edges ---
                         .graphicsLayer { alpha = 0.99f }
                         .drawWithContent {
@@ -193,9 +197,10 @@ fun FolderDetailScreen(
                             )
                         },
                     // -----------------------------
-                    contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
+                    contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    item(key = "project-header") { headerContent(0.dp) }
                     items(folderTimenotes, key = { it.id }) { session ->
                         SessionCard(
                             session = session,
@@ -218,6 +223,22 @@ fun FolderDetailScreen(
                 )
             }
         }
+    }
+
+    if (isProjectSheetOpen && folder != null) {
+        ProjectSettingsSheet(
+            folder = folder,
+            today = today,
+            onSave = { budget, deadline ->
+                sessionRepository.saveFolder(folder.copy(budgetHours = budget, deadlineDay = deadline))
+                isProjectSheetOpen = false
+            },
+            onToggleArchived = {
+                sessionRepository.saveFolder(folder.copy(isArchived = !folder.isArchived))
+                isProjectSheetOpen = false
+            },
+            onDismiss = { isProjectSheetOpen = false }
+        )
     }
 
     if (isAddSessionDialogOpen && folder != null) {

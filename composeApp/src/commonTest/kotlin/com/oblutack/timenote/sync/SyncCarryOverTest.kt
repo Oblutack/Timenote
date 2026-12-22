@@ -157,15 +157,15 @@ class SyncCarryOverTest {
         for (name in listOf("folders/f1.json", "tags/t1.json")) {
             val file = cloud.list().first { it.name == name }
             val doc = obj(String(cloud.snapshot().getValue(name)))
-            cloud.upload(name, SyncJson.encodeToString(JsonObject.serializer(), JsonObject(doc + ("budgetHours" to JsonPrimitive(120)))).encodeToByteArray(), file.id)
+            cloud.upload(name, SyncJson.encodeToString(JsonObject.serializer(), JsonObject(doc + ("billingNote" to JsonPrimitive(120)))).encodeToByteArray(), file.id)
         }
         device.sync()
 
         clock.tick(); device.repo.saveFolder(testFolder("f1", "Writing, renamed")); device.repo.saveTag(testTag("t1", "Focus, renamed"))
         device.sync()
 
-        assertEquals(JsonPrimitive(120), obj(String(cloud.snapshot().getValue("folders/f1.json")))["budgetHours"])
-        assertEquals(JsonPrimitive(120), obj(String(cloud.snapshot().getValue("tags/t1.json")))["budgetHours"])
+        assertEquals(JsonPrimitive(120), obj(String(cloud.snapshot().getValue("folders/f1.json")))["billingNote"])
+        assertEquals(JsonPrimitive(120), obj(String(cloud.snapshot().getValue("tags/t1.json")))["billingNote"])
     }
 
     @Test fun aNoteWithoutUnknownFieldsIsUploadedExactlyAsBefore() = runAppTest {

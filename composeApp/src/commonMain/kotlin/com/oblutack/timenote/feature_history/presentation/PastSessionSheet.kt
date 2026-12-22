@@ -46,6 +46,7 @@ import com.oblutack.timenote.feature_history.domain.PastSessionDraft
 import com.oblutack.timenote.feature_history.domain.buildPastSession
 import com.oblutack.timenote.feature_history.domain.clockText
 import com.oblutack.timenote.feature_history.domain.defaultPastDraft
+import com.oblutack.timenote.feature_history.domain.forPicking
 import com.oblutack.timenote.feature_history.domain.endMillis
 import com.oblutack.timenote.feature_history.domain.overlappingSession
 import com.oblutack.timenote.feature_history.domain.pastSessionProblem
@@ -152,7 +153,7 @@ fun PastSessionSheet(onDismiss: () -> Unit) {
                 onPlus = { draft = draft.copy(breakMinutes = (draft.breakMinutes + stepFor(draft.breakMinutes)).coerceAtMost(PAST_MAX_MINUTES)) }
             )
 
-            val activeFolders = folders.filter { !it.isDeleted }
+            val activeFolders = folders.filter { !it.isDeleted }.forPicking(folderId)
             if (activeFolders.isNotEmpty()) {
                 PastLabel("FOLDER")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

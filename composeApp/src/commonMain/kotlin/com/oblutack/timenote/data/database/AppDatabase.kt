@@ -10,7 +10,7 @@ import androidx.room.RoomDatabaseConstructor
 
 // Bump this together with adding a MIGRATION_n_m below and listing it in ALL_MIGRATIONS.
 // MigrationsTest fails if the chain from version 2 to DATABASE_VERSION has a gap.
-const val DATABASE_VERSION = 12
+const val DATABASE_VERSION = 13
 
 @Database(
     entities = [
@@ -142,6 +142,15 @@ val MIGRATION_11_12 = object : Migration(11, 12) {
     }
 }
 
+/** Version 13: project settings on a folder (time budget, deadline, archived). Three new columns, old rows keep their values. */
+val MIGRATION_12_13 = object : Migration(12, 13) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE project_folders ADD COLUMN budgetHours INTEGER DEFAULT NULL")
+        connection.execSQL("ALTER TABLE project_folders ADD COLUMN deadlineDay INTEGER DEFAULT NULL")
+        connection.execSQL("ALTER TABLE project_folders ADD COLUMN isArchived INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
 /** Every migration, registered in one place so a new one can't be forgotten in MainActivity. */
 val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_2_3,
@@ -154,4 +163,5 @@ val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_9_10,
     MIGRATION_10_11,
     MIGRATION_11_12,
+    MIGRATION_12_13,
 )

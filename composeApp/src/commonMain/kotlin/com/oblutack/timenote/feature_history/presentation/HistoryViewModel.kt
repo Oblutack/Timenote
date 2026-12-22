@@ -346,6 +346,11 @@ class HistoryViewModel(
         sessionRepository.toggleFolderPin(id)
     }
 
+    fun toggleFolderArchived(id: String) {
+        val folder = folders.value.find { it.id == id } ?: return
+        sessionRepository.saveFolder(folder.copy(isArchived = !folder.isArchived))
+    }
+
     /**
      * A copy of a session to start from: the same title (with "(copy)"), folder, tags and description, but no time, no
      * timeline and no voice memos. Returns the id of the copy.

@@ -149,7 +149,10 @@ fun SyncFolder.clampedTo(limit: Long): SyncFolder = copy(
         description = fields.description.clamp(limit),
         color = fields.color.clamp(limit),
         isPinned = fields.isPinned.clamp(limit),
-        deletedAt = fields.deletedAt.clamp(limit)
+        deletedAt = fields.deletedAt.clamp(limit),
+        budgetHours = fields.budgetHours.clamp(limit),
+        deadline = fields.deadline.clamp(limit),
+        archived = fields.archived.clamp(limit)
     )
 )
 

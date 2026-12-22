@@ -49,6 +49,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.oblutack.timenote.feature_history.domain.ProjectFolder
+import com.oblutack.timenote.feature_history.domain.forPicking
 import com.oblutack.timenote.feature_history.domain.Timenote
 import com.oblutack.timenote.feature_history.domain.TimenoteFolder
 import androidx.compose.foundation.shape.CircleShape
@@ -270,7 +271,7 @@ fun FolderPickerSheet(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(folders) { folder ->
+                    items(folders.forPicking(currentFolderId)) { folder ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
