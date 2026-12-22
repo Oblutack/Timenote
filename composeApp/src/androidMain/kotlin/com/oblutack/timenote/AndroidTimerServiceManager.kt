@@ -11,6 +11,7 @@ class AndroidTimerServiceManager(private val context: Context) : TimerServiceMan
     override fun startService() {
         TimerTileState.running = true
         TimerTileState.paused = false
+        if (TimerTileState.clockBaseMillis == 0L) TimerTileState.clockBaseMillis = System.currentTimeMillis()
         TimerTileState.refresh(context)
         try {
             val intent = Intent(context, TimerForegroundService::class.java)
@@ -26,6 +27,7 @@ class AndroidTimerServiceManager(private val context: Context) : TimerServiceMan
         TimerTileState.running = false
         TimerTileState.paused = false
         TimerTileState.title = null
+        TimerTileState.clockBaseMillis = 0L
         TimerTileState.refresh(context)
         try {
             val intent = Intent(context, TimerForegroundService::class.java).apply { action = "STOP" }
@@ -41,6 +43,7 @@ class AndroidTimerServiceManager(private val context: Context) : TimerServiceMan
         TimerTileState.running = true
         TimerTileState.paused = notification.isPaused
         TimerTileState.title = notification.title
+        TimerTileState.clockBaseMillis = notification.clockBaseMillis
         TimerTileState.refresh(context)
         try {
             val intent = Intent(context, TimerForegroundService::class.java)

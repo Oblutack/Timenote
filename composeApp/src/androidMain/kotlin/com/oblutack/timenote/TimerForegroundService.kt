@@ -48,16 +48,15 @@ class TimerForegroundService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        val commands = (application as TimenoteApplication).container.serviceCommands
+        val container = (application as TimenoteApplication).container
         when (intent?.action) {
-            ACTION_PAUSE -> commands.tryEmit(TimerServiceCommand.PAUSE)
-            ACTION_RESUME -> commands.tryEmit(TimerServiceCommand.RESUME)
-            ACTION_END -> commands.tryEmit(TimerServiceCommand.END)
+            ACTION_PAUSE -> container.sendTimerCommand(TimerServiceCommand.PAUSE)
+            ACTION_RESUME -> container.sendTimerCommand(TimerServiceCommand.RESUME)
+            ACTION_END -> container.sendTimerCommand(TimerServiceCommand.END)
             ACTION_NOTE -> {
                 val text = intent.let { RemoteInput.getResultsFromIntent(it) }?.getCharSequence(KEY_NOTE)?.toString()?.trim().orEmpty()
-                // Without the app's screen there may be nobody listening: say so instead of pretending the note was added.
-                val heard = commands.subscriptionCount.value > 0
-                if (text.isNotEmpty() && heard && commands.tryEmit(TimerServiceCommand.AddNote(text))) {
+                // The engine lives as long as the app's process, so the note is heard even with the screen closed
+                if (text.isNotEmpty() && container.sendTimerCommand(TimerServiceCommand.AddNote(text))) {
                     flash(NOTE_ADDED)
                 } else if (text.isNotEmpty()) {
                     flash(OPEN_FIRST)

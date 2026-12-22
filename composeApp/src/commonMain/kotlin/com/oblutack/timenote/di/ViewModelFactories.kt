@@ -12,20 +12,7 @@ import com.oblutack.timenote.feature_settings.presentation.SyncSettingsViewModel
 // screens, so a screen can still be given a different ViewModel (e.g. one built with fakes).
 
 @Composable
-fun timerViewModel(): TimerViewModel {
-    val container = LocalAppContainer.current
-    return viewModel {
-        TimerViewModel(
-            sessionRepository = container.sessionRepository,
-            settingsRepository = container.settingsRepository,
-            timerServiceManager = container.timerServiceManager,
-            audioRecorder = container.audioRecorder,
-            audioFiles = container.audioFiles,
-            serviceCommands = container.serviceCommands,
-            silencer = container.sessionSilencer
-        )
-    }
-}
+fun timerViewModel(): TimerViewModel = LocalAppContainer.current.timerEngine
 
 @Composable
 fun historyViewModel(): HistoryViewModel {

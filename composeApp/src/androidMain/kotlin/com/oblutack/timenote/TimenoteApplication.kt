@@ -136,7 +136,13 @@ class TimenoteApplication : Application() {
             sessionRepository.timenotes
                 .map { continueChips(it, limit = 1).firstOrNull() }
                 .distinctUntilChanged()
-                .collect { chip -> LauncherShortcuts.setContinue(this@TimenoteApplication, chip) }
+                .collect { chip ->
+                    LauncherShortcuts.setContinue(this@TimenoteApplication, chip)
+                    // the home-screen widget offers the same session while idle
+                    TimerTileState.lastId = chip?.id
+                    TimerTileState.lastTitle = chip?.title
+                    TimerWidgetProvider.refreshAll(this@TimenoteApplication)
+                }
         }
 
         // The first run of this version picks the theme: people who already use the app keep their dark look, a new

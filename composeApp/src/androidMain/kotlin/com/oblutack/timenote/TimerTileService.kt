@@ -22,6 +22,11 @@ object TimerTileState {
     @Volatile var running = false
     @Volatile var paused = false
     @Volatile var title: String? = null
+    /** The session clock counts up from here (wall clock): the start of the session, or of the break while paused. */
+    @Volatile var clockBaseMillis = 0L
+    /** The most recent saved session, offered by the widget while idle. */
+    @Volatile var lastTitle: String? = null
+    @Volatile var lastId: String? = null
 
     /** The tile while it is on screen (the shade is open); null otherwise. */
     @Volatile internal var listening: TimerTileService? = null
@@ -31,6 +36,7 @@ object TimerTileState {
      * something while the tile is added to Quick Settings).
      */
     fun refresh(context: Context) {
+        TimerWidgetProvider.refreshAll(context)
         try {
             val open = listening
             if (open != null) {
@@ -71,8 +77,8 @@ class TimerTileService : TileService() {
         val view = tileView(TimerTileState.running, TimerTileState.paused, TimerTileState.title)
         when (view.mode) {
             TileMode.IDLE -> openAppAndStart()
-            TileMode.RUNNING -> (application as TimenoteApplication).container.serviceCommands.tryEmit(TimerServiceCommand.PAUSE)
-            TileMode.ON_BREAK -> (application as TimenoteApplication).container.serviceCommands.tryEmit(TimerServiceCommand.RESUME)
+            TileMode.RUNNING -> (application as TimenoteApplication).container.sendTimerCommand(TimerServiceCommand.PAUSE)
+            TileMode.ON_BREAK -> (application as TimenoteApplication).container.sendTimerCommand(TimerServiceCommand.RESUME)
         }
     }
 

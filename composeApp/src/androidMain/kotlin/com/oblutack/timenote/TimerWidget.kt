@@ -1,0 +1,109 @@
+package com.oblutack.timenote
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.SystemClock
+import android.widget.RemoteViews
+import com.oblutack.timenote.backup.EXTRA_OPEN_ROUTE
+import com.oblutack.timenote.core.START_SESSION_ROUTE
+import com.oblutack.timenote.core.WidgetMode
+import com.oblutack.timenote.core.continueSessionRoute
+import com.oblutack.timenote.core.logError
+import com.oblutack.timenote.core.widgetView
+import com.oblutack.timenote.feature_timer.domain.TimerServiceCommand
+
+/**
+ * The home-screen Session widget: Start while idle, the running time with Pause and "+ Note" while a session runs, Resume while
+ * it is paused. The time ticks on the phone's own chronometer, so nothing wakes up every second: the widget is redrawn only when
+ * [TimerTileState.refresh] says the session changed.
+ */
+class TimerWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        val views = build(context)
+        appWidgetIds.forEach { appWidgetManager.updateAppWidget(it, views) }
+    }
+
+    companion object {
+        /** Redraws every Session widget on the home screens (nothing happens when there is none). */
+        fun refreshAll(context: Context) {
+            try {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, TimerWidgetProvider::class.java))
+                if (ids.isEmpty()) return
+                val views = build(context)
+                ids.forEach { manager.updateAppWidget(it, views) }
+            } catch (e: Exception) { logError("TimerWidget", "Could not refresh the widget", e) }
+        }
+
+        internal fun build(context: Context): RemoteViews {
+            val state = TimerTileState
+            val view = widgetView(state.running, state.paused, state.title, state.lastTitle)
+            val views = RemoteViews(context.packageName, R.layout.widget_session)
+            views.setTextViewText(R.id.widget_label, view.label)
+            views.setTextViewText(R.id.widget_title, view.title)
+            views.setTextViewText(R.id.widget_primary, view.primary)
+            views.setViewVisibility(R.id.widget_note, if (view.noteVisible) android.view.View.VISIBLE else android.view.View.GONE)
+            views.setViewVisibility(R.id.widget_clock, if (view.clockVisible) android.view.View.VISIBLE else android.view.View.GONE)
+            if (view.clockVisible) {
+                // the clock counts up from the session's start (or from the start of the break) on the system chronometer
+                val base = SystemClock.elapsedRealtime() - (System.currentTimeMillis() - state.clockBaseMillis).coerceAtLeast(0L)
+                views.setChronometer(R.id.widget_clock, base, null, true)
+            }
+            views.setInt(R.id.widget_primary, "setBackgroundResource", if (view.mode == WidgetMode.ON_BREAK) R.drawable.widget_button_pause else R.drawable.widget_button_primary)
+
+            val openTimer = openApp(context, 10, "timer")
+            when (view.mode) {
+                WidgetMode.IDLE -> {
+                    views.setOnClickPendingIntent(R.id.widget_primary, openApp(context, 11, START_SESSION_ROUTE))
+                    val last = state.lastId
+                    views.setOnClickPendingIntent(R.id.widget_info, if (last != null) openApp(context, 12, continueSessionRoute(last)) else openTimer)
+                }
+                WidgetMode.RUNNING -> {
+                    views.setOnClickPendingIntent(R.id.widget_primary, command(context, 13, TimerWidgetActions.PAUSE))
+                    views.setOnClickPendingIntent(R.id.widget_note, openTimer)
+                    views.setOnClickPendingIntent(R.id.widget_info, openTimer)
+                }
+                WidgetMode.ON_BREAK -> {
+                    views.setOnClickPendingIntent(R.id.widget_primary, command(context, 14, TimerWidgetActions.RESUME))
+                    views.setOnClickPendingIntent(R.id.widget_note, openTimer)
+                    views.setOnClickPendingIntent(R.id.widget_info, openTimer)
+                }
+            }
+            return views
+        }
+
+        private fun openApp(context: Context, code: Int, route: String): PendingIntent {
+            val intent = Intent(context, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                putExtra(EXTRA_OPEN_ROUTE, route)
+            }
+            return PendingIntent.getActivity(context, code, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        }
+
+        private fun command(context: Context, code: Int, action: String): PendingIntent {
+            val intent = Intent(context, TimerWidgetActionReceiver::class.java).setAction(action)
+            return PendingIntent.getBroadcast(context, code, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        }
+    }
+}
+
+object TimerWidgetActions {
+    const val PAUSE = "com.oblutack.timenote.widget.PAUSE"
+    const val RESUME = "com.oblutack.timenote.widget.RESUME"
+}
+
+/** Receives the widget's Pause and Resume taps (not exported: only this app's own widget can send them) and hands them to the engine. */
+class TimerWidgetActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val container = (context.applicationContext as TimenoteApplication).container
+        when (intent.action) {
+            TimerWidgetActions.PAUSE -> container.sendTimerCommand(TimerServiceCommand.PAUSE)
+            TimerWidgetActions.RESUME -> container.sendTimerCommand(TimerServiceCommand.RESUME)
+        }
+    }
+}

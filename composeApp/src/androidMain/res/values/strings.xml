@@ -2,4 +2,5 @@
     <string name="app_name">Timenote</string>
     <string name="shortcut_start_short">Start</string>
     <string name="shortcut_start_long">Start a session</string>
+    <string name="widget_session_description">Start, pause and resume your session from the home screen</string>
 </resources>

@@ -87,6 +87,24 @@
             </intent-filter>
         </service>
 
+        <!-- The home-screen Session widget -->
+        <receiver
+            android:name="com.oblutack.timenote.TimerWidgetProvider"
+            android:exported="true"
+            android:label="Timenote session">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/timer_widget_info" />
+        </receiver>
+
+        <!-- Pause and Resume taps from the widget (only the widget's own buttons can send them) -->
+        <receiver
+            android:name="com.oblutack.timenote.TimerWidgetActionReceiver"
+            android:exported="false" />
+
         <!-- The chime when a focus block is full -->
         <receiver
             android:name="com.oblutack.timenote.BlockEndReceiver"

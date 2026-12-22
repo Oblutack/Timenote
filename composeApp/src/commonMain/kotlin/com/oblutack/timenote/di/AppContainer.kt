@@ -13,6 +13,7 @@ import com.oblutack.timenote.feature_timer.domain.AudioPlayer
 import com.oblutack.timenote.feature_timer.domain.AudioRecorder
 import com.oblutack.timenote.feature_timer.domain.TimerServiceCommand
 import com.oblutack.timenote.feature_timer.domain.TimerServiceManager
+import com.oblutack.timenote.feature_timer.presentation.TimerViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import com.oblutack.timenote.core.AppInfo
 import com.oblutack.timenote.core.AudioFiles
@@ -66,6 +67,32 @@ class AppContainer(
 ) {
     /** Turns Do Not Disturb on for a running session when the person asked for it. */
     val sessionSilencer: SessionSilencer? = doNotDisturb?.let { SessionSilencer(it, settingsRepository) }
+
+    /**
+     * The session engine: one timer for the whole life of the app's process, shared by the timer screen, the notification
+     * buttons, the Quick Settings tile and the home-screen widget. It is built the first time any of them needs it (so a
+     * button pressed while the screen is closed still reaches a running session) and is never cleared with a screen.
+     */
+    val timerEngine: TimerViewModel by lazy {
+        TimerViewModel(
+            sessionRepository = sessionRepository,
+            settingsRepository = settingsRepository,
+            timerServiceManager = timerServiceManager,
+            audioRecorder = audioRecorder,
+            audioFiles = audioFiles,
+            serviceCommands = serviceCommands,
+            silencer = sessionSilencer
+        )
+    }
+
+    /**
+     * Sends a command (Pause, Resume, End, a note) to the running session from outside the app's screen: the engine is made
+     * first, so there is always somebody listening. Call it on the main thread.
+     */
+    fun sendTimerCommand(command: TimerServiceCommand): Boolean {
+        timerEngine
+        return serviceCommands.tryEmit(command)
+    }
 }
 
 val LocalAppContainer = staticCompositionLocalOf<AppContainer> {
