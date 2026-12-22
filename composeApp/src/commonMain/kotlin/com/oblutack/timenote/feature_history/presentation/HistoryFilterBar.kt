@@ -216,10 +216,10 @@ fun HistoryFilterChips(
     }
 }
 
-/** Which days: quick ranges, or one day picked on the heatmap. */
+/** Which days: quick ranges (one day is picked on the strip of the last 14 days). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DateFilterSheet(current: DateFilter, onSelect: (DateFilter) -> Unit, onPickDay: () -> Unit, onDismiss: () -> Unit) {
+fun DateFilterSheet(current: DateFilter, onSelect: (DateFilter) -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceDark) {
         Column(modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 48.dp)) {
             Text("Date", color = TextPrimary, fontSize = TnType.Title, fontWeight = FontWeight.Bold)
@@ -234,7 +234,6 @@ fun DateFilterSheet(current: DateFilter, onSelect: (DateFilter) -> Unit, onPickD
             options.forEach { (label, value) ->
                 SheetOption(label = label, selected = current == value) { onSelect(value) }
             }
-            SheetOption(label = "Pick a day on the heatmap", selected = current is DateFilter.Day, onClick = onPickDay)
         }
     }
 }

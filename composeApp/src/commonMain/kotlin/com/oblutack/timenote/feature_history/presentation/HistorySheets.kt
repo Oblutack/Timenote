@@ -49,7 +49,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Warning
-import com.oblutack.timenote.feature_history.domain.DailySummary
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -340,76 +339,6 @@ fun DeleteBranchSheet(
 
                 TextButton(onClick = { onCancel() }) {
                     Text("Cancel", color = TextSecondary)
-                }
-            }
-        }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun DailySummarySheet(
-    summary: DailySummary,
-    onDismiss: () -> Unit
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val topTag = summary.topTag
-
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = sheetState,
-            containerColor = SurfaceDark
-        ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 48.dp)) {
-
-                // Formatted Date (e.g., "May 18, 2026")
-                val monthStr = summary.date.month.name.lowercase().replaceFirstChar { it.uppercase() }.take(3)
-                Text(
-                    text = "$monthStr ${summary.date.dayOfMonth}, ${summary.date.year}",
-                    color = TextSecondary,
-                    fontSize = TnType.Body,
-                    fontWeight = FontWeight.Medium
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Total Focused Time
-                val h = summary.totalSeconds / 3600
-                val m = (summary.totalSeconds % 3600) / 60
-                val timeStr = if (h > 0) "${h}h ${m}m" else "${m}m"
-
-                Text(
-                    text = timeStr,
-                    color = TextPrimary,
-                    fontSize = 40.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Details Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Sessions: ${summary.sessionCount}", color = TextPrimary, fontSize = TnType.BodyLarge, fontWeight = FontWeight.Medium)
-
-                    if (topTag != null) {
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Box(modifier = Modifier.width(1.dp).height(16.dp).background(TextSecondary.copy(alpha=0.3f)))
-                        Spacer(modifier = Modifier.width(16.dp))
-
-                        Text("Top Tag:", color = TextSecondary, fontSize = TnType.Body)
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .clip(TnShape.Pill)
-                                .border(1.dp, topTag.color, TnShape.Pill)
-                                .padding(horizontal = 12.dp, vertical = 4.dp)
-                        ) {
-                            Text(topTag.name, color = topTag.color, fontSize = TnType.Caption)
-                        }
-                    }
                 }
             }
         }

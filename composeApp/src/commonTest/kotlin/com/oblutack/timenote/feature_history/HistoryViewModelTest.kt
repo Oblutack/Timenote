@@ -133,34 +133,6 @@ class HistoryViewModelTest {
         assertEquals(Pair(3, 3), env.vm.streaks.value)
     }
 
-    @Test fun dailySummaryShowsTotalCountAndTopTag() = runAppTest {
-        val env = HistoryEnv(this)
-        val focus = testTag("focus", "Focus")
-        val admin = testTag("admin", "Admin")
-        env.sessions.saveTimenote(testNote("a", createdAt = NOW, activeSeconds = 600).copy(tags = listOf(focus)))
-        env.sessions.saveTimenote(testNote("b", createdAt = NOW + 1_000, activeSeconds = 300).copy(tags = listOf(focus, admin)))
-
-        val date = Instant.fromEpochMilliseconds(NOW).toLocalDateTime(TimeZone.currentSystemDefault()).date
-        env.vm.selectDateForSummary(date)
-
-        val summary = env.vm.selectedDailySummary.value!!
-        assertEquals(900, summary.totalSeconds)
-        assertEquals(2, summary.sessionCount)
-        assertEquals("Focus", summary.topTag?.name)
-
-        env.vm.closeDailySummary()
-        assertNull(env.vm.selectedDailySummary.value)
-    }
-
-    @Test fun dailySummaryForAnEmptyDayIsZero() = runAppTest {
-        val env = HistoryEnv(this)
-        val date = Instant.fromEpochMilliseconds(NOW - 10 * DAY).toLocalDateTime(TimeZone.currentSystemDefault()).date
-        env.vm.selectDateForSummary(date)
-        val summary = env.vm.selectedDailySummary.value!!
-        assertEquals(0, summary.sessionCount)
-        assertNull(summary.topTag)
-    }
-
     // --- filters ---
 
     @Test fun tagFiltersToggleAndClear() = runAppTest {

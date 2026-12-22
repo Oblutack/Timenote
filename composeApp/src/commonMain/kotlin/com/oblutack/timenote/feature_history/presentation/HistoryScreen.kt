@@ -114,7 +114,6 @@ fun HistoryScreen(
     val recentSessions by viewModel.sessions.collectAsState()
     val folders by viewModel.folders.collectAsState(initial = emptyList())
 
-    var isCalendarView by remember { mutableStateOf(false) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
     val today = remember {
@@ -137,7 +136,7 @@ fun HistoryScreen(
     // --- Apply Filters and Sort ---
     val extraFilter by viewModel.filter.collectAsState()
     val filter = extraFilter.copy(tagIds = selectedFilterTags)
-    // A day picked on the heatmap
+    // A day picked on the strip of the last 14 days
     val selectedDate = (filter.date as? DateFilter.Day)?.date
     val filtered = remember(recentSessions, filter, searchQuery, today) {
         filterSessions(recentSessions, filter, searchQuery, today, TimeZone.currentSystemDefault(), getCurrentTimeMillis())
@@ -190,12 +189,11 @@ fun HistoryScreen(
     val tipSettings = com.oblutack.timenote.di.LocalAppContainer.current.settingsRepository
     LaunchedEffect(selecting) { if (selecting) tipSettings.markTipSeen(com.oblutack.timenote.feature_welcome.TipIds.SELECT) }
     val streaks by viewModel.streaks.collectAsState()
-    val selectedDailySummary by viewModel.selectedDailySummary.collectAsState()
     val backupReminder by viewModel.backupReminder.collectAsState()
 
     // selectedTab (0 = Timenotes, 1 = Folders) is hoisted into App.kt so it survives navigation
 
-    val isPopupOpen = folderBeingEditedId != null || sessionPendingDelete != null || bulkPendingDelete != null || selectedDailySummary != null
+    val isPopupOpen = folderBeingEditedId != null || sessionPendingDelete != null || bulkPendingDelete != null
 
     val blurRadius by androidx.compose.animation.core.animateDpAsState(
         targetValue = if (enableBlur && isPopupOpen) 16.dp else 0.dp,
@@ -268,7 +266,7 @@ fun HistoryScreen(
                     onTogglePinned = { viewModel.togglePinnedOnly() },
                     onCycleRating = { viewModel.cycleMinRating() },
                     onCycleOutcome = { viewModel.cycleOutcomeFilter() },
-                    onClearAll = { isCalendarView = false; viewModel.clearAllFilters() }
+                    onClearAll = { viewModel.clearAllFilters() }
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -282,7 +280,7 @@ fun HistoryScreen(
                     )
                 }
 
-                LaunchedEffect(sortOption, selectedFilterTags, isCalendarView) {
+                LaunchedEffect(sortOption, selectedFilterTags) {
                     if (finalDisplaySessions.isNotEmpty()) {
                         listState.animateScrollToItem(0)
                     }
@@ -336,25 +334,18 @@ fun HistoryScreen(
                                 }
                             }
 
-                            item {
-                                AnimatedVisibility(
-                                    visible = isCalendarView,
-                                    enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
-                                    exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()
-                                ) {
-                                    FlowHeatmap(
-                                        heatmapData = heatmapData, // THE FIX: Correct parameter name
-                                        selectedDate = selectedDate, // THE FIX: Pass the missing parameter
-                                        streaks = streaks,
-                                        onDateSelected = { clickedDate ->
-                                            // Tapping a day filters the list to it; tapping it again clears the filter
-                                            if (selectedDate == clickedDate) {
-                                                viewModel.setDateFilter(DateFilter.Any)
-                                            } else {
-                                                viewModel.setDateFilter(DateFilter.Day(clickedDate))
-                                                viewModel.selectDateForSummary(clickedDate)
-                                            }
-                                        }
+                            // The last 14 days: a tap on a day shows only that day; the title opens Insights
+                            if (heatmapData.isNotEmpty() && !selecting) {
+                                item {
+                                    DayStrip(
+                                        totals = heatmapData,
+                                        today = today,
+                                        selectedDate = selectedDate,
+                                        currentStreak = streaks.first,
+                                        onDayClick = { clicked ->
+                                            viewModel.setDateFilter(if (selectedDate == clicked) DateFilter.Any else DateFilter.Day(clicked))
+                                        },
+                                        onOpenInsights = onInsightsClick
                                     )
                                 }
                             }
@@ -374,7 +365,7 @@ fun HistoryScreen(
                                     title = "No matches",
                                     hint = "Try other words, or fewer tags.",
                                     actionLabel = "Clear search and filters",
-                                    onAction = { isCalendarView = false; viewModel.clearAllFilters() }
+                                    onAction = { viewModel.clearAllFilters() }
                                 )
                                 HistoryEmpty.NothingYet -> EmptyState(
                                     icon = Icons.Default.PlayArrow,
@@ -541,12 +532,6 @@ fun HistoryScreen(
             current = filter.date,
             onSelect = {
                 viewModel.setDateFilter(it)
-                isCalendarView = false
-                isDateSheetOpen = false
-            },
-            onPickDay = {
-                // The heatmap opens above the list; tapping a day on it sets the filter
-                isCalendarView = true
                 isDateSheetOpen = false
             },
             onDismiss = { isDateSheetOpen = false }
@@ -618,7 +603,4 @@ fun HistoryScreen(
         )
     }
 
-    selectedDailySummary?.let { summary ->
-        DailySummarySheet(summary = summary, onDismiss = { viewModel.closeDailySummary() })
-    }
 }

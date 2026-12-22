@@ -28,7 +28,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.toLocalDateTime
-import com.oblutack.timenote.feature_history.domain.DailySummary
 import com.oblutack.timenote.feature_history.domain.Timenote
 import com.oblutack.timenote.getCurrentTimeMillis
 import kotlinx.coroutines.flow.SharingStarted
@@ -109,39 +108,6 @@ class HistoryViewModel(
             .toLocalDateTime(TimeZone.currentSystemDefault()).date
         com.oblutack.timenote.core.calculateStreaks(activeDates, today)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Pair(0, 0))
-
-    // --- DAILY SUMMARY STATE ---
-    private val _selectedDailySummary = MutableStateFlow<DailySummary?>(null)
-    val selectedDailySummary = _selectedDailySummary.asStateFlow()
-
-    fun selectDateForSummary(date: LocalDate) {
-        val sessionsOnDate = sessions.value.filter { session ->
-            val instant = Instant.fromEpochMilliseconds(
-                if (session.createdAt > 0L) session.createdAt else now()
-            )
-            instant.toLocalDateTime(TimeZone.currentSystemDefault()).date == date
-        }
-
-        if (sessionsOnDate.isEmpty()) {
-            _selectedDailySummary.value = DailySummary(date, 0, 0, null)
-            return
-        }
-
-        val totalSecs = sessionsOnDate.sumOf { it.activeSeconds }
-        val count = sessionsOnDate.size
-
-        // Find the most used tag on that day!
-        val topTag = sessionsOnDate.flatMap { it.tags }
-            .groupingBy { it }
-            .eachCount()
-            .maxByOrNull { it.value }?.key
-
-        _selectedDailySummary.value = DailySummary(date, totalSecs, count, topTag)
-    }
-
-    fun closeDailySummary() {
-        _selectedDailySummary.value = null
-    }
 
     val folders = sessionRepository.folders
     val tags = sessionRepository.tags

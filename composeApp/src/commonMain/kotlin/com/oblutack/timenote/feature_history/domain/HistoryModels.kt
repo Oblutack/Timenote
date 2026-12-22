@@ -77,11 +77,4 @@ val mockFolders = listOf(
     TimenoteFolder("4", "Personal", null, 3, Palette.Purple)  // <-- Added 'null,'
 )
 
-data class DailySummary(
-    val date: LocalDate,
-    val totalSeconds: Int,
-    val sessionCount: Int,
-    val topTag: TimenoteFolder?
-)
-
 
