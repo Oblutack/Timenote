@@ -15,6 +15,7 @@ import com.oblutack.timenote.ui.theme.TextPrimary
 import com.oblutack.timenote.ui.theme.TextSecondary
 import com.oblutack.timenote.core.STILL_WORKING_ROUTE
 import com.oblutack.timenote.core.START_SESSION_ROUTE
+import com.oblutack.timenote.core.startedFolderId
 import com.oblutack.timenote.core.startedTemplateId
 import kotlinx.coroutines.flow.first
 import com.oblutack.timenote.core.continuedSessionId
@@ -160,6 +161,15 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                         timerViewModel.onAction(TimerAction.ApplyTemplate(template))
                         timerViewModel.onAction(TimerAction.Start)
                     }
+                }
+                onLaunchRouteHandled()
+            } else if (startedFolderId(launchRoute) != null) {
+                // The Project widget: the timer, started in that folder (a running session is left alone)
+                val id = startedFolderId(launchRoute)!!
+                navController.navigate("timer") { launchSingleTop = true }
+                if (!timerState.isRunning && !timerState.isPaused) permissions.notifications {
+                    timerViewModel.onAction(TimerAction.PrepareInFolder(id))
+                    timerViewModel.onAction(TimerAction.Start)
                 }
                 onLaunchRouteHandled()
             } else if (launchRoute == START_SESSION_ROUTE) {

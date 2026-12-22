@@ -159,6 +159,19 @@ class TimenoteApplication : Application() {
             }
         }
 
+        // The Project widgets follow the folders and the saved work
+        appScope.launch {
+            kotlinx.coroutines.flow.combine(sessionRepository.timenotes, sessionRepository.folders) { sessions, folders -> sessions to folders }
+                .collect { (sessions, folders) ->
+                    // The first value is the empty one before the database answered: a widget would call its folder gone
+                    if (folders.isEmpty() && !ProjectWidgetData.loaded) return@collect
+                    ProjectWidgetData.sessions = sessions
+                    ProjectWidgetData.folders = folders
+                    ProjectWidgetData.loaded = true
+                    ProjectWidgetProvider.refreshAll(this@TimenoteApplication)
+                }
+        }
+
         // The Templates widgets follow the saved templates
         appScope.launch {
             container.templateRepository.templates.collect { templates ->
