@@ -38,6 +38,7 @@ kotlin {
             implementation(libs.play.services.auth)
             implementation(libs.androidx.work.runtime)
             implementation(libs.androidx.biometric)
+            implementation(libs.androidx.wear.ongoing)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)

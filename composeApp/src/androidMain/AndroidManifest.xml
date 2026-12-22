@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- The watch library asks for Android 7.1, the app supports 7.0: it is only used from Android 8 on (a paired watch needs that) -->
+    <uses-sdk tools:overrideLibrary="androidx.wear.ongoing" />
+
     <!-- 1. PERMISSIONS REQUIRED FOR FOREGROUND SERVICES -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- We use SPECIAL_USE as a timer doesn't fit standard media/location categories perfectly -->

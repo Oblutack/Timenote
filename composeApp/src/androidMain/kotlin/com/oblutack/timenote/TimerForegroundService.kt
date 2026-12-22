@@ -14,6 +14,8 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
+import androidx.wear.ongoing.OngoingActivity
+import androidx.wear.ongoing.Status
 import androidx.core.app.RemoteInput
 import com.oblutack.timenote.feature_timer.domain.SessionNotification
 import androidx.compose.ui.graphics.toArgb
@@ -145,7 +147,28 @@ class TimerForegroundService : Service() {
                     .build()
             )
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) runCatching { showOnWatch(builder, n, open) }
         return builder.build()
+    }
+
+    /**
+     * A paired watch shows the session on its watch face and launcher as an Ongoing Activity: the running clock while working,
+     * "On a break" while paused. It reuses this notification, so its Pause and End buttons come along.
+     */
+    private fun showOnWatch(builder: NotificationCompat.Builder, n: SessionNotification, open: PendingIntent) {
+        val status = Status.Builder().apply {
+            if (n.isPaused) {
+                addTemplate("#label#").addPart("label", Status.TextPart("On a break"))
+            } else {
+                addTemplate("#time#").addPart("time", Status.StopwatchPart(n.clockBaseMillis))
+            }
+        }.build()
+        OngoingActivity.Builder(applicationContext, NOTIFICATION_ID, builder)
+            .setStaticIcon(R.drawable.ic_notification)
+            .setTouchIntent(open)
+            .setStatus(status)
+            .build()
+            .apply(applicationContext)
     }
 
     /**
