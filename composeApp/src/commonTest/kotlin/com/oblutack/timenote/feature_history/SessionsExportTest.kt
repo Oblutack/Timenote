@@ -52,11 +52,11 @@ class SessionsExportTest {
     }
 
     @Test fun csvHasAHeaderAndOneRowPerSession() {
-        val list = listOf(s("a", 2026, 10, 10, 90, title = "Deep work, part 1", folder = "f1", tags = listOf("t1")).copy(rating = 4))
+        val list = listOf(s("a", 2026, 10, 10, 90, title = "Deep work, part 1", folder = "f1", tags = listOf("t1")))
         val csv = sessionsAsCsv(list, mapOf("f1" to "Thesis"), zone)
         val lines = csv.removePrefix("\uFEFF").trimEnd().lines()
-        assertEquals("Date,Start,End,Title,Folder,Tags,Focus minutes,Break minutes,Rating,Notes", lines[0])
-        assertEquals("2026-10-10,10:30,12:00,\"Deep work, part 1\",Thesis,t1,90.0,0.0,4,", lines[1])
+        assertEquals("Date,Start,End,Title,Folder,Tags,Focus minutes,Break minutes,Notes", lines[0])
+        assertEquals("2026-10-10,10:30,12:00,\"Deep work, part 1\",Thesis,t1,90.0,0.0,", lines[1])
         assertEquals(2, lines.size)
     }
 

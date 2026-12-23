@@ -58,7 +58,7 @@ class PersonalDevice(dao: TimenoteDao, name: String, lock: WriteLock, now: () ->
     val dayDao = FakeDayPageDao()
     val settings = SettingsRepository(FakeDataStore())
     var edits = 0
-    private val stamped = StampedPersonalEdits(dao, FakeDeviceId(name), lock, now) { edits++ }
+    private val stamped = StampedPersonalEdits(dao, FakeDeviceId(name), lock, now, onEdited = { edits++ })
     val goals = GoalRepository(goalDao, stamped)
     val templates = TemplateRepository(templateDao, stamped)
     val inbox = InboxRepository(inboxDao, stamped, now)

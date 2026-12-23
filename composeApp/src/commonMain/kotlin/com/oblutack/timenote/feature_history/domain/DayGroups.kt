@@ -54,7 +54,8 @@ fun groupSessionsByDay(
     fun bar(list: List<Timenote>): List<BarSegment> {
         val seconds = LinkedHashMap<Color, Int>()
         list.forEach { seconds[it.tags.identityColor(untagged)] = (seconds[it.tags.identityColor(untagged)] ?: 0) + it.activeSeconds }
-        return seconds.map { BarSegment(it.key, it.value) }.sortedByDescending { it.seconds }
+        // a session of zero seconds (a duplicate, one ended at once) has no part in the bar: a part without width crashes the row
+        return seconds.filterValues { it > 0 }.map { BarSegment(it.key, it.value) }.sortedByDescending { it.seconds }
     }
 
     val groups = mutableListOf<DayGroup>()

@@ -29,6 +29,20 @@ data class TimenoteFolder(
     @Serializable(with = ColorSerializer::class) val color: Color,
 )
 
+/**
+ * A session keeps a copy of each of its tags. Here the copies get the name, description and colour the tag has now, so an
+ * edited tag changes on every session. A tag that was deleted is not in [current]: the session keeps showing its copy.
+ */
+fun List<Timenote>.withCurrentTags(current: List<TimenoteFolder>): List<Timenote> {
+    val byId = current.associateBy { it.id }
+    return map { note ->
+        val tags = note.tags.map { copy ->
+            byId[copy.id]?.let { copy.copy(name = it.name, description = it.description, color = it.color) } ?: copy
+        }
+        if (tags == note.tags) note else note.copy(tags = tags)
+    }
+}
+
 /** The colour that stands for a session: the colour of its first tag, or [untagged] when it has none. */
 fun List<TimenoteFolder>.identityColor(untagged: Color): Color = firstOrNull()?.color ?: untagged
 
@@ -63,9 +77,7 @@ data class Timenote(
     val isDeleted: Boolean = false,
     val deletedAt: Long? = null,
     /** The earlier session this one continues, if any. */
-    val continuesId: String? = null,
-    /** How it went (1 to 5), if the person said. */
-    val rating: Int? = null
+    val continuesId: String? = null
 )
 
 val mockFolders = listOf(

@@ -175,19 +175,6 @@ class SyncMapperTest {
         assertNull(back.fields.continuesId.value)
     }
 
-    @Test fun theRatingOfASessionTravelsThroughTheSyncFile() {
-        val sync = stamped(fullNote().copy(rating = 4)).toSync(emptyList(), "dev")
-        assertEquals(4, sync.fields.rating.value)
-        assertEquals(4, sync.toEntity(lookup).first.toDomain().rating)
-    }
-
-    @Test fun aSyncFileWithoutARatingIsUnchangedAndStillReads() {
-        val sync = stamped(fullNote()).toSync(emptyList(), "dev")
-        val text = SyncJson.encodeToString(sync.copy(fields = sync.fields.copy(rating = SyncField(null, 0L, ""))))
-        assertTrue("rating" !in text, "an unset rating adds nothing to the file")
-        assertNull(SyncJson.decodeFromString<SyncNote>(text).fields.rating.value)
-    }
-
     @Test fun foldersRoundTripIncludingTrashAndPin() {
         val folder = FolderEntity("f1", "Writing", "novel", Color(0xFF4CAF50).value.toLong(), 1_000, true, false, null, 5_000)
         val trashed = FolderEntity("f2", "Old", null, Color(0xFFFF9800).value.toLong(), 900, false, true, 8_000, 8_000)

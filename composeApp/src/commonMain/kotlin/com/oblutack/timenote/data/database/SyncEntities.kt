@@ -101,7 +101,6 @@ object FieldNames {
     const val PARENT_ID = "parentId"
     const val PARENT_WAYPOINT_ID = "parentWaypointId"
     const val CONTINUES_ID = "continuesId"
-    const val RATING = "rating"
 
     /** The corrected start, end and timeline of a session. Not in [NOTE_ALL]: only a corrected session has this stamp. */
     const val TIMING = "timing"
@@ -118,7 +117,7 @@ object FieldNames {
     /** Whether a waypoint of a note (by its id) is starred. */
     fun highlight(eventId: String) = "highlight:$eventId"
 
-    val NOTE_ALL = listOf(TITLE, DESCRIPTION, FOLDER_ID, IS_PINNED, DELETED_AT, PARENT_ID, PARENT_WAYPOINT_ID, CONTINUES_ID, RATING)
+    val NOTE_ALL = listOf(TITLE, DESCRIPTION, FOLDER_ID, IS_PINNED, DELETED_AT, PARENT_ID, PARENT_WAYPOINT_ID, CONTINUES_ID)
     val FOLDER_ALL = listOf(NAME, DESCRIPTION, COLOR, IS_PINNED, DELETED_AT, ARCHIVED)
     val TAG_ALL = listOf(NAME, DESCRIPTION, COLOR, DELETED_AT)
 }

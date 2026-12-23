@@ -50,7 +50,6 @@ fun mergeNotes(a: SyncNote, b: SyncNote): SyncNote {
             parentId = newest(a.fields.parentId, b.fields.parentId),
             parentWaypointId = newest(a.fields.parentWaypointId, b.fields.parentWaypointId),
             continuesId = newest(a.fields.continuesId, b.fields.continuesId),
-            rating = newest(a.fields.rating, b.fields.rating),
             timing = newest(a.fields.timing, b.fields.timing)
         ),
         tags = mergeSet(a.tags, b.tags),

@@ -1,4 +1,11 @@
 package com.oblutack.timenote.feature_timer.presentation
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
+import com.oblutack.timenote.ui.components.ColorDots
 import com.oblutack.timenote.ui.components.SymbolText
 import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.ui.components.TnDropdownMenu
@@ -8,7 +15,6 @@ import com.oblutack.timenote.ui.components.TnMenuTone
 import com.oblutack.timenote.ui.haptics.rememberHaptics
 import com.oblutack.timenote.ui.haptics.Beat
 import com.oblutack.timenote.ui.theme.TnShape
-import com.oblutack.timenote.ui.theme.TagColorChoices
 import com.oblutack.timenote.ui.theme.TnTheme
 import com.oblutack.timenote.ui.theme.TnType
 import androidx.compose.foundation.background
@@ -36,8 +42,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -60,6 +64,7 @@ fun AddNoteSheet(
         LaunchedEffect(Unit) { noteFocus.requestFocus() } // ready to type as soon as the sheet opens
 
         ModalBottomSheet(
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             onDismissRequest = { onAction(TimerAction.DismissAddNoteDialog) },
             containerColor = SurfaceDark
         ) {
@@ -70,9 +75,11 @@ fun AddNoteSheet(
             ) {
                 Text(if (state.editingNoteId != null) "Edit note" else "Add Note", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(16.dp))
+                // The cursor starts after the text, so an edited note can be continued
+                var note by remember { mutableStateOf(TextFieldValue(state.dialogNoteText, TextRange(state.dialogNoteText.length))) }
                 OutlinedTextField(
-                    value = state.dialogNoteText,
-                    onValueChange = { onAction(TimerAction.UpdateDialogNoteText(it)) },
+                    value = note,
+                    onValueChange = { note = it; onAction(TimerAction.UpdateDialogNoteText(it.text)) },
                     placeholder = { Text("Write note here...", color = TextSecondary) },
                     modifier = Modifier.fillMaxWidth().focusRequester(noteFocus),
                     shape = TnShape.Medium,
@@ -86,28 +93,7 @@ fun AddNoteSheet(
                     )
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    val defaultColors = TagColorChoices
-                    val allColors = defaultColors + customColors.map { Color(it.toULong()) }
-
-                    allColors.forEach { color ->
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .background(color, CircleShape)
-                                .let {
-                                    if (color == state.dialogNoteColor) {
-                                        it.border(2.dp, TnTheme.colors.onBackground, CircleShape)
-                                    } else it
-                                }
-                                .clickable(role = Role.Button) { onAction(TimerAction.UpdateDialogNoteColor(color)) }
-                        )
-                    }
-                }
+                ColorDots(customColors, selected = state.dialogNoteColor) { color -> onAction(TimerAction.UpdateDialogNoteColor(color)) }
                 Spacer(modifier = Modifier.height(24.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -139,6 +125,7 @@ fun AddNoteSheet(
 @Composable
 fun StillWorkingSheet(prompt: StillWorkingPrompt, onAction: (TimerAction) -> Unit) {
     ModalBottomSheet(
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = { onAction(TimerAction.StillWorkingKeepGoing) },
         containerColor = SurfaceDark
     ) {
@@ -185,7 +172,10 @@ private fun SummaryStat(label: String, value: String, modifier: Modifier = Modif
     Column(modifier = modifier) {
         Text(label, color = TextSecondary, fontSize = TnType.Caption)
         Spacer(modifier = Modifier.height(4.dp))
-        Text(value, color = TextPrimary, fontSize = TnType.Subtitle, fontFamily = TnTheme.mono, fontWeight = FontWeight.Medium)
+        // three clocks side by side: with a large font they would break in the middle
+        com.oblutack.timenote.ui.components.LimitFontScale(max = 1.15f) {
+            Text(value, color = TextPrimary, fontSize = TnType.Subtitle, fontFamily = TnTheme.mono, fontWeight = FontWeight.Medium, maxLines = 1)
+        }
     }
 }
 
@@ -264,13 +254,6 @@ fun SessionSummarySheet(
                     text = if (summary.noteCount == 1) "1 note" else "${summary.noteCount} notes",
                     color = TextSecondary,
                     fontSize = TnType.Body
-                )
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // How it went: one optional tap
-                com.oblutack.timenote.feature_history.presentation.RatingStars(
-                    rating = state.reviewRating,
-                    onRating = { onAction(TimerAction.SetReviewRating(it)) }
                 )
                 Spacer(modifier = Modifier.height(24.dp))
 
@@ -405,7 +388,7 @@ fun SessionSummarySheet(
                 title = { Text("Discard this session?", color = TextPrimary) },
                 text = {
                     Text(
-                        "Its time and ${if (summary.noteCount == 1) "1 note" else "${summary.noteCount} notes"} will be thrown away. This cannot be undone.",
+                        "Its time${when (summary.noteCount) { 0 -> ""; 1 -> " and 1 note"; else -> " and ${summary.noteCount} notes" }} will be thrown away. This cannot be undone.",
                         color = TextSecondary
                     )
                 },
@@ -429,6 +412,7 @@ fun CreateTagSheet(
     onAction: (TimerAction) -> Unit
 ) {
         ModalBottomSheet(
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             onDismissRequest = { onAction(TimerAction.CloseCreateTagDialog) },
             containerColor = SurfaceDark
         ) {
@@ -476,28 +460,7 @@ fun CreateTagSheet(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    val defaultColors = TagColorChoices
-                    val allColors = defaultColors + customColors.map { Color(it.toULong()) }
-
-                    allColors.forEach { color ->
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .background(color, CircleShape)
-                                .let {
-                                    if (color == state.newTagColor) {
-                                        it.border(2.dp, TnTheme.colors.onBackground, CircleShape)
-                                    } else it
-                                }
-                                .clickable(role = Role.Button) { onAction(TimerAction.UpdateNewTagColor(color)) }
-                        )
-                    }
-                }
+                ColorDots(customColors, selected = state.newTagColor) { color -> onAction(TimerAction.UpdateNewTagColor(color)) }
 
                 Spacer(modifier = Modifier.height(24.dp))
 
@@ -512,6 +475,7 @@ fun CreateTagSheet(
                         Text("Cancel", color = TextSecondary)
                     }
                     Button(
+                        enabled = state.newTagName.isNotBlank(),
                         onClick = { onAction(TimerAction.SaveNewTag) },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = DefaultAccentColor, contentColor = TnTheme.colors.onAccent)
@@ -535,7 +499,7 @@ fun ManageTagsSheet(
                 onDismissRequest = { tagToDelete = null },
                 containerColor = SurfaceDark,
                 title = { Text("Delete \"${tag.name}\"?", color = TextPrimary) },
-                text = { Text("This tag is removed from your list of tags.", color = TextSecondary) },
+                text = { Text("It leaves your list of tags. Sessions that already have it keep it.", color = TextSecondary) },
                 confirmButton = {
                     TextButton(onClick = { onAction(TimerAction.DeleteTag(tag.id)); tagToDelete = null }) {
                         Text("Delete", color = TnTheme.colors.danger)
@@ -546,6 +510,7 @@ fun ManageTagsSheet(
         }
 
         ModalBottomSheet(
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             onDismissRequest = { onAction(TimerAction.CloseManageTagsSheet) },
             containerColor = SurfaceDark
         ) {
@@ -624,7 +589,7 @@ fun ManageTagsSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SharedStartSheet(text: String, onStart: () -> Unit, onInbox: () -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceDark) {
+    ModalBottomSheet(sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = onDismiss, containerColor = SurfaceDark) {
         Column(modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 48.dp)) {
             Text("Start a session with this?", color = TextPrimary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(8.dp))

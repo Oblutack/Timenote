@@ -55,7 +55,7 @@ private fun noteTexts(s: Timenote): List<String> =
 /** The sessions as CSV (UTF-8 with a byte-order mark so Excel reads accents right): one row per session. */
 fun sessionsAsCsv(sessions: List<Timenote>, folderNames: Map<String, String>, zone: TimeZone): String = buildString {
     append('\uFEFF')
-    appendLine("Date,Start,End,Title,Folder,Tags,Focus minutes,Break minutes,Rating,Notes")
+    appendLine("Date,Start,End,Title,Folder,Tags,Focus minutes,Break minutes,Notes")
     sessions.forEach { s ->
         val end = Instant.fromEpochMilliseconds(s.createdAt).toLocalDateTime(zone)
         val start = Instant.fromEpochMilliseconds(s.createdAt - (s.activeSeconds + s.pauseSeconds).coerceAtLeast(0) * 1000L).toLocalDateTime(zone)
@@ -69,7 +69,6 @@ fun sessionsAsCsv(sessions: List<Timenote>, folderNames: Map<String, String>, zo
             s.tags.joinToString("; ") { it.name },
             minutesText(s.activeSeconds),
             minutesText(s.pauseSeconds),
-            s.rating?.toString().orEmpty(),
             noteTexts(s).joinToString(" | ")
         )
         appendLine(cells.joinToString(",") { csvCell(it) })

@@ -69,8 +69,7 @@ fun buildSessionOfLength(
     workSeconds: Int,
     breakSeconds: Int,
     endMillis: Long,
-    newEventId: () -> String,
-    rating: Int? = null
+    newEventId: () -> String
 ): Timenote {
     val name = title.trim().ifBlank { "Untitled session" }
     val total = workSeconds + breakSeconds
@@ -94,7 +93,6 @@ fun buildSessionOfLength(
         activeSeconds = workSeconds,
         pauseSeconds = breakSeconds,
         createdAt = endMillis,
-        rating = rating,
         tags = tags,
         timelineEvents = timeline
     )

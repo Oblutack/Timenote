@@ -6,10 +6,16 @@ import com.oblutack.timenote.data.repository.SettingsRepository
 import com.oblutack.timenote.feature_welcome.TipIds
 import com.oblutack.timenote.testutil.FakeDataStore
 import com.oblutack.timenote.testutil.runAppTest
+import androidx.datastore.core.DataStore
+import androidx.datastore.core.IOException
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SettingsRepositoryTest {
     private fun newRepository() = SettingsRepository(FakeDataStore())
@@ -93,6 +99,13 @@ class SettingsRepositoryTest {
 
     @Test fun sessionBackupCanBeSavedAndCleared() = runAppTest {
         val repo = newRepository()
+        // only the backup of the session that was saved goes, not the one of a session started since
+        repo.saveActiveSession("""{"startTimeMillis":5}""")
+        repo.clearActiveSession(4)
+        assertEquals("""{"startTimeMillis":5}""", repo.activeSessionBackupFlow.first())
+        repo.clearActiveSession(5)
+        assertNull(repo.activeSessionBackupFlow.first())
+
         repo.saveActiveSession("""{"x":1}""")
         assertEquals("""{"x":1}""", repo.activeSessionBackupFlow.first())
         repo.saveActiveSession(null)
@@ -159,5 +172,17 @@ class SettingsRepositoryTest {
         assertEquals(setOf(TipIds.SELECT, TipIds.BRANCH), repo.seenTipsFlow.first())
         repo.resetTips()
         assertEquals(emptySet(), repo.seenTipsFlow.first())
+    }
+
+    @Test fun aFullPhoneKeepsTheOldSettingInsteadOfClosingTheApp() = runAppTest {
+        val full = object : DataStore<Preferences> {
+            override val data = flowOf(emptyPreferences())
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+                throw IOException("write failed: ENOSPC (No space left on device)")
+        }
+        val repo = SettingsRepository(full)
+        repo.setHaptics(false)
+        repo.saveActiveSession("{}")
+        assertTrue(repo.deviceId().isNotBlank())
     }
 }

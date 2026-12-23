@@ -24,6 +24,7 @@ import com.oblutack.timenote.ui.theme.TnTheme
 import com.oblutack.timenote.ui.theme.TnType
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -64,6 +65,7 @@ import com.oblutack.timenote.feature_timer.domain.EventType
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -201,10 +203,24 @@ fun TimenoteDetailScreen(
     var descriptionText by remember(timenoteId) { mutableStateOf(TextFieldValue(text = cleanDescription, selection = TextRange(cleanDescription.length))) }
     val editHistory = remember(timenoteId) { com.oblutack.timenote.feature_history.domain.EditHistory(now = { getCurrentTimeMillis() }) }
     var historyTick by remember { mutableStateOf(0) } // changes when undo/redo availability may have changed
-    val startEditing = {
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+    // [line] is the line that was tapped: the cursor goes to its end, so a long text opens where it was touched
+    val startEditing = { line: Int? ->
+        val cursor = if (line == null) descriptionText.text.length else com.oblutack.timenote.feature_history.domain.endOfLine(descriptionText.text, line)
+        descriptionText = TextFieldValue(descriptionText.text, TextRange(cursor))
         editHistory.reset(com.oblutack.timenote.feature_history.domain.TextEdit(descriptionText.text, descriptionText.selection.end, descriptionText.selection.start))
         historyTick++
         isEditingDescription = true
+    }
+    // a tap on the read text: a session's name opens it, a web link opens the page, anything else starts writing there
+    val onTextTap = { text: androidx.compose.ui.text.AnnotatedString, offset: Int, line: Int ->
+        val mention = text.getStringAnnotations("MENTION", offset, offset).firstOrNull()
+        val link = text.getStringAnnotations("LINK", offset, offset).firstOrNull()
+        when {
+            mention != null -> onTimenoteClick(mention.item)
+            link != null -> try { uriHandler.openUri(link.item) } catch (e: Exception) { startEditing(line) } // no browser on the phone
+            else -> startEditing(line)
+        }
     }
     LaunchedEffect(cleanDescription, isEditingDescription) {
         if (!isEditingDescription && descriptionText.text != cleanDescription) {
@@ -292,18 +308,33 @@ fun TimenoteDetailScreen(
         }
     }
     androidx.compose.runtime.DisposableEffect(timenoteId) { onDispose { if (isEditingDescription) saveEdited() } }
+
+    // The same for the title: leaving keeps what was typed, only Cancel throws it away
+    val latestTitle = androidx.compose.runtime.rememberUpdatedState(titleText.text)
+    val savedTitle = androidx.compose.runtime.rememberUpdatedState(timenote?.title)
+    fun saveTitle() {
+        val typed = latestTitle.value.trim()
+        if (savedTitle.value != null && typed != savedTitle.value) sessionRepository.updateTimenoteTitle(timenoteId, typed)
+    }
+    androidx.compose.runtime.DisposableEffect(timenoteId) { onDispose { if (isEditingTitle) saveTitle() } }
+    com.oblutack.timenote.ui.components.BackPress(enabled = isEditingTitle) { saveTitle(); isEditingTitle = false }
     com.oblutack.timenote.ui.components.BackPress(enabled = isEditingDescription) { saveEdited(); isEditingDescription = false }
 
     // The bottom navigation sits under this screen, so the keyboard's own height would lift the bar too far: lift it by the part of
     // the keyboard that actually covers this screen
     var boxBottomPx by remember { mutableStateOf(0) }
+    var boxHeightPx by remember { mutableStateOf(0) }
     val imeBottomPx = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)
     val windowHeightPx = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height
     val keyboardOverlapPx = if (imeBottomPx == 0) 0 else (boxBottomPx - (windowHeightPx - imeBottomPx)).coerceAtLeast(0)
-    Box(modifier = Modifier.fillMaxSize().background(BackgroundDark).onGloballyPositioned { boxBottomPx = (it.positionInWindow().y + it.size.height).toInt() }) {
+    Box(modifier = Modifier.fillMaxSize().background(BackgroundDark).onGloballyPositioned { boxBottomPx = (it.positionInWindow().y + it.size.height).toInt(); boxHeightPx = it.size.height }) {
+    // the page ends above the keyboard and the bar, so the line being written is scrolled into view instead of hiding behind them
+    var editorBarHeightPx by remember { mutableStateOf(0) }
+    val coveredPx = if (isEditingDescription) keyboardOverlapPx + editorBarHeightPx else keyboardOverlapPx
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .padding(bottom = with(androidx.compose.ui.platform.LocalDensity.current) { coveredPx.toDp() })
             .blur(radius = blurRadius)
             .verticalScroll(scrollState)
             .padding(top = 24.dp, start = 24.dp, end = 24.dp)
@@ -409,13 +440,21 @@ fun TimenoteDetailScreen(
                     fontSize = 32.sp,
                     lineHeight = 38.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.fillMaxWidth().sharedAcrossScreens(sessionTitleKey(timenote.id)).clickable(role = Role.Button) { isEditingTitle = true }
+                    // only as wide as its words, like the title in the list: the two then lie exactly on each other while gliding
+                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { isEditingTitle = true }
+                        .wrapContentWidth(Alignment.Start).sharedAcrossScreens(sessionTitleKey(timenote.id))
                 )
             } else {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
                         value = titleText,
-                        onValueChange = { titleText = it },
+                        onValueChange = {
+                            // A title is one line: Enter saves it, line breaks in pasted text become spaces
+                            if (it.text.length == titleText.text.length + 1 && it.text.count { c -> c == '\n' } == 1) {
+                                saveTitle()
+                                isEditingTitle = false
+                            } else titleText = it.copy(text = it.text.replace('\n', ' '))
+                        },
                         modifier = Modifier.fillMaxWidth().focusRequester(titleFocusRequester),
                         textStyle = TextStyle(fontSize = TnType.Headline, fontWeight = FontWeight.Bold, color = TextPrimary),
                         shape = TnShape.Medium,
@@ -431,7 +470,7 @@ fun TimenoteDetailScreen(
                         }) { Text("Cancel", color = TextSecondary) }
 
                         TextButton(onClick = {
-                            sessionRepository.updateTimenoteTitle(timenote.id, titleText.text)
+                            saveTitle()
                             isEditingTitle = false
                         }) { Text("Save", color = DefaultAccentColor) }
                     }
@@ -496,7 +535,7 @@ fun TimenoteDetailScreen(
                 // a session too short to cut: the two totals side by side, as before
                 Row(modifier = Modifier.fillMaxWidth().height(8.dp).clip(TnShape.Pill)) {
                     Box(modifier = Modifier.weight(workRatio.coerceAtLeast(0.01f)).fillMaxHeight().background(workColor))
-                    Box(modifier = Modifier.weight(pauseRatio.coerceAtLeast(0.01f)).fillMaxHeight().background(pauseColor))
+                    if (pauseRatio > 0f) Box(modifier = Modifier.weight(pauseRatio.coerceAtLeast(0.01f)).fillMaxHeight().background(pauseColor))
                 }
             }
 
@@ -531,16 +570,6 @@ fun TimenoteDetailScreen(
             Text("Continue this session")
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // How it went, 1 to 5; tapping the chosen star again clears it
-        if (shown(ShownItem.DetailReview)) {
-            RatingStars(
-                rating = timenote.rating,
-                onRating = { star -> sessionRepository.updateTimenoteRating(timenote.id, if (timenote.rating == star) null else star) }
-            )
-        }
-
         Spacer(modifier = Modifier.height(24.dp))
 
         // --- Other versions of the text (only when two devices edited it at the same time) ---
@@ -560,7 +589,7 @@ fun TimenoteDetailScreen(
                     role = Role.Button,
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
-                ) { if (!isEditingDescription) startEditing() }
+                ) { if (!isEditingDescription) startEditing(null) }
                 .padding(vertical = 16.dp)
         ) {
             if (isEditingDescription) {
@@ -580,7 +609,14 @@ fun TimenoteDetailScreen(
                         historyTick++
                     },
                     accent = timenote.tags.identityColor(DefaultAccentColor),
-                    focusRequester = focusRequester
+                    focusRequester = focusRequester,
+                    pageBottomPx = boxBottomPx - coveredPx,
+                    keepVisible = { top, bottom ->
+                        val pageBottom = boxBottomPx - coveredPx
+                        val pageTop = boxBottomPx - boxHeightPx
+                        val by = if (bottom > pageBottom) bottom - pageBottom else if (top < pageTop) top - pageTop else 0f
+                        if (by != 0f) scrollState.animateScrollBy(by)
+                    }
                 )
             } else if (displayDescription.isBlank()) {
                 Text("Tap to add a description...", color = TextSecondary)
@@ -604,11 +640,12 @@ fun TimenoteDetailScreen(
                                 Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 4.dp)) {
                                     Icon(
                                         imageVector = if (isChecked) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                                        contentDescription = "Checkbox",
+                                        contentDescription = content.ifBlank { "Empty item" },
                                         tint = if (isChecked) dynamicAccentColor else TextSecondary,
                                         modifier = Modifier
                                             .size(22.dp)
-                                            .clickable(
+                                            .toggleable(
+                                                value = isChecked,
                                                 role = Role.Checkbox,
                                                 interactionSource = remember { MutableInteractionSource() },
                                                 indication = null
@@ -632,9 +669,7 @@ fun TimenoteDetailScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         style = TextStyle(color = if (isChecked) TextSecondary else TextPrimary, fontSize = TnType.BodyLarge, lineHeight = 24.sp),
                                         onClick = { offset ->
-                                            val annotations = annotatedText.getStringAnnotations(tag = "MENTION", start = offset, end = offset)
-                                            if (annotations.isNotEmpty()) onTimenoteClick(annotations.first().item)
-                                            else startEditing()
+                                            onTextTap(annotatedText, offset, lineIndex)
                                         }
                                     )
                                 }
@@ -649,11 +684,13 @@ fun TimenoteDetailScreen(
                                     ClickableText(
                                         text = annotatedText,
                                         modifier = Modifier.fillMaxWidth(),
-                                        style = TextStyle(color = TextPrimary, fontSize = TnType.BodyLarge, lineHeight = 24.sp),
+                                        // each line is its own text: untrimmed, so the lines sit as far apart as in the editor
+                                    style = TextStyle(
+                                        color = TextPrimary, fontSize = TnType.BodyLarge, lineHeight = 24.sp,
+                                        lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)
+                                    ),
                                         onClick = { offset ->
-                                            val annotations = annotatedText.getStringAnnotations(tag = "MENTION", start = offset, end = offset)
-                                            if (annotations.isNotEmpty()) onTimenoteClick(annotations.first().item)
-                                            else startEditing()
+                                            onTextTap(annotatedText, offset, lineIndex)
                                         }
                                     )
                                 }
@@ -665,11 +702,13 @@ fun TimenoteDetailScreen(
                                 ClickableText(
                                     text = annotatedText,
                                     modifier = Modifier.fillMaxWidth(),
-                                    style = TextStyle(color = TextPrimary, fontSize = TnType.BodyLarge, lineHeight = 24.sp),
+                                    // each line is its own text: untrimmed, so the lines sit as far apart as in the editor
+                                    style = TextStyle(
+                                        color = TextPrimary, fontSize = TnType.BodyLarge, lineHeight = 24.sp,
+                                        lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)
+                                    ),
                                     onClick = { offset ->
-                                        val annotations = annotatedText.getStringAnnotations(tag = "MENTION", start = offset, end = offset)
-                                        if (annotations.isNotEmpty()) onTimenoteClick(annotations.first().item)
-                                        else startEditing()
+                                        onTextTap(annotatedText, offset, lineIndex)
                                     }
                                 )
                             }
@@ -760,7 +799,7 @@ fun TimenoteDetailScreen(
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "${timenote.timelineEvents.size} WAYPOINTS",
+                    text = timenote.timelineEvents.size.let { if (it == 1) "1 ENTRY" else "$it ENTRIES" },
                     color = TextSecondary,
                     fontSize = TnType.Caption,
                     fontWeight = FontWeight.Medium,
@@ -1035,6 +1074,7 @@ fun TimenoteDetailScreen(
             },
             onDone = { saveEdited(); isEditingDescription = false },
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = with(androidx.compose.ui.platform.LocalDensity.current) { keyboardOverlapPx.toDp() })
+                .onGloballyPositioned { editorBarHeightPx = it.size.height }
         )
     }
     } // Box

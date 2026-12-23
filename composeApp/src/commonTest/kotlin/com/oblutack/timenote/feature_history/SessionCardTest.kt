@@ -6,7 +6,6 @@ import com.oblutack.timenote.feature_history.domain.cardDuration
 import com.oblutack.timenote.testutil.testNote
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class SessionCardTest {
     private val header = SessionHeader("Wed 25 Nov", "6:40 \u2013 7:28 PM")
@@ -28,7 +27,6 @@ class SessionCardTest {
         assertEquals("10 min", card.breaks)
         assertEquals("55 min", card.total)
         assertEquals(3300, card.strip.totalSeconds)
-        assertNull(card.rating)
     }
 
     @Test fun blankTitleAndNoFolderAreHandled() {

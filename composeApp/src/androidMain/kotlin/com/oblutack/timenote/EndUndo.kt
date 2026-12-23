@@ -31,7 +31,7 @@ object EndUndoNotification {
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
         val open = PendingIntent.getActivity(
-            context, 0,
+            context, OpenCodes.SESSION_SAVED,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )

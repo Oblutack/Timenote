@@ -1,5 +1,6 @@
 package com.oblutack.timenote.feature_history.presentation
 
+import androidx.compose.ui.text.style.TextOverflow
 import com.oblutack.timenote.core.hourText
 import com.oblutack.timenote.core.clockRange
 import androidx.compose.ui.semantics.selected
@@ -219,6 +220,6 @@ private fun PastChip(label: String, selected: Boolean, enabled: Boolean = true, 
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = if (selected) TnTheme.colors.onAccent else if (enabled) TextPrimary else TextSecondary.copy(alpha = 0.4f), fontSize = TnType.Body, maxLines = 1)
+        Text(label, color = if (selected) TnTheme.colors.onAccent else if (enabled) TextPrimary else TextSecondary.copy(alpha = 0.4f), fontSize = TnType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

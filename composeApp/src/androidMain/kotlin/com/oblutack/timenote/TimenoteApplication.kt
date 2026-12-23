@@ -8,6 +8,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.first
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import com.oblutack.timenote.core.AppInfo
 import androidx.datastore.core.DataStore
@@ -62,10 +63,21 @@ class TimenoteApplication : Application() {
     lateinit var container: AppContainer
         private set
 
+    private var nightMode = 0
+
+    /** The phone went from dark to light or back: before Android 12 the widgets need a redraw for their text colours to follow. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val night = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        if (night != nightMode && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) TimerWidgetProvider.refreshAll(this)
+        nightMode = night
+    }
+
     override fun onCreate() {
         super.onCreate()
         com.oblutack.timenote.core.ClockStyle.is24Hour = android.text.format.DateFormat.is24HourFormat(this)
 
+        val usedBefore = getDatabasePath(DATABASE_NAME).exists()
         backupDatabaseBeforeUpgrade(this, DATABASE_NAME, DATABASE_VERSION)
         val database = instantiateDatabase(
             Room.databaseBuilder(applicationContext, AppDatabase::class.java, DATABASE_NAME)
@@ -81,7 +93,11 @@ class TimenoteApplication : Application() {
 
         // Goals, templates, the Inbox, day pages and smart folders: every change is stamped, so backups and sync can merge them
         val personalEditsMade = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 64)
-        val personalEdits = StampedPersonalEdits(dao, settingsRepository, sessionRepository.writeLock) { personalEditsMade.tryEmit(Unit) }
+        val personalEdits = StampedPersonalEdits(
+            dao, settingsRepository, sessionRepository.writeLock,
+            onEdited = { personalEditsMade.tryEmit(Unit) },
+            onFailed = sessionRepository::reportSaveFailure
+        )
         val personalStore = PersonalStore(
             database.goalDao(), database.templateDao(), database.inboxDao(), database.dayPageDao(),
             settingsRepository, dao, settingsRepository, sessionRepository.writeLock
@@ -216,9 +232,9 @@ class TimenoteApplication : Application() {
         }
 
         // The first run of this version picks the theme: people who already use the app keep their dark look, a new
-        // installation follows the phone. (An installation that was never updated is a new one.)
+        // installation follows the phone. (An installation that was never updated is a new one, and so is one that was never opened.)
         val installInfo = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
-        val existingUser = installInfo != null && installInfo.firstInstallTime != installInfo.lastUpdateTime
+        val existingUser = usedBefore && installInfo != null && installInfo.firstInstallTime != installInfo.lastUpdateTime
         appScope.launch { settingsRepository.ensureThemeDefault(existingUser) }
         // The same for the welcome screens and tips: a new installation sees them, people who update do not
         appScope.launch { settingsRepository.ensureWelcomeDefault(existingUser) }

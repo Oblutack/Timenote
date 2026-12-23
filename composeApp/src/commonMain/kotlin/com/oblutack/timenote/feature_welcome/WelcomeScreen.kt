@@ -57,7 +57,7 @@ val WelcomePages = listOf(
     WelcomePage(
         Icons.Default.DateRange,
         "Look back",
-        "Find any session in History by words, day, tag or folder. Branch a session from a waypoint to see how your work connects."
+        "Find any session in History by words, day, tag or folder. Branch a session from a note to see how your work connects."
     )
 )
 

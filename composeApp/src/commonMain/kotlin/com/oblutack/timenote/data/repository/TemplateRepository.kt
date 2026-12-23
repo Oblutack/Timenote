@@ -18,8 +18,7 @@ class TemplateRepository(private val dao: TemplateDao, private val edits: Person
     suspend fun save(template: SessionTemplate): Boolean {
         val existing = dao.observeTemplates().first()
         if (existing.none { it.id == template.id } && existing.size >= MAX_TEMPLATES) return false
-        edits.edit(PersonalKeys.TEMPLATE + template.id) { dao.upsert(template.toEntity()) }
-        return true
+        return edits.edit(PersonalKeys.TEMPLATE + template.id) { dao.upsert(template.toEntity()) }
     }
 
     suspend fun delete(id: String) = edits.edit(PersonalKeys.TEMPLATE + id, removed = true) { dao.delete(id) }

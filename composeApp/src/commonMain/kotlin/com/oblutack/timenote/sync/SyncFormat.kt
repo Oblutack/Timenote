@@ -76,10 +76,6 @@ data class SyncNoteFields(
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val continuesId: SyncField<String?> = SyncField(null, 0L, ""),
-    /** How the session went, 1 to 5. Unset in older files. */
-    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
-    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val rating: SyncField<Int?> = SyncField(null, 0L, ""),
     /** The corrected times, when the person changed them. Unset (and not written) for a session that was never corrected. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)

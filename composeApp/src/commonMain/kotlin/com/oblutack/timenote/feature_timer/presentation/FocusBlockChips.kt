@@ -103,7 +103,7 @@ private fun CustomBlockDialog(initial: Int?, onDismiss: () -> Unit, onConfirm: (
         },
         confirmButton = { TextButton(onClick = { minutes?.let(onConfirm) }, enabled = minutes != null) { Text("Set") } },
         dismissButton = {
-            if (onClear != null) TextButton(onClick = onClear) { Text("Remove") } else TextButton(onClick = onDismiss) { Text("Cancel") }
+            if (onClear != null) TextButton(onClick = onClear) { Text("Remove", color = TnTheme.colors.onBackgroundMuted) } else TextButton(onClick = onDismiss) { Text("Cancel", color = TnTheme.colors.onBackgroundMuted) }
         }
     )
 }

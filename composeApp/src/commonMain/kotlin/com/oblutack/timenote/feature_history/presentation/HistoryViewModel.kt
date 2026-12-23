@@ -1,7 +1,6 @@
 package com.oblutack.timenote.feature_history.presentation
 
 import com.oblutack.timenote.feature_history.domain.HistoryFilter
-import com.oblutack.timenote.feature_history.domain.nextMinRating
 import com.oblutack.timenote.feature_history.domain.DateFilter
 import com.oblutack.timenote.feature_history.domain.BulkDelete
 import com.oblutack.timenote.feature_history.domain.branchesOutside
@@ -150,8 +149,6 @@ class HistoryViewModel(
     fun toggleHasVoice() { _filter.value = _filter.value.copy(hasVoice = !_filter.value.hasVoice) }
 
     fun toggleHasBranches() { _filter.value = _filter.value.copy(hasBranches = !_filter.value.hasBranches) }
-
-    fun cycleMinRating() { _filter.value = _filter.value.copy(minRating = nextMinRating(_filter.value.minRating)) }
 
     fun togglePinnedOnly() { _filter.value = _filter.value.copy(pinnedOnly = !_filter.value.pinnedOnly) }
 
@@ -316,7 +313,8 @@ class HistoryViewModel(
     val micUnavailable = _micUnavailable.asStateFlow()
 
     fun startRecordingForTimenote(timenoteId: String) {
-        val started = audioRecorder.startRecording("SessionMemo_$timenoteId")
+        // a name of its own for every recording: named after the session, a second memo would overwrite the first
+        val started = audioRecorder.startRecording("SessionMemo_${com.oblutack.timenote.core.newId()}")
         _micUnavailable.value = !started
         if (started) _recordingTimenoteId.value = timenoteId
     }
@@ -371,9 +369,8 @@ class HistoryViewModel(
             audioPath = null,
             parentTimenoteId = null,
             parentWaypointId = null,
-            // what was said about how the original went, and what it continued, is not true of a copy
+            // what the original continued is not true of a copy
             continuesId = null,
-            rating = null,
             isPinned = false
         )
         sessionRepository.saveTimenote(copy)

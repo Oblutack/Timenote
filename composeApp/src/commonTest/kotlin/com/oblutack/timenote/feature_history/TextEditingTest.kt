@@ -61,6 +61,14 @@ class TextEditingTest {
         assertEquals(TextEdit("say hello now", 9, 4), toggleWrap(wrapped, "**"))
     }
 
+    @Test fun boldPressedAgainStepsOutOfTheBoldWords() {
+        assertEquals(TextEdit("a **fat** b", 9), toggleWrap(TextEdit("a **fat** b", 7), "**"))
+        assertEquals(TextEdit("x\n_lean_", 8), toggleWrap(TextEdit("x\n_lean_", 7), "_"))
+        // in front of bold words it still opens new ones
+        assertEquals("a ******fat**", toggleWrap(TextEdit("a **fat**", 2), "**").text)
+        assertEquals("abcd", toggleWrap(toggleWrap(TextEdit("abcd", 2), "**"), "**").text)
+    }
+
     @Test fun boldWithNothingSelectedPutsTheCursorBetween() {
         val e = toggleWrap(TextEdit("abcd", 2), "**")
         assertEquals("ab****cd", e.text)
@@ -161,5 +169,11 @@ class TextEditingTest {
         val before = "a @[X](id) b"
         val partial = before.removeRange(5, 9) // "X](i" is gone
         assertEquals(TextEdit("a  b", 2), removeDamagedMention(before, partial, 5))
+    }
+
+    @Test fun aTapOnALinePutsTheCursorAtItsEnd() {
+        val t = "one\n\nthree"
+        assertEquals(listOf(3, 4, 10, 10), (0..3).map { com.oblutack.timenote.feature_history.domain.endOfLine(t, it) })
+        assertEquals(0, com.oblutack.timenote.feature_history.domain.endOfLine("", 0))
     }
 }

@@ -1,5 +1,6 @@
 package com.oblutack.timenote.feature_history.presentation
 
+import androidx.compose.material3.rememberModalBottomSheetState
 import kotlinx.datetime.toLocalDateTime
 import androidx.compose.material.icons.filled.SubdirectoryArrowRight
 import androidx.compose.foundation.BorderStroke
@@ -29,7 +30,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -116,7 +116,6 @@ import com.oblutack.timenote.ui.theme.TnTheme
 import com.oblutack.timenote.ui.theme.TnType
 import kotlinx.coroutines.launch
 import kotlin.math.floor
-import kotlin.math.pow
 import kotlin.math.sqrt
 
 /**
@@ -181,7 +180,7 @@ fun GraphScreen(
                         .background(if (view == v) TnTheme.colors.surfaceRaised else Color.Transparent)
                         .clickable(role = Role.Tab) { showView(v) },
                     contentAlignment = Alignment.Center
-                ) { Text(label, color = if (view == v) TextPrimary else TextSecondary, fontWeight = FontWeight.Bold, fontSize = TnType.Body) }
+                ) { com.oblutack.timenote.ui.components.LimitFontScale { Text(label, color = if (view == v) TextPrimary else TextSecondary, fontWeight = FontWeight.Bold, fontSize = TnType.Body, maxLines = 1) } }
             }
         }
 
@@ -390,14 +389,17 @@ private fun GraphMap(families: List<Family>, folders: List<ProjectFolder>, timel
     val byId = remember(families) { families.flatMap { it.members }.associate { it.note.id to it.note } }
     val links = remember(families) { mentionLinks(byId.values.toList()).filter { layout.node(it.fromId) != null && layout.node(it.toId) != null } }
     val textMeasurer = rememberTextMeasurer()
+    // the timeline's dates stand in a strip along the top: one label's size, so it grows with the phone's font
+    val dateSize = textMeasurer.measure(text = "28 Aug", maxLines = 1, style = TextStyle(fontSize = TnType.Caption, fontWeight = FontWeight.Bold)).size
+    val dateBar = dateSize.height + 20f
 
     var size by remember { mutableStateOf(IntSize.Zero) }
     var mapView by remember { mutableStateOf(MapView(1f, 0f, 0f)) }
-    val fit = remember(layout, size) {
+    val fit = remember(layout, size, dateBar) {
         val whole = fitMap(layout, size.width.toFloat(), size.height.toFloat())
         // the timeline's lanes start under the dates instead of floating in the middle of an empty screen
         val top = timelineLayout?.lanes?.firstOrNull()?.top
-        if (top != null && layout.nodes.isNotEmpty()) whole.copy(panY = 64f - top * whole.scale) else whole
+        if (top != null && layout.nodes.isNotEmpty()) whole.copy(panY = dateBar + 20f - top * whole.scale) else whole
     }
 
     // Fits the whole map on open and whenever the set of sessions changes; with a selection the map opens centred on it
@@ -411,7 +413,7 @@ private fun GraphMap(families: List<Family>, folders: List<ProjectFolder>, timel
                 newest != null && fit.scale < 0.5f -> {
                     // the lanes start under the dates and the newest session sits towards the right edge, where the recent days are
                     val first = timelineLayout?.lanes?.firstOrNull()?.top ?: 0f
-                    MapView(0.5f, size.width * 0.78f - newest.x * 0.5f, 64f - first * 0.5f)
+                    MapView(0.5f, size.width * 0.78f - newest.x * 0.5f, dateBar + 20f - first * 0.5f)
                 }
                 else -> fit
             }
@@ -572,14 +574,14 @@ private fun GraphMap(families: List<Family>, folders: List<ProjectFolder>, timel
                         text = lane.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         constraints = androidx.compose.ui.unit.Constraints(maxWidth = (w * 0.45f).toInt().coerceAtLeast(1)), style = labelStyle
                     )
-                    val ty = y.coerceIn(56f, (lane.bottom * v.scale + v.panY - t.size.height - 8f).coerceAtLeast(56f))
+                    val ty = y.coerceIn(dateBar + 12f, (lane.bottom * v.scale + v.panY - t.size.height - 8f).coerceAtLeast(dateBar + 12f))
                     drawRect(color = backgroundColor.copy(alpha = 0.78f), topLeft = Offset(4f, ty - 3f), size = androidx.compose.ui.geometry.Size(t.size.width + 16f, t.size.height + 6f))
                     drawText(textLayoutResult = t, topLeft = Offset(12f, ty))
                 }
-                // one date label about every 90 pixels, on whole days
+                // one date label for every whole day, or for as many days as one label is wide
                 val pixelsPerDay = TIMELINE_DAY_WIDTH * v.scale
-                val step = kotlin.math.ceil(90f / pixelsPerDay).toInt().coerceAtLeast(1)
-                drawRect(color = backgroundColor.copy(alpha = 0.85f), topLeft = Offset.Zero, size = androidx.compose.ui.geometry.Size(w, 44f))
+                val step = kotlin.math.ceil((dateSize.width + 16.dp.toPx()) / pixelsPerDay).toInt().coerceAtLeast(1)
+                drawRect(color = backgroundColor.copy(alpha = 0.85f), topLeft = Offset.Zero, size = androidx.compose.ui.geometry.Size(w, dateBar))
                 val firstVisible = floor((-v.panX / v.scale) / TIMELINE_DAY_WIDTH).toInt() + timelineLayout.firstDay
                 val lastVisible = floor(((w - v.panX) / v.scale) / TIMELINE_DAY_WIDTH).toInt() + timelineLayout.firstDay
                 var day = firstVisible - (firstVisible - timelineLayout.firstDay).mod(step)
@@ -613,7 +615,7 @@ private fun GraphCard(
 ) {
     val under = family?.branchesUnder(note.id).orEmpty()
     val withBranches = note.activeSeconds + under.sumOf { it.note.activeSeconds }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceDark) {
+    ModalBottomSheet(sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = onDismiss, containerColor = SurfaceDark) {
         Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
             Text(note.title.ifBlank { "Untitled session" }, color = TextPrimary, fontSize = TnType.Title, fontWeight = FontWeight.Bold)
             note.tags.firstOrNull()?.let { tag ->
@@ -640,7 +642,7 @@ private fun GraphCard(
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth().height(4.dp).clip(TnShape.Pill)) {
                     Box(modifier = Modifier.weight(workRatio.coerceAtLeast(0.01f)).fillMaxHeight().background(tagColor))
-                    Box(modifier = Modifier.weight((1f - workRatio).coerceAtLeast(0.01f)).fillMaxHeight().background(TnTheme.colors.pause))
+                    if (workRatio < 1f) Box(modifier = Modifier.weight((1f - workRatio).coerceAtLeast(0.01f)).fillMaxHeight().background(TnTheme.colors.pause))
                 }
             }
             Spacer(modifier = Modifier.height(20.dp))

@@ -1,7 +1,8 @@
 package com.oblutack.timenote.feature_history.presentation
+import androidx.compose.material3.rememberModalBottomSheetState
+import com.oblutack.timenote.ui.components.ColorDots
 import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.ui.theme.TnShape
-import com.oblutack.timenote.ui.theme.TagColorChoices
 import com.oblutack.timenote.ui.theme.TnTheme
 import com.oblutack.timenote.ui.theme.TnType
 import androidx.compose.foundation.background
@@ -12,7 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,7 +46,6 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material3.OutlinedButton
 import kotlinx.datetime.*
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material.icons.filled.Check
@@ -75,6 +74,7 @@ fun FolderEditorSheet(
     onSave: () -> Unit
 ) {
         ModalBottomSheet(
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             onDismissRequest = onDismiss,
             containerColor = SurfaceDark
         ) {
@@ -127,28 +127,7 @@ fun FolderEditorSheet(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    val defaultColors = TagColorChoices
-                    val allColors = defaultColors + customColors.map { Color(it.toULong()) }
-
-                    allColors.forEach { color ->
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .background(color, CircleShape)
-                                .let {
-                                    if (color == selectedColor) {
-                                        it.border(2.dp, TnTheme.colors.onBackground, CircleShape)
-                                    } else it
-                                }
-                                .clickable(role = Role.Button) { onColorChange(color) }
-                        )
-                    }
-                }
+                ColorDots(customColors, selected = selectedColor) { color -> onColorChange(color) }
 
                 Spacer(modifier = Modifier.height(24.dp))
 
@@ -163,7 +142,8 @@ fun FolderEditorSheet(
                         Text("Cancel", color = TextSecondary)
                     }
                     Button(
-                        onClick = { if (name.isNotBlank()) onSave() },
+                        enabled = name.isNotBlank(),
+                        onClick = onSave,
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = DefaultAccentColor, contentColor = TnTheme.colors.onAccent)
                     ) {
@@ -185,6 +165,7 @@ fun FolderOptionsSheet(
     onDelete: () -> Unit
 ) {
         ModalBottomSheet(
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             onDismissRequest = onDismiss,
             containerColor = SurfaceDark
         ) {
@@ -268,6 +249,7 @@ fun SortSheet(
     onDismiss: () -> Unit
 ) {
         ModalBottomSheet(
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             onDismissRequest = onDismiss,
             containerColor = SurfaceDark
         ) {
@@ -299,6 +281,7 @@ fun TagFilterSheet(
     onDismiss: () -> Unit
 ) {
         ModalBottomSheet(
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             onDismissRequest = onDismiss,
             containerColor = SurfaceDark
         ) {
@@ -312,6 +295,9 @@ fun TagFilterSheet(
                     TextButton(onClick = { onClear() }) { Text("Clear All", color = TextSecondary) }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
+                if (allTags.isEmpty()) {
+                    Text("No tags yet. Create one on the Timer, under Tags.", color = TextSecondary, fontSize = TnType.Body, modifier = Modifier.padding(horizontal = 24.dp))
+                }
                 LazyColumn(modifier = Modifier.heightIn(max = 400.dp)) {
                     items(allTags, key = { it.id }) { tag ->
                         val isSelected = selected.contains(tag.id)
@@ -342,13 +328,14 @@ fun DeleteBranchSheet(
     onCancel: () -> Unit
 ) {
         ModalBottomSheet(
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             onDismissRequest = { onCancel() },
             containerColor = SurfaceDark
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Default.Warning, contentDescription = "Warning", tint = TnTheme.colors.danger, modifier = Modifier.size(48.dp))
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("Delete Branch?", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Delete this session?", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(if (descendantCount == 1) "This session has 1 connected branch." else "This session has $descendantCount connected branches.", color = TextSecondary, fontSize = TnType.Body, textAlign = TextAlign.Center)
                 Spacer(modifier = Modifier.height(32.dp))

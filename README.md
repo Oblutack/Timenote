@@ -45,7 +45,7 @@ It runs on Android 7.0 and newer.
 - Controls in the notification, a quick settings tile and home screen widgets
 
 **Afterwards**
-- A Markdown editor with checklists, links between sessions, ratings and starred moments
+- A Markdown editor with checklists, links between sessions and starred moments
 - Folders, tags, smart folders, search operators and filters
 - Branches: continue from any note of an earlier session
 - A graph of all sessions as families, as a map or on a timeline

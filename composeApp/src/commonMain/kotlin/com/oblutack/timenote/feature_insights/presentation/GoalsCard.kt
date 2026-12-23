@@ -1,5 +1,6 @@
 package com.oblutack.timenote.feature_insights.presentation
 
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
@@ -30,13 +31,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oblutack.timenote.core.newId
@@ -62,7 +62,6 @@ import com.oblutack.timenote.ui.theme.TextSecondary
 import com.oblutack.timenote.ui.theme.TnShape
 import com.oblutack.timenote.ui.theme.TnTheme
 import com.oblutack.timenote.ui.theme.TnType
-import kotlinx.coroutines.launch
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -156,7 +155,7 @@ private fun GoalEditorSheet(
     fun step(m: Int) = if (m <= 30) 5 else 15
     val canSave = kind == GoalKind.ALL || targetId != null
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceDark) {
+    ModalBottomSheet(sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = onDismiss, containerColor = SurfaceDark) {
         Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 32.dp).verticalScroll(rememberScrollState())) {
             Text(if (existing == null) "New goal" else "Change goal", color = TextPrimary, fontSize = TnType.Title, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(16.dp))
@@ -222,7 +221,7 @@ private fun GoalChip(label: String, selected: Boolean, onClick: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = if (selected) TnTheme.colors.onAccent else TextPrimary, fontSize = TnType.Body, maxLines = 1)
+        Text(label, color = if (selected) TnTheme.colors.onAccent else TextPrimary, fontSize = TnType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

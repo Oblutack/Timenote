@@ -94,7 +94,7 @@ class TimerTileService : TileService() {
         }
         try {
             if (Build.VERSION.SDK_INT >= 34) {
-                val pending = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                val pending = PendingIntent.getActivity(this, OpenCodes.TILE, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                 startActivityAndCollapse(pending)
             } else {
                 @Suppress("DEPRECATION")

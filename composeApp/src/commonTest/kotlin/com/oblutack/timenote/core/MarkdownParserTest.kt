@@ -19,6 +19,20 @@ class MarkdownParserTest {
         assertEquals("abc123", annotations.first().item)
     }
 
+    @Test fun aWebLinkShowsItsNameAndKeepsItsAddress() {
+        val text = "see [A site](https://a.com/x_y) ok"
+        val result = parseMarkdownToAnnotatedString(text, accent, Color.White)
+        assertEquals("https://a.com/x_y", result.getStringAnnotations("LINK", 0, result.length).single().item)
+        assertTrue(result.getStringAnnotations("MENTION", 0, result.length).isEmpty())
+        val hidden = result.spanStyles.filter { it.item.color == Color.Transparent }.map { text.substring(it.start, it.end) }
+        assertEquals(listOf("[", "](https://a.com/x_y)"), hidden)
+    }
+
+    @Test fun otherBracketsAreShownAsWritten() {
+        val result = parseMarkdownToAnnotatedString("call f[1](x) and [note](later)", accent, Color.White)
+        assertTrue(result.spanStyles.isEmpty())
+    }
+
     @Test fun boldGetsBoldWeightAndAccentColor() {
         val result = parseMarkdownToAnnotatedString("a **bold** b", accent, Color.White)
         assertTrue(result.spanStyles.any {

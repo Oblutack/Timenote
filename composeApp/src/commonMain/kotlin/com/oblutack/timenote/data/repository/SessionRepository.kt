@@ -14,17 +14,21 @@ import com.oblutack.timenote.data.database.PendingRemoteDeleteEntity
 import com.oblutack.timenote.data.database.SyncKind
 import com.oblutack.timenote.data.database.TimenoteDao
 import com.oblutack.timenote.data.database.toDomain
+import com.oblutack.timenote.feature_history.domain.withCurrentTags
 import com.oblutack.timenote.data.database.toEntity
 import com.oblutack.timenote.feature_history.domain.ProjectFolder
 import com.oblutack.timenote.feature_history.domain.Timenote
-import com.oblutack.timenote.feature_history.domain.MAX_RATING
 import com.oblutack.timenote.feature_history.domain.TimenoteFolder
 import com.oblutack.timenote.feature_history.domain.mockFolders
 import com.oblutack.timenote.getCurrentTimeMillis
+import com.oblutack.timenote.core.logError
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -73,9 +77,8 @@ class SessionRepository(
 
     init {
         scope.launch {
-            dao.getAllActiveTimenotes().collect { entities ->
-                _timenotes.value = entities.map { it.toDomain() }
-            }
+            combine(dao.getAllActiveTimenotes().map { list -> list.map { it.toDomain() } }, _tags) { notes, tags -> notes.withCurrentTags(tags) }
+                .collect { _timenotes.value = it }
         }
         scope.launch {
             dao.getAllActiveFolders().collect { entities ->
@@ -109,9 +112,8 @@ class SessionRepository(
             }
         }
         scope.launch {
-            dao.getDeletedTimenotes().collect { entities ->
-                _deletedTimenotes.value = entities.map { it.toDomain() }
-            }
+            combine(dao.getDeletedTimenotes().map { list -> list.map { it.toDomain() } }, _tags) { notes, tags -> notes.withCurrentTags(tags) }
+                .collect { _deletedTimenotes.value = it }
         }
         scope.launch {
             dao.getDeletedFolders().collect { entities ->
@@ -134,11 +136,30 @@ class SessionRepository(
      */
     val localEdits: SharedFlow<Unit> = _localEdits.asSharedFlow()
 
-    /** Runs a write in the background while holding the write lock. */
-    private fun write(block: suspend () -> Unit) {
+    private val _saveFailures = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+
+    /** Emits when a change could not be stored, which in practice means that the phone's storage is full. */
+    val saveFailures: SharedFlow<Unit> = _saveFailures.asSharedFlow()
+
+    /** For the stores next to this one (goals, templates, the Inbox, day pages): the app shows the same message. */
+    fun reportSaveFailure() {
+        _saveFailures.tryEmit(Unit)
+    }
+
+    /** Runs a write in the background while holding the write lock. One that fails is reported; it never closes the app. */
+    private fun write(onFailed: () -> Unit = ::reportSaveFailure, onDone: suspend () -> Unit = {}, block: suspend () -> Unit) {
         scope.launch {
-            writeLock.run(block)
+            try {
+                writeLock.run(block)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logError("SessionRepository", "Could not store a change", e)
+                onFailed()
+                return@launch
+            }
             _localEdits.tryEmit(Unit)
+            onDone()
         }
     }
 
@@ -167,8 +188,9 @@ class SessionRepository(
         }
     }
 
-    fun saveTimenote(timenote: Timenote) {
-        write { insertWithStamps(timenote, now()) }
+    /** Saves a session. [onSaved] runs once it is in the database, [onFailed] when it could not be stored. */
+    fun saveTimenote(timenote: Timenote, onFailed: () -> Unit = ::reportSaveFailure, onSaved: suspend () -> Unit = {}) {
+        write(onFailed = onFailed, onDone = onSaved) { insertWithStamps(timenote, now()) }
     }
 
     private suspend fun insertWithStamps(timenote: Timenote, time: Long) {
@@ -276,18 +298,6 @@ class SessionRepository(
             val time = now()
             dao.updateTimenoteDescription(timenoteId, newDescription, time)
             stamp(SyncKind.NOTE, timenoteId, time, listOf(FieldNames.DESCRIPTION))
-        }
-    }
-
-    /** Sets how a session went (1 to 5); anything else clears it. */
-    fun updateTimenoteRating(timenoteId: String, rating: Int?) {
-        write {
-            val time = now()
-            val before = getTimenoteById(timenoteId) ?: return@write
-            val newRating = rating?.takeIf { it in 1..MAX_RATING }
-            if (before.rating == newRating) return@write
-            dao.updateTimenoteRating(timenoteId, newRating, time)
-            stamp(SyncKind.NOTE, timenoteId, time, listOf(FieldNames.RATING))
         }
     }
 

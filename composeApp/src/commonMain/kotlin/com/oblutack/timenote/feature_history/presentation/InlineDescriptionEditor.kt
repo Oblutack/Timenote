@@ -15,13 +15,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -29,6 +27,19 @@ import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,7 +51,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -83,15 +93,34 @@ fun InlineDescriptionEditor(
     onValueChange: (TextFieldValue) -> Unit,
     accent: Color,
     focusRequester: FocusRequester,
+    pageBottomPx: Int = 0,
+    keepVisible: suspend (topPx: Float, bottomPx: Float) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
+    // the page follows the cursor: while writing, and when the keyboard or the bar moves the end of the page ([pageBottomPx]).
+    // [keepVisible] gets the place of the cursor's line in the window; a BringIntoViewRequester loses its request when the page shrinks
+    val field = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val transformation = remember(accent) { MentionTransformation(accent) }
+    val marginPx = with(LocalDensity.current) { 12.dp.toPx() }
+    val showCursor by rememberUpdatedState<suspend () -> Unit> {
+        val shown = layout ?: return@rememberUpdatedState
+        val at = transformation.filter(AnnotatedString(value.text)).offsetMapping.originalToTransformed(value.selection.end)
+        val line = shown.getCursorRect(at.coerceIn(0, shown.layoutInput.text.length))
+        val top = field[0]?.takeIf { it.isAttached }?.positionInWindow()?.y ?: return@rememberUpdatedState
+        keepVisible(top + line.top - marginPx, top + line.bottom + marginPx)
+    }
+    LaunchedEffect(value.text, value.selection, layout) { withFrameNanos { }; showCursor() }
+    // the keyboard slides in over many frames: only its last position counts
+    LaunchedEffect(pageBottomPx) { delay(120); showCursor() }
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = 120.dp).focusRequester(focusRequester),
+        modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = 120.dp).onGloballyPositioned { field[0] = it }.focusRequester(focusRequester),
+        onTextLayout = { layout = it },
         textStyle = TextStyle(fontSize = TnType.BodyLarge, color = TextPrimary, lineHeight = 24.sp),
         cursorBrush = SolidColor(accent),
-        visualTransformation = MentionTransformation(accent),
+        visualTransformation = transformation,
         decorationBox = { inner ->
             Box {
                 if (value.text.isEmpty()) Text("Start typing...", color = TextSecondary, fontSize = TnType.BodyLarge)

@@ -106,7 +106,7 @@ fun splitOffsetFor(session: Timenote, requestedSeconds: Int): Int? {
 }
 
 /**
- * Cuts a session in two at [requestedSeconds] after its start. The first part keeps the session (title, folder, tags, rating,
+ * Cuts a session in two at [requestedSeconds] after its start. The first part keeps the session (title, folder, tags,
  * and everything before the cut); the second is a new session [newId] with the same title and "(part 2)",
  * the same folder and tags, and everything from the cut on, ending when the original ended. Notes, voice memos and starred
  * moments go with the part they happened in. Null when the cut is not possible (see [splitOffsetFor]).

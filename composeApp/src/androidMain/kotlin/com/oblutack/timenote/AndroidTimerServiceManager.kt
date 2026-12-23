@@ -9,6 +9,7 @@ import com.oblutack.timenote.feature_timer.domain.TimerServiceManager
 
 class AndroidTimerServiceManager(private val context: Context) : TimerServiceManager {
     override fun startService() {
+        ReminderScheduler.clearStartReminders(context)
         TimerTileState.running = true
         TimerTileState.paused = false
         if (TimerTileState.clockBaseMillis == 0L) TimerTileState.clockBaseMillis = System.currentTimeMillis()

@@ -600,7 +600,7 @@ fun SettingsScreen(
                     Text("Press Start, take breaks with Pause, tap Interrupted when something pulls you away, and End when you are done. A session can run while you use other apps; its notification has Pause and End too.", color = TextSecondary)
 
                     Text("Notes and voice memos", color = TextPrimary, fontWeight = FontWeight.Bold)
-                    Text("Add a note or record a voice memo at any moment. Notes can hold checklists, links and @ mentions of other sessions (type @ in the note editor). Voice memos lower your music while they play.", color = TextSecondary)
+                    Text("Add a note or record a voice memo at any moment. The text on a session's own page can also hold checklists, links and @ mentions of other sessions (type @ while you write). Voice memos lower your music while they play.", color = TextSecondary)
 
                     Text("Start faster", color = TextPrimary, fontWeight = FontWeight.Bold)
                     Text("Save the title, folder, tags and a checklist you use often as a template, and it waits as a chip under Start. A tap fills the timer, press and hold to edit it. The Continue chips pick up a recent session where it left off.", color = TextSecondary)

@@ -205,9 +205,19 @@ class HistoryViewModelTest {
         assertEquals("a", env.vm.recordingTimenoteId.value)
         env.vm.stopRecordingForTimenote()
         assertNull(env.vm.recordingTimenoteId.value)
-        assertEquals(listOf("SessionMemo_a.m4a"), env.sessions.getTimenoteById("a")?.voiceNotes)
+        val first = env.sessions.getTimenoteById("a")!!.voiceNotes.single()
+        assertTrue(first.startsWith("SessionMemo_") && first.endsWith(".m4a"))
 
-        env.vm.deleteVoiceNote("a", "SessionMemo_a.m4a")
+        // a second recording gets a file of its own and leaves the first alone
+        env.vm.startRecordingForTimenote("a")
+        env.vm.stopRecordingForTimenote()
+        val both = env.sessions.getTimenoteById("a")!!.voiceNotes
+        assertEquals(2, both.distinct().size)
+        assertEquals(first, both.first())
+
+        env.vm.deleteVoiceNote("a", first)
+        assertEquals(both.drop(1), env.sessions.getTimenoteById("a")!!.voiceNotes)
+        env.vm.deleteVoiceNote("a", both.last())
         assertTrue(env.sessions.getTimenoteById("a")!!.voiceNotes.isEmpty())
     }
 
@@ -248,7 +258,7 @@ class HistoryViewModelTest {
         val vm = env.vm
         assertTrue(!vm.filter.value.isActive)
 
-        vm.toggleHasNotes(); vm.toggleHasVoice(); vm.toggleHasBranches(); vm.togglePinnedOnly(); vm.cycleMinRating()
+        vm.toggleHasNotes(); vm.toggleHasVoice(); vm.toggleHasBranches(); vm.togglePinnedOnly();
         vm.setFolderFilter("f1")
         vm.setDateFilter(com.oblutack.timenote.feature_history.domain.DateFilter.Last7Days)
         val on = vm.filter.value
@@ -545,11 +555,11 @@ class HistoryViewModelTest {
         assertEquals(listOf("f"), env.sessions.folders.value.map { it.id })
     }
 
-    @Test fun aCopyDoesNotCarryHowTheOriginalWent() = runAppTest {
+    @Test fun aCopyDoesNotCarryWhatTheOriginalContinued() = runAppTest {
         val env = HistoryEnv(this)
-        env.sessions.saveTimenote(testNote("a").copy(rating = 5, continuesId = "x"))
+        env.sessions.saveTimenote(testNote("a").copy(continuesId = "x"))
         val copy = env.sessions.getTimenoteById(env.vm.duplicateTimenote("a")!!)!!
-        assertEquals(listOf(null, null), listOf(copy.rating, copy.continuesId))
+        assertEquals(null, copy.continuesId)
     }
 
     @Test fun cancellingTheBulkQuestionDeletesNothingAndKeepsTheSelection() = runAppTest {

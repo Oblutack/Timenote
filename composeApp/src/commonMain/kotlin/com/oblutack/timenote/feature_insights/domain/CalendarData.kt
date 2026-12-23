@@ -166,6 +166,12 @@ private val MONTHS = listOf("January", "February", "March", "April", "May", "Jun
 
 fun monthName(month: Int): String = MONTHS[month - 1]
 
+/** The shortest length, for a week column of the year view: whole hours from one hour up ("45m", "5h", "38h"). */
+fun wholeHours(seconds: Int): String {
+    val minutes = seconds.coerceAtLeast(0) / 60
+    return if (minutes < 60) shortHours(seconds) else "${(minutes + 30) / 60}h"
+}
+
 /** A short length for a small space: "<1m", "45m", "1.5h", "2h", "12h". */
 fun shortHours(seconds: Int): String {
     val minutes = seconds.coerceAtLeast(0) / 60

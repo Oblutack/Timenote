@@ -1,4 +1,5 @@
 package com.oblutack.timenote.feature_timer.presentation
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.semantics.Role
 import com.oblutack.timenote.ui.components.TnDropdownMenu
 import com.oblutack.timenote.ui.components.TnMenuDivider
@@ -105,13 +106,19 @@ fun TimerScreen(
         label = "BlurAnimation"
     )
 
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val windowHeight = with(density) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp() }
+    val largeText = density.fontScale > RING_MAX_FONT_SCALE
+    // With a large system font, or in half a screen, the buttons alone fill the window: then the page scrolls also while a
+    // session runs, and the timeline has its own height instead of what is left over (which would be nothing)
+    val scrollsWhileRunning = largeText || windowHeight < 560.dp
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(BackgroundDark)
             .blur(radius = blurRadius)
             // Idle, open tags or the keyboard can make this taller than the screen: it scrolls instead of squashing the last rows
-            .then(if (!state.isRunning && !state.isPaused) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+            .then(if ((!state.isRunning && !state.isPaused) || scrollsWhileRunning) Modifier.verticalScroll(rememberScrollState()) else Modifier)
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -255,7 +262,7 @@ fun TimerScreen(
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         maxLines = 1,
                         softWrap = false,
-                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 40.sp),
+                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 40.sp),
                         modifier = clockModifier
                     )
                 } else {
@@ -285,8 +292,6 @@ fun TimerScreen(
         }
         // With a large system font the ring would push the buttons off the screen, so the clock stands alone then.
         // On a short screen the ring is smaller.
-        val density = androidx.compose.ui.platform.LocalDensity.current
-        val windowHeight = with(density) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp() }
         if (typingANote) {
             Text(
                 text = state.displayTime,
@@ -295,7 +300,7 @@ fun TimerScreen(
                 fontSize = TnType.Title,
                 modifier = Modifier.padding(vertical = 8.dp)
             )
-        } else if (density.fontScale > RING_MAX_FONT_SCALE) {
+        } else if (largeText) {
             Box(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
                 clockColumn(Modifier.fillMaxWidth())
             }
@@ -536,6 +541,7 @@ fun TimerScreen(
         }
         if (inboxAddOpen) {
             InboxAddSheet(
+                isFull = inboxItems.size >= com.oblutack.timenote.feature_timer.domain.MAX_INBOX_ITEMS,
                 onSave = { text -> templateScope.launch { inboxRepository.add(text) }; inboxAddOpen = false },
                 onDismiss = { inboxAddOpen = false }
             )
@@ -564,7 +570,12 @@ fun TimerScreen(
         editingTemplate?.let { t ->
             TemplateDialog(
                 existing = t, suggestedName = t.name,
-                summary = listOfNotNull(t.title.takeIf { it.isNotEmpty() }, t.focusMinutes?.let { "$it min block" }).joinToString(" \u00B7 "),
+                summary = listOfNotNull(
+                    t.title.takeIf { it.isNotEmpty() },
+                    state.availableFolders.find { it.id == t.folderId }?.name,
+                    state.availableTags.filter { it.id in t.tagIds }.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name },
+                    t.focusMinutes?.let { "$it min block" }
+                ).joinToString(" \u00B7 "),
                 onSave = { name, checklist -> templateScope.launch { templateRepository.save(t.copy(name = name, checklist = checklist)) }; editingTemplate = null },
                 onDelete = { templateScope.launch { templateRepository.delete(t.id) }; editingTemplate = null },
                 onDismiss = { editingTemplate = null }
@@ -702,7 +713,7 @@ fun TimerScreen(
 
         if (showTimeline) {
             Column(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxWidth().then(if (scrollsWhileRunning) Modifier.height(maxOf(windowHeight * 0.5f, 240.dp)) else Modifier.weight(1f)),
                 horizontalAlignment = Alignment.Start
             ) {
                 Text(
@@ -775,7 +786,7 @@ fun TimerScreen(
     val snackbar = com.oblutack.timenote.LocalSnackbarHost.current
     LaunchedEffect(Unit) {
         viewModel.waypointDeleted.collect { deleted ->
-            val result = snackbar.showSnackbar(message = "Waypoint deleted", actionLabel = "Undo", duration = SnackbarDuration.Long)
+            val result = snackbar.showSnackbar(message = if (deleted.event.audioPath != null) "Voice memo deleted" else "Note deleted", actionLabel = "Undo", duration = SnackbarDuration.Long)
             if (result == SnackbarResult.ActionPerformed) viewModel.onAction(TimerAction.RestoreWaypoint(deleted))
         }
     }
@@ -800,7 +811,7 @@ fun TimerScreen(
             text = shared,
             onStart = { permissions.notifications { viewModel.onAction(TimerAction.StartWithShared) } },
             onInbox = {
-                shareScope.launch { shareInbox.add(shared) }
+                shareScope.launch { if (!shareInbox.add(shared)) snackbar.showSnackbar("Your Inbox is full. Use or delete a note there first.") }
                 viewModel.onAction(TimerAction.DismissShared)
             },
             onDismiss = { viewModel.onAction(TimerAction.DismissShared) }
@@ -967,7 +978,7 @@ val COMPACT_RING_SIZE = 176.dp
 @Composable
 private fun SessionDetailsSheet(state: TimerState, onAction: (TimerAction) -> Unit, onDismiss: () -> Unit) {
     val focusManager = LocalFocusManager.current
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceDark) {
+    ModalBottomSheet(sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = onDismiss, containerColor = SurfaceDark) {
         Column(modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
             Text("Session details", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(16.dp))

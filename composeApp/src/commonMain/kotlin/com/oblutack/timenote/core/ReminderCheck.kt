@@ -28,6 +28,9 @@ class ReminderCheck(
         // "Next up" is something the person planned themselves: it is not held back by another reminder today, and does not hold the others back
         if (kind != ReminderKind.NEXT_UP && settings.lastReminderDayFlow.first() == local.date.toEpochDays().toLong()) return null
 
+        // Someone in the middle of a session does not need to be told to start one
+        if ((kind == ReminderKind.STREAK || kind == ReminderKind.NEXT_UP) && settings.activeSessionBackupFlow.first() != null) return null
+
         val notes = dao.getAllTimenotesOnce().filter { !it.isDeleted && it.createdAt > 0 }
         return when (kind) {
             ReminderKind.NEXT_UP -> {

@@ -10,7 +10,7 @@ import androidx.room.RoomDatabaseConstructor
 
 // Bump this together with adding a MIGRATION_n_m below and listing it in ALL_MIGRATIONS.
 // MigrationsTest fails if the chain from version 2 to DATABASE_VERSION has a gap.
-const val DATABASE_VERSION = 17
+const val DATABASE_VERSION = 18
 
 @Database(
     entities = [
@@ -195,6 +195,14 @@ val MIGRATION_16_17 = object : Migration(16, 17) {
     }
 }
 
+/** Version 18: the 1 to 5 star rating of a session was taken out before it was ever released. Only its column goes. */
+val MIGRATION_17_18 = object : Migration(17, 18) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE timenotes DROP COLUMN rating")
+        connection.execSQL("DELETE FROM field_versions WHERE field = 'rating'")
+    }
+}
+
 /** Every migration, registered in one place so a new one can't be forgotten in MainActivity. */
 val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_2_3,
@@ -212,4 +220,5 @@ val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_14_15,
     MIGRATION_15_16,
     MIGRATION_16_17,
+    MIGRATION_17_18,
 )

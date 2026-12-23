@@ -3,7 +3,9 @@ package com.oblutack.timenote.data.repository
 import com.oblutack.timenote.data.database.FieldVersionEntity
 import com.oblutack.timenote.data.database.SyncKind
 import com.oblutack.timenote.data.database.TimenoteDao
+import com.oblutack.timenote.core.logError
 import com.oblutack.timenote.getCurrentTimeMillis
+import kotlinx.coroutines.CancellationException
 
 /**
  * Around every change to the person's own extras (goals, templates, Inbox, day pages, smart folders): what changed is noted with
@@ -11,11 +13,15 @@ import com.oblutack.timenote.getCurrentTimeMillis
  * The key names the item, see [PersonalKeys].
  */
 interface PersonalEdits {
-    suspend fun <T> edit(key: String, removed: Boolean = false, change: suspend () -> T): T
+    /** False when the change could not be stored (the phone's storage is full). */
+    suspend fun edit(key: String, removed: Boolean = false, change: suspend () -> Unit): Boolean
 
     /** Only makes the change. For previews and tests that do not look at sync. */
     object Plain : PersonalEdits {
-        override suspend fun <T> edit(key: String, removed: Boolean, change: suspend () -> T): T = change()
+        override suspend fun edit(key: String, removed: Boolean, change: suspend () -> Unit): Boolean {
+            change()
+            return true
+        }
     }
 }
 
@@ -37,16 +43,25 @@ class StampedPersonalEdits(
     private val writeLock: WriteLock,
     private val now: () -> Long = ::getCurrentTimeMillis,
     /** Tells sync that there is something new to send. */
-    private val onEdited: () -> Unit = {}
+    private val onEdited: () -> Unit = {},
+    /** Tells the app that a change could not be stored. */
+    private val onFailed: () -> Unit = {}
 ) : PersonalEdits {
-    override suspend fun <T> edit(key: String, removed: Boolean, change: suspend () -> T): T {
+    override suspend fun edit(key: String, removed: Boolean, change: suspend () -> Unit): Boolean {
         val device = deviceIdSource.deviceId()
-        val result = writeLock.run {
-            val done = change()
-            dao.upsertFieldVersion(FieldVersionEntity(SyncKind.PERSONAL, SyncKind.PERSONAL_ID, key, now(), device, present = !removed))
-            done
+        try {
+            writeLock.run {
+                change()
+                dao.upsertFieldVersion(FieldVersionEntity(SyncKind.PERSONAL, SyncKind.PERSONAL_ID, key, now(), device, present = !removed))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logError("PersonalEdits", "Could not store a change", e)
+            onFailed()
+            return false
         }
         onEdited()
-        return result
+        return true
     }
 }

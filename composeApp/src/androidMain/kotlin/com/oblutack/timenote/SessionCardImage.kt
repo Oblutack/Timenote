@@ -32,7 +32,6 @@ fun renderSessionCard(card: SessionCard, style: CardStyle): Bitmap {
     val focusPaint = text(style.text, 132f, bold = true)
     val labelPaint = text(style.textMuted, 34f)
     val valuePaint = text(style.text, 52f, bold = true)
-    val ratingPaint = text(style.accent, 52f)
     val footerPaint = text(style.textMuted, 32f)
 
     val gap = 36f
@@ -41,7 +40,6 @@ fun renderSessionCard(card: SessionCard, style: CardStyle): Bitmap {
     height += gap * 2 + focusPaint.textSize + 24f + labelPaint.textSize          // the time worked and its label
     height += gap + labelPaint.textSize + 8f + valuePaint.textSize               // breaks and total
     height += gap * 1.5f + 36f                                                   // the strip with the dots of its notes
-    if (card.rating != null) height += gap + ratingPaint.textSize
     height += gap * 1.5f + footerPaint.textSize + PAD
 
     val bitmap = Bitmap.createBitmap(WIDTH, height.toInt(), Bitmap.Config.ARGB_8888)
@@ -100,31 +98,7 @@ fun renderSessionCard(card: SessionCard, style: CardStyle): Bitmap {
     }
     y = barTop + barHeight
 
-    card.rating?.let {
-        y += gap + ratingPaint.textSize
-        val outer = ratingPaint.textSize / 2
-        val rating = it.coerceIn(1, 5)
-        repeat(5) { index ->
-            val star = starPath(PAD + outer + index * (outer * 2 + 12f), y - outer, outer)
-            ratingPaint.style = if (index < rating) Paint.Style.FILL else Paint.Style.STROKE
-            ratingPaint.strokeWidth = 4f
-            canvas.drawPath(star, ratingPaint)
-        }
-    }
-
     y += gap * 1.5f + footerPaint.textSize
     canvas.drawText("Timenote", PAD, y, footerPaint)
     return bitmap
-}
-
-/** A five-pointed star with its points [radius] from the middle. */
-private fun starPath(cx: Float, cy: Float, radius: Float) = android.graphics.Path().apply {
-    repeat(10) { i ->
-        val r = if (i % 2 == 0) radius else radius * 0.45f
-        val angle = Math.PI / 5 * i - Math.PI / 2
-        val x = cx + (r * kotlin.math.cos(angle)).toFloat()
-        val y = cy + (r * kotlin.math.sin(angle)).toFloat()
-        if (i == 0) moveTo(x, y) else lineTo(x, y)
-    }
-    close()
 }

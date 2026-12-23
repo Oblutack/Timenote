@@ -49,27 +49,33 @@ fun AppearanceSection(
     ) {
         Text("Theme", color = TextPrimary, fontSize = TnType.BodyLarge)
         Spacer(modifier = Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            ThemeMode.entries.forEach { mode ->
-                val selected = mode == themeMode
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(TnShape.Pill)
-                        .semantics { this.selected = selected }
-                        .background(if (selected) DefaultAccentColor.copy(alpha = 0.15f) else TnTheme.colors.surfaceRaised)
-                        .then(if (selected) Modifier.border(1.dp, DefaultAccentColor, TnShape.Pill) else Modifier)
-                        .clickable(role = Role.Button) { onThemeMode(mode) }
-                        .padding(vertical = 10.dp)
-                ) {
-                    Text(
-                        mode.label,
-                        color = if (selected) DefaultAccentColor else TextSecondary,
-                        fontSize = TnType.Label,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                        maxLines = 1
-                    )
+        // four names side by side do not fit a large font: then they stand two by two
+        val perRow = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f) 2 else ThemeMode.entries.size
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ThemeMode.entries.chunked(perRow).forEach { rowOfModes ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    rowOfModes.forEach { mode ->
+                        val selected = mode == themeMode
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(TnShape.Pill)
+                                .semantics { this.selected = selected }
+                                .background(if (selected) DefaultAccentColor.copy(alpha = 0.15f) else TnTheme.colors.surfaceRaised)
+                                .then(if (selected) Modifier.border(1.dp, DefaultAccentColor, TnShape.Pill) else Modifier)
+                                .clickable(role = Role.Button) { onThemeMode(mode) }
+                                .padding(vertical = 10.dp)
+                        ) {
+                            Text(
+                                mode.label,
+                                color = if (selected) DefaultAccentColor else TextSecondary,
+                                fontSize = TnType.Label,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
         }

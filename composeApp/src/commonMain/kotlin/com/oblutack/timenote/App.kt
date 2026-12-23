@@ -37,7 +37,6 @@ import androidx.compose.animation.SharedTransitionLayout
 import com.oblutack.timenote.ui.components.LocalScreenVisibilityScope
 import com.oblutack.timenote.ui.components.LocalSharedTransitionScope
 import com.oblutack.timenote.ui.components.ScreenMotion
-import com.oblutack.timenote.ui.theme.LocalPlatformTheme
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -46,7 +45,6 @@ import com.oblutack.timenote.feature_history.presentation.HistoryScreen
 import com.oblutack.timenote.feature_timer.presentation.TimerScreen
 import com.oblutack.timenote.feature_history.presentation.FolderDetailScreen
 import com.oblutack.timenote.feature_history.presentation.GraphScreen
-import com.oblutack.timenote.feature_history.presentation.HistoryViewModel
 import com.oblutack.timenote.feature_history.presentation.TimenoteDetailScreen
 import com.oblutack.timenote.feature_history.presentation.TrashScreen
 import com.oblutack.timenote.feature_settings.presentation.SettingsScreen
@@ -57,7 +55,6 @@ import com.oblutack.timenote.feature_welcome.WelcomeScreen
 import kotlinx.coroutines.launch
 import com.oblutack.timenote.di.AppContainer
 import com.oblutack.timenote.di.LocalAppContainer
-import com.oblutack.timenote.di.historyViewModel
 import com.oblutack.timenote.di.timerViewModel
 import com.oblutack.timenote.getCurrentTimeMillis
 
@@ -204,6 +201,12 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                 if (result == SnackbarResult.ActionPerformed) sessions.undo(undo)
             }
         }
+        // A change that could not be stored (the phone is full)
+        LaunchedEffect(Unit) {
+            sessions.saveFailures.collect {
+                snackbar.showSnackbar(message = com.oblutack.timenote.feature_timer.presentation.SAVE_FAILED, duration = SnackbarDuration.Long)
+            }
+        }
         // Why a tap did nothing ("A session is already running")
         LaunchedEffect(Unit) {
             timerViewModel.notices.collect { snackbar.showSnackbar(message = it, duration = SnackbarDuration.Short) }
@@ -234,15 +237,12 @@ private fun AppContent(launchRoute: String?, onLaunchRouteHandled: () -> Unit, s
                         label = { Text("Timer") },
                         selected = currentRoute?.startsWith("timer") == true, // the route carries optional arguments
                         onClick = {
-                            // On a page opened from the Timer (not from History) the tab goes back to the Timer itself
+                            // Always back to the Timer itself. What was open in History is kept for its own tab; "restoreState" is not used here:
+                            // after a page was opened from a widget or a notification it would bring that page back instead of the Timer
                             val historyOpen = runCatching { navController.getBackStackEntry("history") }.isSuccess
                             val start = navController.graph.startDestinationRoute
-                            if (!historyOpen && start != null && navController.popBackStack(start, inclusive = false)) return@NavigationBarItem
-                            navController.navigate("timer") {
-                                // Prevents building up a massive backstack if you click the tab 10 times
-                                navController.graph.startDestinationRoute?.let { startRoute -> popUpTo(startRoute) { saveState = true } }
-                                launchSingleTop = true
-                                restoreState = true
+                            if (start == null || !navController.popBackStack(start, inclusive = false, saveState = historyOpen)) {
+                                navController.navigate("timer") { launchSingleTop = true }
                             }
                         },
                         colors = NavigationBarItemDefaults.colors(

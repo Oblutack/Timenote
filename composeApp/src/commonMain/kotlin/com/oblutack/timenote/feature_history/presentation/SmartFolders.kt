@@ -94,7 +94,7 @@ fun SaveSearchDialog(query: String, existingCount: Int, onSave: (String) -> Unit
         onDismissRequest = onDismiss,
         containerColor = SurfaceDark,
         shape = TnShape.Large,
-        title = { Text("Save this search", color = TextPrimary, fontWeight = FontWeight.Bold) },
+        title = { Text("Save this search", color = TextPrimary) },
         text = {
             Column {
                 Text(query, color = TextSecondary, fontSize = TnType.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)

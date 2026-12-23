@@ -15,7 +15,6 @@ data class SessionCard(
     val breaks: String,
     val total: String,
     val strip: SessionStrip,
-    val rating: Int?,
     val noteCount: Int
 )
 
@@ -45,7 +44,6 @@ fun buildSessionCard(note: Timenote, folderName: String?, header: SessionHeader)
         breaks = cardDuration(note.pauseSeconds),
         total = cardDuration(note.activeSeconds + note.pauseSeconds),
         strip = strip,
-        rating = note.rating?.takeIf { it > 0 },
         noteCount = strip.noteAtSeconds.size
     )
 }

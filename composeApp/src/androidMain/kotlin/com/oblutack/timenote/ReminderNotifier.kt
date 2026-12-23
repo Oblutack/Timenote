@@ -32,6 +32,8 @@ import java.util.concurrent.TimeUnit
 
 private const val CHANNEL_ID = "reminders"
 private const val NOTIFICATION_ID = 4201
+/** The reminders that ask to start: gone once a session runs. */
+private const val START_NOTIFICATION_ID = 4202
 private const val WORK_NAME = "timenote-reminder"
 private const val KEY_KIND = "kind"
 private const val KEY_AT = "at"
@@ -62,6 +64,9 @@ object ReminderScheduler {
         }
         if (!waiting) enqueueNext(context, settings, slot = 0)
     }
+
+    /** A session started: "Next up" and "Keep your streak" have done their job. */
+    fun clearStartReminders(context: Context) = NotificationManagerCompat.from(context).cancel(START_NOTIFICATION_ID)
 
     internal fun enqueueNext(context: Context, settings: ReminderSettings, slot: Int) {
         val now = System.currentTimeMillis()
@@ -127,7 +132,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_OPEN_ROUTE, route)
         }
-        val pending = PendingIntent.getActivity(context, 20 + kind.ordinal, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val pending = PendingIntent.getActivity(context, OpenCodes.REMINDER + kind.ordinal, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
@@ -143,9 +148,9 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra(EXTRA_OPEN_ROUTE, startPlanRoute(day))
             }
-            builder.addAction(0, "Start", PendingIntent.getActivity(context, 30, start, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            builder.addAction(0, "Start", PendingIntent.getActivity(context, OpenCodes.REMINDER_START, start, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
         val notification = builder.build()
-        notifySafely(context, NOTIFICATION_ID, notification)
+        notifySafely(context, if (kind == ReminderKind.STREAK || kind == ReminderKind.NEXT_UP) START_NOTIFICATION_ID else NOTIFICATION_ID, notification)
     }
 }

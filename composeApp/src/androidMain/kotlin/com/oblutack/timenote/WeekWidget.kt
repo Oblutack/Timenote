@@ -66,11 +66,11 @@ class WeekWidgetProvider : AppWidgetProvider() {
                     } else {
                         views.setViewVisibility(id, View.VISIBLE)
                         views.setInt(id, "setBackgroundResource", (if (cell.today) TODAY_SHAPES else LEVEL_SHAPES)[cell.level])
-                        views.setOnClickPendingIntent(id, TimerWidgetProvider.openApp(context, 100 + w * 7 + d, "day?day=" + cell.epochDay))
+                        views.setOnClickPendingIntent(id, TimerWidgetProvider.openApp(context, OpenCodes.WEEK_WIDGET_DAY + w * 7 + d, "day?day=" + cell.epochDay))
                     }
                 }
             }
-            views.setOnClickPendingIntent(R.id.week_info, TimerWidgetProvider.openApp(context, 26, "insights"))
+            views.setOnClickPendingIntent(R.id.week_info, TimerWidgetProvider.openApp(context, OpenCodes.WEEK_WIDGET, "insights"))
             return views
         }
     }

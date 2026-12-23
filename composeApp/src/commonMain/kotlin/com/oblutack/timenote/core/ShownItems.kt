@@ -49,7 +49,6 @@ enum class ShownItem(val key: String, val group: ShownGroup, val label: String, 
 
     DetailStrip("detail_strip", ShownGroup.Details, "Session strip and work/pause split"),
     DetailFocusBreaks("detail_focus_breaks", ShownGroup.Details, "Focus and break times"),
-    DetailReview("detail_review", ShownGroup.Details, "Rating"),
     DetailMentions("detail_mentions", ShownGroup.Details, "Mentioned in");
 }
 

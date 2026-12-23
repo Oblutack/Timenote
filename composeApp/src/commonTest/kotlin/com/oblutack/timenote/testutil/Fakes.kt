@@ -35,6 +35,8 @@ class FakeTimenoteDao : TimenoteDao {
     val pendingRemoteDeletes = mutableListOf<PendingRemoteDeleteEntity>()
     val syncStates = mutableListOf<SyncStateEntity>()
     private val conflicts = MutableStateFlow<List<NoteConflictEntity>>(emptyList())
+    /** Makes every new session fail to be stored, like a phone without free space. */
+    var storageFull = false
     /** Everything that was still in the table at the moment each hard delete ran, to check ordering. */
     val pendingAtHardDelete = mutableListOf<List<PendingRemoteDeleteEntity>>()
 
@@ -48,6 +50,7 @@ class FakeTimenoteDao : TimenoteDao {
 
     // --- timenotes ---
     override suspend fun insertTimenote(timenote: TimenoteEntity) {
+        if (storageFull) throw IllegalStateException("database or disk is full")
         notes.value = notes.value.filter { it.id != timenote.id } + timenote
     }
     override fun getAllActiveTimenotes(): Flow<List<TimenoteEntity>> =
@@ -66,8 +69,6 @@ class FakeTimenoteDao : TimenoteDao {
         updateNote(id) { it.copy(title = title, updatedAt = updatedAt) }
     override suspend fun updateTimenoteDescription(id: String, description: String, updatedAt: Long) =
         updateNote(id) { it.copy(description = description, updatedAt = updatedAt) }
-    override suspend fun updateTimenoteRating(id: String, rating: Int?, updatedAt: Long) =
-        updateNote(id) { it.copy(rating = rating, updatedAt = updatedAt) }
     override suspend fun updateTimenoteTiming(
         id: String, createdAt: Long, activeSeconds: Int, pauseSeconds: Int, duration: String,
         timelineEventsJson: String, voiceNotesJson: String, updatedAt: Long

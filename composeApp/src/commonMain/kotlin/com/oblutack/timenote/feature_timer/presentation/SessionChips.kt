@@ -2,6 +2,7 @@ package com.oblutack.timenote.feature_timer.presentation
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import com.oblutack.timenote.ui.components.TnDropdownMenu
 import com.oblutack.timenote.ui.components.TnMenuItem
 import com.oblutack.timenote.ui.components.TnMenuTone
@@ -87,7 +88,8 @@ fun SessionChips(state: TimerState, onAction: (TimerAction) -> Unit) {
                     color = if (folder != null) TextPrimary else TextSecondary,
                     fontSize = TnType.Caption,
                     fontWeight = FontWeight.Medium,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             TnDropdownMenu(expanded = folderMenuOpen, onDismissRequest = { folderMenuOpen = false }) {
@@ -125,7 +127,7 @@ fun SessionChips(state: TimerState, onAction: (TimerAction) -> Unit) {
             ) {
                 Box(modifier = Modifier.size(8.dp).background(tag.color, CircleShape))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(tag.name, color = TextPrimary, fontSize = TnType.Caption, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(tag.name, color = TextPrimary, fontSize = TnType.Caption, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         if (hidden > 0) {

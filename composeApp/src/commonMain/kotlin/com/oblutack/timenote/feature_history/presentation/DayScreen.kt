@@ -105,7 +105,7 @@ fun DayScreen(startDay: Int?, onBackClick: () -> Unit, onTimenoteClick: (String)
     fun save(block: suspend () -> Unit) { scope.launch(kotlinx.coroutines.NonCancellable) { block() } }
 
     val colors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = TnTheme.colors.surfaceRaised, unfocusedContainerColor = TnTheme.colors.surfaceRaised,
+        focusedContainerColor = TnTheme.colors.surfaceRaised, unfocusedContainerColor = TnTheme.colors.surfaceRaised, disabledContainerColor = TnTheme.colors.surfaceRaised, disabledBorderColor = Color.Transparent,
         focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent,
         focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary
     )

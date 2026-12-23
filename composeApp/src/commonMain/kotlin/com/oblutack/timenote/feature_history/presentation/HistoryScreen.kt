@@ -156,8 +156,9 @@ fun HistoryScreen(
             // Explicitly cast to Long to ensure perfect mathematical sorting
             SortOption.NEWEST -> matching.sortedByDescending { it.createdAt.toLong() }
             SortOption.OLDEST -> matching.sortedBy { it.createdAt.toLong() }
-            SortOption.LONGEST -> matching.sortedByDescending { it.activeSeconds }
-            SortOption.SHORTEST -> matching.sortedBy { it.activeSeconds }
+            // by the length a row shows, breaks included
+            SortOption.LONGEST -> matching.sortedByDescending { it.activeSeconds + it.pauseSeconds }
+            SortOption.SHORTEST -> matching.sortedBy { it.activeSeconds + it.pauseSeconds }
         }.sortedByDescending { it.isPinned }
         val groups = if (sortOption == SortOption.NEWEST || sortOption == SortOption.OLDEST) {
             groupSessionsByDay(ordered, today, zone, getCurrentTimeMillis(), untaggedColor)
@@ -279,7 +280,6 @@ fun HistoryScreen(
                     onToggleVoice = { viewModel.toggleHasVoice() },
                     onToggleBranches = { viewModel.toggleHasBranches() },
                     onTogglePinned = { viewModel.togglePinnedOnly() },
-                    onCycleRating = { viewModel.cycleMinRating() },
                     onClearAll = { viewModel.clearAllFilters() }
                 )
 

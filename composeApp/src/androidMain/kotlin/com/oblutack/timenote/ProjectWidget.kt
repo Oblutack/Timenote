@@ -67,11 +67,11 @@ class ProjectWidgetProvider : AppWidgetProvider() {
             val folderId = context.widgetPrefs().getString(appWidgetId.toString(), null)
             val folder = ProjectWidgetData.folders.find { it.id == folderId && !it.isDeleted }
             // Two request codes per widget, apart from the other widgets' codes
-            val code = 1000 + appWidgetId * 2
+            val code = OpenCodes.PROJECT_WIDGET + appWidgetId * 2
             if (folder == null) {
                 views.setTextViewText(R.id.proj_name, "")
                 views.setTextViewText(R.id.proj_headline, "No folder")
-                views.setTextViewText(R.id.proj_detail, "This folder is gone. Remove the widget and add it again.")
+                views.setTextViewText(R.id.proj_detail, "This folder is gone. Add the widget again.")
                 views.setViewVisibility(R.id.proj_primary, View.GONE)
                 views.setOnClickPendingIntent(R.id.proj_root, TimerWidgetProvider.openApp(context, code, "timer"))
                 return views

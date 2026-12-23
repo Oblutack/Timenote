@@ -1,5 +1,6 @@
 package com.oblutack.timenote.feature_timer.presentation
 
+import com.oblutack.timenote.feature_timer.domain.MAX_INBOX_ITEMS
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,15 +64,16 @@ private fun stampText(millis: Long): String {
 /** Types a quick note into the Inbox when no session is running. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InboxAddSheet(onSave: (String) -> Unit, onDismiss: () -> Unit) {
+fun InboxAddSheet(isFull: Boolean, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceDark) {
+    ModalBottomSheet(sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = onDismiss, containerColor = SurfaceDark) {
         Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
             Text("Add to Inbox", color = TextPrimary, fontSize = TnType.Title, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(4.dp))
-            Text("No session is running. Keep the thought here and use it later.", color = TextSecondary, fontSize = TnType.Caption)
+            if (isFull) Text("Your Inbox is full ($MAX_INBOX_ITEMS notes). Use or delete one there first.", color = TnTheme.colors.danger, fontSize = TnType.Caption)
+            else Text("No session is running. Keep the thought here and use it later.", color = TextSecondary, fontSize = TnType.Caption)
             Spacer(modifier = Modifier.height(16.dp))
             OutlinedTextField(
                 value = text, onValueChange = { text = it.take(MAX_INBOX_TEXT) },
@@ -86,7 +88,7 @@ fun InboxAddSheet(onSave: (String) -> Unit, onDismiss: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(16.dp))
             Button(
-                onClick = { onSave(text) }, enabled = text.isNotBlank(), modifier = Modifier.fillMaxWidth(),
+                onClick = { onSave(text) }, enabled = text.isNotBlank() && !isFull, modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = TnTheme.colors.accent, contentColor = TnTheme.colors.onAccent)
             ) { Text("Save to Inbox") }
         }

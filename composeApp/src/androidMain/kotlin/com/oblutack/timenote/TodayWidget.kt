@@ -65,8 +65,8 @@ class TodayWidgetProvider : AppWidgetProvider() {
             view.goalLine?.let { views.setTextViewText(R.id.today_goal, it) }
             view.streak?.let { views.setTextViewText(R.id.today_streak, it) }
             views.setInt(R.id.today_primary, "setBackgroundResource", if (view.mode == WidgetMode.ON_BREAK) R.drawable.widget_button_pause else R.drawable.widget_button_primary)
-            TimerWidgetProvider.wirePrimary(context, views, R.id.today_primary, view.mode, 20)
-            views.setOnClickPendingIntent(R.id.today_info, TimerWidgetProvider.openApp(context, 24, "day"))
+            TimerWidgetProvider.wirePrimary(context, views, R.id.today_primary, view.mode, OpenCodes.TODAY_WIDGET_BUTTON)
+            views.setOnClickPendingIntent(R.id.today_info, TimerWidgetProvider.openApp(context, OpenCodes.TODAY_WIDGET, "day"))
             return views
         }
     }

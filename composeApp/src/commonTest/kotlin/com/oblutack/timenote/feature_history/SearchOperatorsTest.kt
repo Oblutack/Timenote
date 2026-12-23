@@ -30,8 +30,8 @@ class SearchOperatorsTest {
         testNote(id, createdAt = at(y, m, d), activeSeconds = minutes * 60, title = title).copy(folderId = folder, tags = tags.map { testTag(it) })
 
     private val all = listOf(
-        note("essay", 2026, 11, 20, 90, "Essay draft", folder = "f1", tags = listOf("writing")).copy(rating = 5, isPinned = true),
-        note("email", 2026, 11, 25, 20, "Email catch-up", tags = listOf("admin")).copy(rating = 2),
+        note("essay", 2026, 11, 20, 90, "Essay draft", folder = "f1", tags = listOf("writing")).copy(isPinned = true),
+        note("email", 2026, 11, 25, 20, "Email catch-up", tags = listOf("admin")),
         note("deep", 2026, 9, 3, 150, "Deep work", folder = "f2", tags = listOf("deep work", "writing"))
     )
     private val folderNames = mapOf("f1" to "Thesis", "f2" to "Client Project")
@@ -57,12 +57,12 @@ class SearchOperatorsTest {
         assertEquals(listOf("essay", "email", "deep"), ids("-tag:none"))
     }
 
-    @Test fun datesRatingsAndLengths() {
+    @Test fun datesAndLengths() {
         assertEquals(listOf("essay", "email"), ids("after:2026-11-01"))
         assertEquals(listOf("deep"), ids("before:2026-11-01"))
         assertEquals(listOf("email"), ids("on:yesterday"))
         assertEquals(listOf("essay", "email"), ids("after:7d"))
-        assertEquals(listOf("essay"), ids("rating:4"))
+        assertEquals("rating:4", parseSearch("rating:4").words)   // no longer an operator: plain words
         assertEquals(listOf("essay", "deep"), ids("longer:1h"))
         assertEquals(listOf("email"), ids("shorter:30m"))
         assertEquals(listOf("essay"), ids("is:pinned"))
@@ -72,8 +72,7 @@ class SearchOperatorsTest {
     }
 
     @Test fun hasAndWordsCombine() {
-        assertEquals(listOf("essay"), ids("has:rating longer:1h tag:writing essay"))
-        assertEquals(listOf("essay", "email"), ids("has:rating"))
+        assertEquals(listOf("essay"), ids("has:folder longer:1h tag:writing essay"))
         assertEquals(listOf("essay"), ids("draft tag:writing after:2026-11-01"))
         assertEquals(emptyList(), ids("draft tag:admin"))
     }
@@ -88,7 +87,7 @@ class SearchOperatorsTest {
         val tags = listOf("writing", "admin", "deep work"); val folders = listOf("Thesis")
         fun s(q: String) = searchSuggestions(q, tags, folders)
         assertTrue(s("").isEmpty())
-        assertEquals(listOf("tag:", "folder:", "has:", "before:", "after:", "rating:", "longer:"), s("essay ").map { it.label })
+        assertEquals(listOf("tag:", "folder:", "has:", "before:", "after:", "longer:"), s("essay ").map { it.label })
         assertEquals(listOf("tag:"), s("essay ta").map { it.label })
         assertEquals("essay tag:", s("essay ta").single().newQuery)
         assertEquals(listOf("tag:admin", "tag:deep work", "tag:writing", "tag:none"), s("tag:").map { it.label })
@@ -100,7 +99,7 @@ class SearchOperatorsTest {
     }
 
     @Test fun savedSearchesRoundTripAndSurviveDamage() {
-        val list = listOf(SavedSearch("1", "Good writing", "tag:writing rating:4"), SavedSearch("2", "Long \"ones\"", "longer:2h"))
+        val list = listOf(SavedSearch("1", "Good writing", "tag:writing longer:1h"), SavedSearch("2", "Long \"ones\"", "longer:2h"))
         assertEquals(list, decodeSavedSearches(encodeSavedSearches(list)))
         assertEquals(emptyList(), decodeSavedSearches("{not json"))
         assertEquals(emptyList(), decodeSavedSearches(null))

@@ -29,8 +29,7 @@ fun Timenote.toEntity(updatedAt: Long): TimenoteEntity {
         isDeleted = this.isDeleted,
         deletedAt = this.deletedAt,
         updatedAt = updatedAt,
-        continuesTimenoteId = this.continuesId,
-        rating = this.rating
+        continuesTimenoteId = this.continuesId
     )
 }
 
@@ -41,7 +40,8 @@ fun TimenoteEntity.toDomain(): Timenote {
         title = this.title,
         description = this.description,
         audioPath = this.audioPath,
-        voiceNotes = Json.decodeFromString<List<String>>(this.voiceNotesJson),
+        // up to 1.1.0 every memo of a session had the same file name, so a session can hold that name more than once
+        voiceNotes = Json.decodeFromString<List<String>>(this.voiceNotesJson).distinct(),
         duration = this.duration,
         activeSeconds = this.activeSeconds, // <--- NEW
         pauseSeconds = this.pauseSeconds,   // <--- NEW
@@ -52,8 +52,7 @@ fun TimenoteEntity.toDomain(): Timenote {
         isPinned = this.isPinned,
         timelineEvents = Json.decodeFromString<List<TimelineEvent>>(this.timelineEventsJson),
         deletedAt = this.deletedAt,
-        continuesId = this.continuesTimenoteId,
-        rating = this.rating
+        continuesId = this.continuesTimenoteId
     )
 }
 

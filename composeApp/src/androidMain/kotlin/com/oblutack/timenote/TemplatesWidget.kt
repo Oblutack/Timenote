@@ -26,10 +26,10 @@ private class TemplatesLayout(
 )
 
 private val BAR = TemplatesLayout(
-    R.layout.widget_templates_bar, intArrayOf(R.id.tpl_bar_0, R.id.tpl_bar_1, R.id.tpl_bar_2, R.id.tpl_bar_3), 210, R.id.tpl_bar_row, R.id.tpl_bar_empty, R.id.tpl_bar_root
+    R.layout.widget_templates_bar, intArrayOf(R.id.tpl_bar_0, R.id.tpl_bar_1, R.id.tpl_bar_2, R.id.tpl_bar_3), OpenCodes.TEMPLATES_BAR, R.id.tpl_bar_row, R.id.tpl_bar_empty, R.id.tpl_bar_root
 )
 private val BIG = TemplatesLayout(
-    R.layout.widget_templates, intArrayOf(R.id.tpl_0, R.id.tpl_1, R.id.tpl_2, R.id.tpl_3, R.id.tpl_4, R.id.tpl_5), 220, R.id.tpl_content, R.id.tpl_empty, R.id.tpl_root,
+    R.layout.widget_templates, intArrayOf(R.id.tpl_0, R.id.tpl_1, R.id.tpl_2, R.id.tpl_3, R.id.tpl_4, R.id.tpl_5), OpenCodes.TEMPLATES, R.id.tpl_content, R.id.tpl_empty, R.id.tpl_root,
     rows = listOf(R.id.tpl_row_1 to 3, R.id.tpl_row_2 to 3)
 )
 

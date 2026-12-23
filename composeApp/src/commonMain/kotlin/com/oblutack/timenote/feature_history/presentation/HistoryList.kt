@@ -1,4 +1,9 @@
 package com.oblutack.timenote.feature_history.presentation
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.remember
 import com.oblutack.timenote.ui.components.SymbolText
 import com.oblutack.timenote.core.ShownItem
 import com.oblutack.timenote.core.shown
@@ -15,8 +20,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -172,6 +175,21 @@ fun DayHeader(group: DayGroup) {
     }
 }
 
+/** Lets one swipe do one thing: not while the finger is down, and once after it was lifted. */
+internal class SwipeOnce {
+    private var down = false
+    private var used = true
+
+    fun fingerDown() { down = true; used = false }
+    fun fingerUp() { down = false }
+
+    fun mayAct(): Boolean {
+        if (down || used) return false
+        used = true
+        return true
+    }
+}
+
 /**
  * One session of the list in either density. Swipe left deletes (the delete itself asks about branches), swipe right pins or
  * unpins, long-press starts selecting several. While selecting, a tap selects, and the swipes are off.
@@ -192,9 +210,12 @@ fun HistorySessionItem(
     query: String = ""
 ) {
     val haptic = LocalHapticFeedback.current
+    // The swipe box asks while the finger is still moving and may ask more than once: the row acts one time, when the finger is up,
+    // so a pin is not undone in the same swipe and a row that is dragged back stays as it was
+    val swipe = remember { SwipeOnce() }
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
-            when (value) {
+            if (value != SwipeToDismissBoxValue.Settled && swipe.mayAct()) when (value) {
                 SwipeToDismissBoxValue.EndToStart -> {
                     if (enableHaptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onDelete(session)
@@ -213,6 +234,14 @@ fun HistorySessionItem(
     val rowModifier = if (selected) Modifier.border(2.dp, accent, shape) else Modifier
     SwipeToDismissBox(
         state = dismissState,
+        modifier = Modifier.pointerInput(swipe) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                swipe.fingerDown()
+                do { val event = awaitPointerEvent(PointerEventPass.Initial) } while (event.changes.any { it.pressed })
+                swipe.fingerUp()
+            }
+        },
         enableDismissFromStartToEnd = !selecting,
         enableDismissFromEndToStart = !selecting,
         backgroundContent = {

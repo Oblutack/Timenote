@@ -106,6 +106,7 @@ class CalendarDataTest {
     }
 
     @Test fun shortLengthsFitSmallSpaces() {
+        assertEquals(listOf("20m", "1h", "5h", "5h", "38h"), listOf(20, 60, 276, 324, 2_270).map { com.oblutack.timenote.feature_insights.domain.wholeHours(it * 60) })
         assertEquals("0m", shortHours(0))
         assertEquals("<1m", shortHours(20))
         assertEquals("45m", shortHours(45 * 60))

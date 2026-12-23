@@ -57,9 +57,6 @@ data class WeeklyReview(
     /** Seconds of work in each clock hour of the day (24 entries). */
     val perHour: List<Int>,
     val longest: LongSession?,
-    /** Sessions rated 4 or 5, and sessions with any rating. */
-    val highlyRated: Int,
-    val rated: Int,
     val markedNotes: List<MarkedNote>,
     /** The key moments (starred waypoints) of the week. */
     val starred: List<StarredMoment> = emptyList()
@@ -112,7 +109,6 @@ fun weeklyReview(sessions: List<Timenote>, folders: List<ProjectFolder>, weekSta
     val longest = inWeek.maxByOrNull { it.activeSeconds }?.takeIf { it.activeSeconds > 0 }
         ?.let { LongSession(it.id, it.title.ifBlank { "Untitled session" }, it.activeSeconds) }
 
-    val ratings = inWeek.mapNotNull { it.rating }
     val marked = inWeek.sortedBy { it.createdAt }.flatMap { s ->
         s.timelineEvents.filter { it.type == EventType.NOTE && (it.label == NoteLabel.IDEA || it.label == NoteLabel.BLOCKER) }
             .map { MarkedNote(s.id, s.title.ifBlank { "Untitled session" }, it.label!!, noteWords(it.title)) }
@@ -129,8 +125,6 @@ fun weeklyReview(sessions: List<Timenote>, folders: List<ProjectFolder>, weekSta
         byTag = if (untaggedSeconds > 0) byTag + ShareRow("No tag", null, untaggedSeconds) else byTag,
         perHour = perHour,
         longest = longest,
-        highlyRated = ratings.count { it >= 4 },
-        rated = ratings.size,
         markedNotes = marked.take(NOTES_SHOWN),
         starred = starredMoments(inWeek, NOTES_SHOWN)
     ).let { r -> r.copy(byTag = r.byTag.sortedByDescending { it.seconds }) }

@@ -80,7 +80,7 @@ class ForgottenTimerWorker(context: Context, params: WorkerParameters) : Corouti
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_OPEN_ROUTE, STILL_WORKING_ROUTE)
         }
-        val pending = PendingIntent.getActivity(context, 11, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val pending = PendingIntent.getActivity(context, OpenCodes.STILL_WORKING, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val what = title.ifBlank { "Your session" }
         val text = "$what has been running for ${humanDuration(elapsedSeconds)}. Tap to keep going or end it."
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)

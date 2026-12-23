@@ -31,9 +31,9 @@ class WeeklyReviewTest {
 
     private fun session(
         id: String, day: Int, hour: Int = 10, activeMin: Int = 30, pauseMin: Int = 0, folder: String? = null,
-        tags: List<String> = emptyList(), rating: Int? = null, events: List<TimelineEvent> = emptyList(), deleted: Boolean = false
+        tags: List<String> = emptyList(), events: List<TimelineEvent> = emptyList(), deleted: Boolean = false
     ): Timenote = testNote(id, createdAt = at(day, hour), activeSeconds = activeMin * 60, pauseSeconds = pauseMin * 60)
-        .copy(folderId = folder, tags = tags.map { testTag(it) }, rating = rating, timelineEvents = events, isDeleted = deleted)
+        .copy(folderId = folder, tags = tags.map { testTag(it) }, timelineEvents = events, isDeleted = deleted)
 
     @Test fun theWeekStartsOnMonday() {
         assertEquals(monday, weekStartOf(LocalDate(2026, 10, 12)))
@@ -121,18 +121,16 @@ class WeeklyReviewTest {
         assertEquals(3600, r.perHour.sum())
     }
 
-    @Test fun theLongestSessionAndTheRatingsAreFound() {
+    @Test fun theLongestSessionIsFound() {
         val r = weeklyReview(
             listOf(
-                session("a", 12, activeMin = 20, rating = 5), session("b", 13, activeMin = 75, rating = 3).copy(title = "Deep work"),
-                session("c", 14, activeMin = 40, rating = 4), session("d", 15, activeMin = 10)
+                session("a", 12, activeMin = 20), session("b", 13, activeMin = 75).copy(title = "Deep work"),
+                session("c", 14, activeMin = 40), session("d", 15, activeMin = 10)
             ),
             emptyList(), monday, zone
         )
         assertEquals("Deep work", r.longest?.title)
         assertEquals(75 * 60, r.longest?.seconds)
-        assertEquals(2, r.highlyRated)
-        assertEquals(3, r.rated)
     }
 
     @Test fun ideasAndBlockersAreCollectedInOrder() {

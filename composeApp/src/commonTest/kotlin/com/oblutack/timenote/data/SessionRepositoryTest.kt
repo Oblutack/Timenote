@@ -55,6 +55,28 @@ class SessionRepositoryTest {
         assertEquals(listOf("Mine"), repo.tags.value.map { it.name }, "the defaults must not be added next to existing tags")
     }
 
+    @Test fun anEditedTagChangesOnTheSessionsThatHaveIt() = runAppTest {
+        val repo = newRepository()
+        repo.saveTag(testTag("t", "Meeting"))
+        repo.saveTimenote(testNote("a").copy(tags = listOf(testTag("t", "Meeting"))))
+
+        repo.saveTag(testTag("t", "Calls").copy(color = Color.Red))
+
+        val tag = repo.timenotes.value.single().tags.single()
+        assertEquals("Calls", tag.name)
+        assertEquals(Color.Red, tag.color)
+    }
+
+    @Test fun aDeletedTagStaysOnItsSessions() = runAppTest {
+        val repo = newRepository()
+        repo.saveTag(testTag("t", "Meeting"))
+        repo.saveTimenote(testNote("a").copy(tags = listOf(testTag("t", "Meeting"))))
+
+        repo.deleteTag("t")
+
+        assertEquals(listOf("Meeting"), repo.timenotes.value.single().tags.map { it.name })
+    }
+
     @Test fun keepsExistingTagsInsteadOfSeeding() = runAppTest {
         val dao = FakeTimenoteDao()
         val first = newRepository(dao)

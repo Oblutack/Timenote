@@ -19,13 +19,12 @@ class InboxRepository(
     /** Newest first. */
     val items: Flow<List<InboxItem>> = dao.observeItems().map { list -> list.map { InboxItem(it.id, it.text, it.createdAt) } }
 
-    /** Adds a note. False when it is empty or the Inbox already holds [MAX_INBOX_ITEMS]. */
+    /** Adds a note. False when it is empty or the Inbox already holds [MAX_INBOX_ITEMS], or when it could not be stored. */
     suspend fun add(raw: String): Boolean {
         val text = cleanInboxText(raw) ?: return false
         if (dao.observeItems().first().size >= MAX_INBOX_ITEMS) return false
         val item = InboxItemEntity(newId(), text, now())
-        edits.edit(PersonalKeys.INBOX + item.id) { dao.upsert(item) }
-        return true
+        return edits.edit(PersonalKeys.INBOX + item.id) { dao.upsert(item) }
     }
 
     suspend fun delete(id: String) = edits.edit(PersonalKeys.INBOX + id, removed = true) { dao.delete(id) }

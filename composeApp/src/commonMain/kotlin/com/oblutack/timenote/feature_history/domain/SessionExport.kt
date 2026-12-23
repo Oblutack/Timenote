@@ -34,7 +34,6 @@ fun sessionAsText(note: Timenote, folderName: String?, header: SessionHeader): S
     if (folderName != null) appendLine("Folder: $folderName")
     if (note.tags.isNotEmpty()) appendLine("Tags: ${note.tags.joinToString(", ") { it.name }}")
     appendLine(note.totals())
-    reviewLines(note).forEach { appendLine(it) }
     if (note.description.isNotBlank()) {
         appendLine()
         appendLine(note.description.trim())
@@ -58,10 +57,6 @@ fun sessionAsMarkdown(note: Timenote, folderName: String?, header: SessionHeader
     appendLine("- **Focus:** ${formatDuration(note.activeSeconds)}")
     appendLine("- **Breaks:** ${formatDuration(note.pauseSeconds)}")
     appendLine("- **Total:** ${formatDuration(note.activeSeconds + note.pauseSeconds)}")
-    reviewLines(note).forEach { line ->
-        val (label, text) = line.split(": ", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
-        appendLine("- **$label:** $text")
-    }
     if (note.description.isNotBlank()) {
         appendLine()
         appendLine(note.description.trim())

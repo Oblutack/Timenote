@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.SystemClock
 import android.widget.RemoteViews
 import com.oblutack.timenote.backup.EXTRA_OPEN_ROUTE
@@ -59,21 +60,23 @@ class TimerWidgetProvider : AppWidgetProvider() {
             }
             // the session's folder colour tints the clock and the small label while it runs; without a folder they keep the widget's own colours
             // on a break it is amber, like in the app
-            val accent = when (view.mode) {
-                WidgetMode.IDLE -> null
-                WidgetMode.RUNNING -> state.accentArgb
-                WidgetMode.ON_BREAK -> context.getColor(R.color.widget_pause)
+            val accent = if (view.mode == WidgetMode.RUNNING) state.accentArgb else null
+            val onBreak = view.mode == WidgetMode.ON_BREAK
+            if (accent != null) {
+                views.setTextColor(R.id.widget_clock, accent)
+                views.setTextColor(R.id.widget_label, accent)
+            } else {
+                views.setThemedTextColor(context, R.id.widget_clock, if (onBreak) R.color.widget_pause else R.color.widget_text)
+                views.setThemedTextColor(context, R.id.widget_label, if (onBreak) R.color.widget_pause else R.color.widget_text_muted)
             }
-            views.setTextColor(R.id.widget_clock, accent ?: context.getColor(R.color.widget_text))
-            views.setTextColor(R.id.widget_label, accent ?: context.getColor(R.color.widget_text_muted))
             views.setInt(R.id.widget_primary, "setBackgroundResource", if (view.mode == WidgetMode.ON_BREAK) R.drawable.widget_button_pause else R.drawable.widget_button_primary)
 
-            val openTimer = openApp(context, 10, "timer")
-            wirePrimary(context, views, R.id.widget_primary, view.mode, 11)
+            val openTimer = openApp(context, OpenCodes.SESSION_WIDGET, "timer")
+            wirePrimary(context, views, R.id.widget_primary, view.mode, OpenCodes.SESSION_WIDGET_BUTTON)
             when (view.mode) {
                 WidgetMode.IDLE -> {
                     val last = state.lastId
-                    views.setOnClickPendingIntent(R.id.widget_info, if (last != null) openApp(context, 12, continueSessionRoute(last)) else openTimer)
+                    views.setOnClickPendingIntent(R.id.widget_info, if (last != null) openApp(context, OpenCodes.SESSION_WIDGET_LAST, continueSessionRoute(last)) else openTimer)
                 }
                 WidgetMode.RUNNING, WidgetMode.ON_BREAK -> {
                     views.setOnClickPendingIntent(R.id.widget_note, openTimer)
@@ -81,6 +84,16 @@ class TimerWidgetProvider : AppWidgetProvider() {
                 }
             }
             return views
+        }
+
+        /**
+         * A text colour that follows the phone when it goes from dark to light. A plain colour value would stay as it was when the
+         * widget was last drawn: white numbers on the now white card. Before Android 12 the app redraws the widgets instead
+         * (TimenoteApplication.onConfigurationChanged).
+         */
+        private fun RemoteViews.setThemedTextColor(context: Context, viewId: Int, colorRes: Int) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setColor(viewId, "setTextColor", colorRes)
+            else setTextColor(viewId, context.getColor(colorRes))
         }
 
         /**

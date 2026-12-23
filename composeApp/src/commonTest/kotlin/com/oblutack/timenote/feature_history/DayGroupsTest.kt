@@ -83,6 +83,12 @@ class DayGroupsTest {
         assertEquals(listOf(green to 3_500, blue to 1_000, grey to 200), g.colorBar.map { it.color to it.seconds })
     }
 
+    @Test fun aSessionOfZeroSecondsHasNoPartInTheBar() {
+        val g = group(note("a", "2026-11-26T10:00:00Z", 60, green), note("copy", "2026-11-26T11:00:00Z", 0, blue)).single()
+        assertEquals(listOf(green to 60), g.colorBar.map { it.color to it.seconds })
+        assertTrue(group(note("only", "2026-11-26T11:00:00Z", 0, blue)).single().colorBar.isEmpty())
+    }
+
     @Test fun theDayIsDecidedInTheLocalTimeZone() {
         val berlin = TimeZone.of("Europe/Berlin") // UTC+1: 23:30 UTC on the 25th is 00:30 on the 26th
         val groups = groupSessionsByDay(listOf(note("a", "2026-11-25T23:30:00Z", 60)), today, berlin, 0L, grey)

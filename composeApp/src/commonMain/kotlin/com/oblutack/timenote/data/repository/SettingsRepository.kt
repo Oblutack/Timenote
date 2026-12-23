@@ -1,6 +1,9 @@
 package com.oblutack.timenote.data.repository
 
 import com.oblutack.timenote.core.DEFAULT_STREAK_MINUTES
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -11,6 +14,8 @@ import com.oblutack.timenote.feature_history.domain.HistoryDensity
 import com.oblutack.timenote.ui.theme.ThemeMode
 import com.oblutack.timenote.feature_welcome.TipIds
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.IOException
+import com.oblutack.timenote.core.logError
 import androidx.datastore.preferences.core.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -79,13 +84,22 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     private val WELCOME_SEEN = booleanPreferencesKey("welcome_seen")
     private val SEEN_TIPS = stringPreferencesKey("seen_tips")
 
+    /** Every write goes through here. A full phone must not close the app over a setting: the old value stays then. */
+    private suspend fun store(change: suspend (MutablePreferences) -> Unit) {
+        try {
+            dataStore.edit(change)
+        } catch (e: IOException) {
+            logError("SettingsRepository", "Could not store a setting", e)
+        }
+    }
+
     // --- DEFAULT TAGS (see DefaultTagsState) ---
     override suspend fun isSeeded(): Boolean = dataStore.data
         .catch { emit(emptyPreferences()) }
         .first()[DEFAULT_TAGS_SEEDED] ?: false
 
     override suspend fun markSeeded() {
-        dataStore.edit { it[DEFAULT_TAGS_SEEDED] = true }
+        store { it[DEFAULT_TAGS_SEEDED] = true }
     }
 
     // --- VOICE MEMO UPLOADS: Wi-Fi only (on unless the user turns it off) ---
@@ -94,7 +108,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
         .map { it[SYNC_ENABLED] ?: false }
 
     override suspend fun setSyncEnabled(enabled: Boolean) {
-        dataStore.edit { it[SYNC_ENABLED] = enabled }
+        store { it[SYNC_ENABLED] = enabled }
     }
 
     override val lastSyncAtFlow: Flow<Long?> = dataStore.data
@@ -102,7 +116,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
         .map { it[LAST_SYNC_AT] }
 
     override suspend fun setLastSyncAt(time: Long?) {
-        dataStore.edit { if (time == null) it.remove(LAST_SYNC_AT) else it[LAST_SYNC_AT] = time }
+        store { if (time == null) it.remove(LAST_SYNC_AT) else it[LAST_SYNC_AT] = time }
     }
 
     override val voiceWifiOnlyFlow: Flow<Boolean> = dataStore.data
@@ -112,7 +126,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     suspend fun voiceWifiOnly(): Boolean = voiceWifiOnlyFlow.first()
 
     override suspend fun setVoiceWifiOnly(enabled: Boolean) {
-        dataStore.edit { it[VOICE_WIFI_ONLY] = enabled }
+        store { it[VOICE_WIFI_ONLY] = enabled }
     }
 
     // --- THEME: dark, AMOLED, light or follow the phone; optionally the wallpaper colours ---
@@ -122,7 +136,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
         .map { prefs -> prefs[THEME_MODE]?.let { ThemeMode.fromKey(it) } }
 
     suspend fun setThemeMode(mode: ThemeMode) {
-        dataStore.edit { it[THEME_MODE] = mode.key }
+        store { it[THEME_MODE] = mode.key }
     }
 
     /**
@@ -130,7 +144,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
      * installation follows the phone. Never overwrites a choice.
      */
     suspend fun ensureThemeDefault(existingUser: Boolean) {
-        dataStore.edit { if (it[THEME_MODE] == null) it[THEME_MODE] = (if (existingUser) ThemeMode.Dark else ThemeMode.System).key }
+        store { if (it[THEME_MODE] == null) it[THEME_MODE] = (if (existingUser) ThemeMode.Dark else ThemeMode.System).key }
     }
 
     val dynamicColorsFlow: Flow<Boolean> = dataStore.data
@@ -138,7 +152,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
         .map { it[DYNAMIC_COLORS] ?: false }
 
     suspend fun setDynamicColors(enabled: Boolean) {
-        dataStore.edit { it[DYNAMIC_COLORS] = enabled }
+        store { it[DYNAMIC_COLORS] = enabled }
     }
 
     // --- HISTORY LIST: compact rows (the default) or the large cards ---
@@ -152,11 +166,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
         .map { com.oblutack.timenote.feature_history.domain.GraphView.fromKey(it[GRAPH_VIEW]) }
 
     suspend fun setGraphView(view: com.oblutack.timenote.feature_history.domain.GraphView) {
-        dataStore.edit { it[GRAPH_VIEW] = view.key }
+        store { it[GRAPH_VIEW] = view.key }
     }
 
     suspend fun setHistoryDensity(density: HistoryDensity) {
-        dataStore.edit { it[HISTORY_DENSITY] = density.key }
+        store { it[HISTORY_DENSITY] = density.key }
     }
 
     // --- FIRST RUN: the welcome screens and the one-time tips ---
@@ -166,7 +180,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
         .map { it[WELCOME_SEEN] }
 
     suspend fun setWelcomeSeen(seen: Boolean) {
-        dataStore.edit { it[WELCOME_SEEN] = seen }
+        store { it[WELCOME_SEEN] = seen }
     }
 
     /**
@@ -174,7 +188,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
      * people who already use the app skip the welcome and the tips about things that were already in the app. Never overwrites.
      */
     suspend fun ensureWelcomeDefault(existingUser: Boolean) {
-        dataStore.edit {
+        store {
             if (it[WELCOME_SEEN] == null) {
                 it[WELCOME_SEEN] = existingUser
                 if (existingUser && it[SEEN_TIPS] == null) it[SEEN_TIPS] = TipIds.knownToExistingUsers.joinToString(",")
@@ -188,7 +202,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
         .map { prefs -> prefs[SEEN_TIPS].orEmpty().split(',').filter { it.isNotBlank() }.toSet() }
 
     suspend fun markTipSeen(id: String) {
-        dataStore.edit { prefs ->
+        store { prefs ->
             val seen = prefs[SEEN_TIPS].orEmpty().split(',').filter { it.isNotBlank() }.toSet()
             if (id !in seen) prefs[SEEN_TIPS] = (seen + id).joinToString(",")
         }
@@ -196,7 +210,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
 
     /** "Show tips again" in Help. */
     suspend fun resetTips() {
-        dataStore.edit { it[SEEN_TIPS] = "" }
+        store { it[SEEN_TIPS] = "" }
     }
 
     // --- BACKUP FILE: when one was last exported, and when the reminder was last dismissed ---
@@ -205,7 +219,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
         .map { it[LAST_BACKUP_AT] }
 
     suspend fun setLastBackupAt(time: Long) {
-        dataStore.edit { it[LAST_BACKUP_AT] = time }
+        store { it[LAST_BACKUP_AT] = time }
     }
 
     val backupReminderDismissedAtFlow: Flow<Long?> = dataStore.data
@@ -213,7 +227,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
         .map { it[BACKUP_REMINDER_DISMISSED_AT] }
 
     suspend fun dismissBackupReminder(time: Long) {
-        dataStore.edit { it[BACKUP_REMINDER_DISMISSED_AT] = time }
+        store { it[BACKUP_REMINDER_DISMISSED_AT] = time }
     }
 
     /** When the system notification about backing up was last sent (kept apart from the card's "Not now"). */
@@ -222,7 +236,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
         .map { it[BACKUP_REMINDER_NOTIFIED_AT] }
 
     suspend fun markBackupReminderNotified(time: Long) {
-        dataStore.edit { it[BACKUP_REMINDER_NOTIFIED_AT] = time }
+        store { it[BACKUP_REMINDER_NOTIFIED_AT] = time }
     }
 
     // --- SYNC CHECKPOINT (see SyncCheckpoint) ---
@@ -231,7 +245,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
         .first()[SYNC_PAGE_TOKEN]
 
     override suspend fun savePageToken(token: String?) {
-        dataStore.edit { if (token == null) it.remove(SYNC_PAGE_TOKEN) else it[SYNC_PAGE_TOKEN] = token }
+        store { if (token == null) it.remove(SYNC_PAGE_TOKEN) else it[SYNC_PAGE_TOKEN] = token }
     }
 
     override suspend fun linkedAccount(): String? = dataStore.data
@@ -239,17 +253,17 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
         .first()[SYNC_ACCOUNT]
 
     override suspend fun saveLinkedAccount(account: String?) {
-        dataStore.edit { if (account == null) it.remove(SYNC_ACCOUNT) else it[SYNC_ACCOUNT] = account }
+        store { if (account == null) it.remove(SYNC_ACCOUNT) else it[SYNC_ACCOUNT] = account }
     }
 
     // --- DEVICE ID (see DeviceIdSource) ---
     override suspend fun deviceId(): String {
         var id = ""
         // One atomic edit, so two callers can never end up with different ids
-        dataStore.edit { prefs ->
+        store { prefs ->
             id = prefs[DEVICE_ID] ?: newId().also { prefs[DEVICE_ID] = it }
         }
-        return id
+        return id.ifEmpty { newId() } // only when the store could not even be read
     }
 
     // --- READ PREFERENCES ---
@@ -301,14 +315,14 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
 
     // --- WRITE PREFERENCES ---
     suspend fun setBackgroundBlur(enabled: Boolean) {
-        dataStore.edit { it[ENABLE_BACKGROUND_BLUR] = enabled }
+        store { it[ENABLE_BACKGROUND_BLUR] = enabled }
     }
     suspend fun setMonochromeNodes(enabled: Boolean) {
-        dataStore.edit { it[USE_MONOCHROME_NODES] = enabled }
+        store { it[USE_MONOCHROME_NODES] = enabled }
     }
 
     suspend fun setHaptics(enabled: Boolean) {
-        dataStore.edit { it[ENABLE_HAPTICS] = enabled }
+        store { it[ENABLE_HAPTICS] = enabled }
     }
 
     /** App lock: the app asks for the phone's fingerprint, face or screen lock to open (off by default). */
@@ -324,11 +338,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
             )
         }
 
-    suspend fun setStreakMinMinutes(minutes: Int) { dataStore.edit { it[STREAK_MIN_MINUTES] = minutes } }
+    suspend fun setStreakMinMinutes(minutes: Int) { store { it[STREAK_MIN_MINUTES] = minutes } }
 
     /** Turns one weekday (ISO number, 1 = Monday) into or out of a rest day. */
     suspend fun toggleStreakRestDay(isoDay: Int) {
-        dataStore.edit { prefs ->
+        store { prefs ->
             val current = prefs[STREAK_REST_DAYS].orEmpty()
             val key = isoDay.toString()
             prefs[STREAK_REST_DAYS] = if (key in current) current - key else current + key
@@ -340,13 +354,13 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
         get() = dataStore.data.catch { emit(emptyPreferences()) }.map { hiddenItemsFromKeys(it[HIDDEN_ITEMS].orEmpty()) }
 
     suspend fun setItemShown(item: ShownItem, shown: Boolean) {
-        dataStore.edit { prefs ->
+        store { prefs ->
             val current = prefs[HIDDEN_ITEMS].orEmpty()
             prefs[HIDDEN_ITEMS] = if (shown) current - item.key else current + item.key
         }
     }
 
-    suspend fun showAllItems() { dataStore.edit { it.remove(HIDDEN_ITEMS) } }
+    suspend fun showAllItems() { store { it.remove(HIDDEN_ITEMS) } }
 
     // --- REMINDERS (all off until switched on) ---
     private fun androidx.datastore.preferences.core.Preferences.reminders(): ReminderSettings {
@@ -370,7 +384,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
         get() = dataStore.data.catch { emit(emptyPreferences()) }.map { it.reminders() }
 
     suspend fun updateReminders(change: (ReminderSettings) -> ReminderSettings) {
-        dataStore.edit { p ->
+        store { p ->
             val n = change(p.reminders())
             p[REMINDER_STREAK_ON] = n.streakOn
             p[REMINDER_STREAK_MINUTE] = n.streakMinute.coerceIn(0, MINUTES_PER_DAY - 1)
@@ -390,7 +404,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     val lastReminderDayFlow: Flow<Long?>
         get() = dataStore.data.catch { emit(emptyPreferences()) }.map { it[LAST_REMINDER_DAY] }
 
-    suspend fun setLastReminderDay(day: Long) { dataStore.edit { it[LAST_REMINDER_DAY] = day } }
+    suspend fun setLastReminderDay(day: Long) { store { it[LAST_REMINDER_DAY] = day } }
 
     // --- SETTINGS IN THE BACKUP FILE ---
 
@@ -420,7 +434,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
 
     /** Puts the settings of a backup in place. What is unknown or of the wrong kind is left out. */
     suspend fun importSettings(saved: JsonObject) {
-        dataStore.edit { prefs ->
+        store { prefs ->
             fun one(name: String) = saved[name] as? JsonPrimitive
             backupSwitches.forEach { key -> one(key.name)?.booleanOrNull?.let { prefs[key] = it } }
             backupNumbers.forEach { key -> one(key.name)?.intOrNull?.let { prefs[key] = it } }
@@ -435,7 +449,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
 
     /** Adds the search, or replaces the one with the same id; at most [MAX_SAVED_SEARCHES]. */
     suspend fun saveSearch(search: SavedSearch) {
-        dataStore.edit { prefs ->
+        store { prefs ->
             val current = decodeSavedSearches(prefs[SAVED_SEARCHES])
             val next = if (current.any { it.id == search.id }) current.map { if (it.id == search.id) search else it }
             else if (current.size < MAX_SAVED_SEARCHES) current + search else current
@@ -445,7 +459,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
 
     /** For backups and sync: adds or replaces, whatever the number (nothing that was saved is dropped). */
     suspend fun putSearch(search: SavedSearch) {
-        dataStore.edit { prefs ->
+        store { prefs ->
             val current = decodeSavedSearches(prefs[SAVED_SEARCHES])
             prefs[SAVED_SEARCHES] = encodeSavedSearches(
                 if (current.any { it.id == search.id }) current.map { if (it.id == search.id) search else it } else current + search
@@ -454,25 +468,25 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     }
 
     suspend fun deleteSearch(id: String) {
-        dataStore.edit { prefs -> prefs[SAVED_SEARCHES] = encodeSavedSearches(decodeSavedSearches(prefs[SAVED_SEARCHES]).filter { it.id != id }) }
+        store { prefs -> prefs[SAVED_SEARCHES] = encodeSavedSearches(decodeSavedSearches(prefs[SAVED_SEARCHES]).filter { it.id != id }) }
     }
 
-    suspend fun setAppLock(enabled: Boolean) { dataStore.edit { it[APP_LOCK] = enabled } }
+    suspend fun setAppLock(enabled: Boolean) { store { it[APP_LOCK] = enabled } }
 
     suspend fun setShowSessionOnLockScreen(enabled: Boolean) {
-        dataStore.edit { it[SESSION_ON_LOCK_SCREEN] = enabled }
+        store { it[SESSION_ON_LOCK_SCREEN] = enabled }
     }
 
     suspend fun setSilenceDuringSessions(enabled: Boolean) {
-        dataStore.edit { it[SILENCE_DURING_SESSIONS] = enabled }
+        store { it[SILENCE_DURING_SESSIONS] = enabled }
     }
 
     suspend fun setDndSetBySession(value: Boolean) {
-        dataStore.edit { it[DND_SET_BY_SESSION] = value }
+        store { it[DND_SET_BY_SESSION] = value }
     }
 
     suspend fun addCustomColor(colorLong: Long) {
-        dataStore.edit { preferences ->
+        store { preferences ->
             val currentListStr = preferences[CUSTOM_COLORS_JSON] ?: ""
             val currentList = if (currentListStr.isEmpty()) mutableListOf() else currentListStr.split(",").toMutableList()
 
@@ -484,7 +498,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
     }
 
     suspend fun removeCustomColor(colorLong: Long) {
-        dataStore.edit { preferences ->
+        store { preferences ->
             val currentListStr = preferences[CUSTOM_COLORS_JSON] ?: ""
             val currentList = currentListStr.split(",").toMutableList()
             currentList.remove(colorLong.toString())
@@ -492,9 +506,20 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) : Defaul
         }
     }
 
+    /** Removes the backup of the session that started at [startMillis], once it is saved. A newer session's backup stays. */
+    suspend fun clearActiveSession(startMillis: Long) {
+        store { preferences ->
+            val stored = preferences[ACTIVE_SESSION_BACKUP] ?: return@store
+            val start = try {
+                (Json.parseToJsonElement(stored) as? JsonObject)?.get("startTimeMillis")?.jsonPrimitive?.longOrNull
+            } catch (e: IllegalArgumentException) { null }
+            if (start == null || start == startMillis) preferences.remove(ACTIVE_SESSION_BACKUP)
+        }
+    }
+
     // Save or Clear the Backup
     suspend fun saveActiveSession(json: String?) {
-        dataStore.edit { preferences ->
+        store { preferences ->
             if (json == null) {
                 preferences.remove(ACTIVE_SESSION_BACKUP) // Clear it when timer ends
             } else {

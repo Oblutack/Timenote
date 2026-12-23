@@ -47,7 +47,7 @@ fun continueListOnEnter(text: String, cursor: Int): TextEdit? {
 
 /**
  * Bold or italic: wraps the selection in [marker]; with nothing selected the markers go in empty with the cursor between them.
- * A selection that is already wrapped is unwrapped.
+ * A selection that is already wrapped is unwrapped. Pressed again at the end of the wrapped words, the cursor steps out of them.
  */
 fun toggleWrap(e: TextEdit, marker: String): TextEdit {
     val s = e.selStart
@@ -55,6 +55,11 @@ fun toggleWrap(e: TextEdit, marker: String): TextEdit {
     val n = marker.length
     if (s >= n && t + n <= e.text.length && e.text.substring(s - n, s) == marker && e.text.substring(t, t + n) == marker) {
         return TextEdit(e.text.removeRange(t, t + n).removeRange(s - n, s), t - n, s - n)
+    }
+    if (s == t && e.text.startsWith(marker, s)) {
+        val lineStart = if (s == 0) 0 else e.text.lastIndexOf('\n', s - 1) + 1
+        val before = e.text.substring(lineStart, s).split(marker).size - 1
+        if (before % 2 == 1) return TextEdit(e.text, s + n)
     }
     val inner = e.text.substring(s, t)
     val text = e.text.substring(0, s) + marker + inner + marker + e.text.substring(t)
@@ -193,4 +198,15 @@ fun removeDamagedMention(before: String, after: String, cursorAfter: Int): TextE
     val start = minOf(hit.range.first, deletedStart)
     val end = maxOf(hit.range.last + 1, deletedEnd)
     return TextEdit(before.removeRange(start, end), start)
+}
+
+/** Where line number [line] (from 0) of [text] ends; the end of the text when there is no such line. */
+fun endOfLine(text: String, line: Int): Int {
+    var end = -1
+    repeat(line + 1) {
+        val next = text.indexOf('\n', end + 1)
+        if (next < 0) return text.length
+        end = next
+    }
+    return end
 }

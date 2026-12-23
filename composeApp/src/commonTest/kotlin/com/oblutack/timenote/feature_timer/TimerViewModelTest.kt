@@ -6,6 +6,7 @@ import com.oblutack.timenote.data.repository.SettingsRepository
 import com.oblutack.timenote.feature_timer.domain.ActiveSessionBackup
 import com.oblutack.timenote.feature_timer.domain.EventType
 import com.oblutack.timenote.feature_timer.domain.TimerServiceCommand
+import com.oblutack.timenote.feature_timer.presentation.SESSION_NOT_SAVED
 import com.oblutack.timenote.feature_timer.presentation.TimerAction
 import com.oblutack.timenote.feature_timer.presentation.TimerViewModel
 import com.oblutack.timenote.testutil.FakeAudioRecorder
@@ -50,7 +51,8 @@ private const val BASE = 1_000_000L
 /** Everything a TimerViewModel needs, wired to fakes and to the test scheduler's virtual clock. */
 private class Env(val scope: TestScope) {
     val clock: () -> Long = { BASE + scope.currentTime }
-    val sessions = SessionRepository(FakeTimenoteDao(), scope.backgroundScope, FakeDefaultTagsState(), FakeDeviceId(), clock)
+    val dao = FakeTimenoteDao()
+    val sessions = SessionRepository(dao, scope.backgroundScope, FakeDefaultTagsState(), FakeDeviceId(), clock)
     val store = FakeDataStore()
     val settings = SettingsRepository(store)
     val service = FakeTimerServiceManager()
@@ -490,6 +492,35 @@ class TimerViewModelTest {
         }
     }
 
+    @Test fun aSessionThatCannotBeStoredComesBackAndCanBeSavedLater() = runAppTest {
+        timerTest {
+            val notices = mutableListOf<String>()
+            scope.backgroundScope.launch { vm.notices.collect { notices += it } }
+            scope.runCurrent()
+            vm.onAction(TimerAction.Start)
+            advance(10_000)
+            vm.onAction(TimerAction.End)
+            vm.onAction(TimerAction.UpdateSessionTitle("Chapter"))
+            dao.storageFull = true
+            vm.onAction(TimerAction.SaveSession)
+            advance(1_000)
+
+            assertTrue(sessions.timenotes.value.isEmpty())
+            assertTrue(state.isRunning, "the session runs again instead of being lost")
+            assertEquals("Chapter", state.sessionTitle)
+            assertEquals(listOf(SESSION_NOT_SAVED), notices)
+            assertNotNull(settings.activeSessionBackupFlow.first(), "and its backup is still there")
+
+            dao.storageFull = false
+            vm.onAction(TimerAction.End)
+            vm.onAction(TimerAction.SaveSession)
+            advance(1_000)
+            assertEquals("Chapter", sessions.timenotes.value.single().title)
+            assertTrue(sessions.timenotes.value.single().activeSeconds >= 10)
+            assertNull(settings.activeSessionBackupFlow.first())
+        }
+    }
+
     @Test fun theBackupStaysUntilTheSessionIsSavedSoAKillDuringTheSummaryLosesNothing() = runAppTest {
         timerTest {
             vm.onAction(TimerAction.Start)
@@ -760,9 +791,19 @@ class TimerViewModelTest {
         }
     }
 
+    @Test fun aDoubleTapOnStartIsNotAnInterruption() = runAppTest {
+        timerTest {
+            vm.onAction(TimerAction.Start)
+            advance(300)
+            vm.onAction(TimerAction.LogInterruption)
+            assertEquals(1, state.timelineEvents.size, "only the start")
+        }
+    }
+
     @Test fun severalInterruptionsAreAllKept() = runAppTest {
         timerTest {
             vm.onAction(TimerAction.Start)
+            advance(1_000)
             vm.onAction(TimerAction.LogInterruption)
             advance(10_000)
             vm.onAction(TimerAction.LogInterruption)
@@ -779,6 +820,7 @@ class TimerViewModelTest {
             advance(0)
 
             vm.onAction(TimerAction.Start)
+            advance(1_000)
             vm.onAction(TimerAction.LogInterruption)
             advance(0)
             assertEquals(listOf(state.timelineEvents.first().id), logged)
@@ -793,6 +835,7 @@ class TimerViewModelTest {
     @Test fun anInterruptionCanBeEditedToSayWhatItWas() = runAppTest {
         timerTest {
             vm.onAction(TimerAction.Start)
+            advance(1_000)
             vm.onAction(TimerAction.LogInterruption)
             val entry = state.timelineEvents.first()
             vm.onAction(TimerAction.EditNote(entry.id))
@@ -1254,7 +1297,8 @@ class TimerViewModelTest {
     private fun backup(
         folderId: String? = null,
         categoryIds: List<String> = emptyList(),
-        paused: Boolean = false
+        paused: Boolean = false,
+        parentId: String? = null
     ) = Json { encodeDefaults = true }.encodeToString(
         ActiveSessionBackup(
             sessionTitle = "Deep work",
@@ -1264,9 +1308,18 @@ class TimerViewModelTest {
             isPaused = paused,
             timelineEvents = emptyList(),
             selectedFolderId = folderId,
-            selectedCategoryIds = categoryIds
+            selectedCategoryIds = categoryIds,
+            parentTimenoteId = parentId
         )
     )
+
+    @Test fun aRestoredBranchShowsWhatItBranchesFrom() = runAppTest {
+        timerTest {
+            sessions.saveTimenote(com.oblutack.timenote.testutil.testNote("old", title = "First draft"))
+            settings.saveActiveSession(backup(parentId = "old"))
+            assertEquals("First draft", state.parentSessionTitle, "the sessions were loaded before the restore")
+        }
+    }
 
     @Test fun restoredSessionKeepsRunningFromTheOriginalStart() = runAppTest {
         timerTest {
@@ -1950,55 +2003,11 @@ class TimerViewModelTest {
         }
     }
 
-    // --- rating (F9) ---
-
     private suspend fun Env.endAndSave(seconds: Long = 5_000) {
         vm.onAction(TimerAction.Start)
         advance(seconds)
         vm.onAction(TimerAction.End)
         vm.onAction(TimerAction.SaveSession)
-    }
-
-    @Test fun theRatingIsSavedWithTheSessionAndNotCarriedOver() = runAppTest {
-        timerTest {
-            vm.onAction(TimerAction.Start)
-            advance(5_000)
-            vm.onAction(TimerAction.End)
-            vm.onAction(TimerAction.SetReviewRating(4))
-            vm.onAction(TimerAction.SaveSession)
-            assertEquals(4, sessions.timenotes.value.single().rating)
-            assertNull(state.reviewRating, "the next session starts without it")
-        }
-    }
-
-    @Test fun savingWithoutARatingStoresNone() = runAppTest {
-        timerTest {
-            endAndSave()
-            assertNull(sessions.timenotes.value.single().rating)
-        }
-    }
-
-    @Test fun pickingTheChosenStarAgainClearsIt() = runAppTest {
-        timerTest {
-            vm.onAction(TimerAction.SetReviewRating(3))
-            vm.onAction(TimerAction.SetReviewRating(3))
-            assertNull(state.reviewRating)
-            vm.onAction(TimerAction.SetReviewRating(2))
-            vm.onAction(TimerAction.SetReviewRating(5))
-            assertEquals(5, state.reviewRating)
-        }
-    }
-
-    @Test fun discardingTheSessionDropsTheRating() = runAppTest {
-        timerTest {
-            vm.onAction(TimerAction.Start)
-            advance(1_000)
-            vm.onAction(TimerAction.End)
-            vm.onAction(TimerAction.SetReviewRating(5))
-            vm.onAction(TimerAction.DiscardSession)
-            assertNull(state.reviewRating)
-            assertTrue(sessions.timenotes.value.isEmpty())
-        }
     }
 
     // --- focus blocks (F12) ---

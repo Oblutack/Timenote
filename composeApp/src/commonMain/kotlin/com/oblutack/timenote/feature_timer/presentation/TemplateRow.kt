@@ -89,7 +89,7 @@ fun TemplateDialog(
         onDismissRequest = onDismiss,
         containerColor = SurfaceDark,
         shape = TnShape.Large,
-        title = { Text(if (existing == null) "Save as template" else "Edit template", color = TextPrimary, fontWeight = FontWeight.Bold) },
+        title = { Text(if (existing == null) "Save as template" else "Edit template", color = TextPrimary) },
         text = {
             Column {
                 Text(summary, color = TextSecondary, fontSize = TnType.Caption)

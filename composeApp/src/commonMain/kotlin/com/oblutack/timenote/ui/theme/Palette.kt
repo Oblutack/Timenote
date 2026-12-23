@@ -30,3 +30,14 @@ object Palette {
 
 /** The colours offered when making a tag, a folder or a note colour, in the order they are shown. */
 val TagColorChoices = listOf(Palette.Blue, Palette.Green, Palette.Orange, Palette.Purple, Palette.Red, Palette.Cyan)
+
+/** What a colour is called for a screen reader; a colour of the person's own palette is just "Your colour". */
+fun colorName(color: Color): String = when (color) {
+    Palette.Blue -> "Blue"
+    Palette.Green -> "Green"
+    Palette.Orange -> "Orange"
+    Palette.Purple -> "Purple"
+    Palette.Red -> "Red"
+    Palette.Cyan -> "Cyan"
+    else -> "Your colour"
+}

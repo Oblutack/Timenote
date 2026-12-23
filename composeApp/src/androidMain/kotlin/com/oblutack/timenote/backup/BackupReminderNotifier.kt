@@ -18,6 +18,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.oblutack.timenote.MainActivity
+import com.oblutack.timenote.OpenCodes
 import com.oblutack.timenote.TimenoteApplication
 import com.oblutack.timenote.core.logError
 import java.util.concurrent.TimeUnit
@@ -75,7 +76,7 @@ class BackupReminderWorker(context: Context, params: WorkerParameters) : Corouti
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_OPEN_ROUTE, "settings")
         }
-        val pending = PendingIntent.getActivity(context, 10, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val pending = PendingIntent.getActivity(context, OpenCodes.BACKUP_REMINDER, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Back up your timenotes")

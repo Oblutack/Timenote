@@ -1,4 +1,5 @@
 package com.oblutack.timenote.feature_insights.presentation
+import androidx.compose.ui.text.style.TextOverflow
 import com.oblutack.timenote.ui.components.SymbolText
 import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.launch
@@ -231,6 +232,13 @@ fun InsightsScreen(onBackClick: () -> Unit, onTimenoteClick: (String) -> Unit) {
                     Spacer(modifier = Modifier.height(12.dp))
                     MarkedNotesCard(review, onTimenoteClick)
                 }
+                val anyShown = ShownItem.entries.filter { it.key.startsWith("insights_") }.any { shown(it) }
+                if (!anyShown) {
+                    com.oblutack.timenote.ui.components.EmptyState(
+                        title = "Everything here is hidden",
+                        hint = "Choose what this page shows in Settings, Customize."
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(32.dp))
         }
@@ -304,7 +312,7 @@ private fun TotalsCard(review: WeeklyReview) {
                             .background(if (seconds > 0) DefaultAccentColor else TnTheme.colors.surfaceRaised)
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text(DAY_LETTERS[index], color = TextSecondary, fontSize = TnType.Micro)
+                    com.oblutack.timenote.ui.components.LimitFontScale { Text(DAY_LETTERS[index], color = TextSecondary, fontSize = TnType.Micro) }
                 }
             }
         }
@@ -322,7 +330,7 @@ private fun SharesCard(title: String, rows: List<ShareRow>) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(color))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(row.label, color = TextPrimary, fontSize = TnType.Body, modifier = Modifier.weight(1f), maxLines = 1)
+                Text(row.label, color = TextPrimary, fontSize = TnType.Body, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(humanDuration(row.seconds), color = TextSecondary, fontSize = TnType.Body, fontFamily = TnTheme.mono)
             }
             Spacer(modifier = Modifier.height(6.dp))
@@ -368,7 +376,7 @@ private fun HighlightsCard(review: WeeklyReview, streaks: Pair<Int, Int>, onTime
             Row(modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onTimenoteClick(longest.id) }, verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Longest session", color = TextSecondary, fontSize = TnType.Caption)
-                    Text(longest.title, color = TextPrimary, fontSize = TnType.Body, maxLines = 1)
+                    Text(longest.title, color = TextPrimary, fontSize = TnType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Text(humanDuration(longest.seconds), color = TextPrimary, fontSize = TnType.Body, fontFamily = TnTheme.mono)
             }
@@ -377,13 +385,6 @@ private fun HighlightsCard(review: WeeklyReview, streaks: Pair<Int, Int>, onTime
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Streak", color = TextSecondary, fontSize = TnType.Body, modifier = Modifier.weight(1f))
             Text("${streaks.first} ${if (streaks.first == 1) "day" else "days"} · best ${streaks.second}", color = TextPrimary, fontSize = TnType.Body)
-        }
-        if (review.rated > 0) {
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Rated 4 or 5", color = TextSecondary, fontSize = TnType.Body, modifier = Modifier.weight(1f))
-                Text("${review.highlyRated} of ${review.rated} rated", color = TextPrimary, fontSize = TnType.Body)
-            }
         }
     }
 }
@@ -395,7 +396,7 @@ internal fun StarredCard(title: String, moments: List<StarredMoment>, onTimenote
         moments.forEachIndexed { index, moment ->
             if (index > 0) Spacer(modifier = Modifier.height(12.dp))
             Column(modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onTimenoteClick(moment.sessionId) }) {
-                SymbolText("\u2605 ${moment.sessionTitle} \u00B7 ${moment.timestamp}", color = TextSecondary, fontSize = TnType.Caption, maxLines = 1)
+                SymbolText("\u2605 ${moment.sessionTitle} \u00B7 ${moment.timestamp}", color = TextSecondary, fontSize = TnType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(moment.text, color = TextPrimary, fontSize = TnType.Body, maxLines = 3)
             }
         }
@@ -409,7 +410,7 @@ private fun MarkedNotesCard(review: WeeklyReview, onTimenoteClick: (String) -> U
         review.markedNotes.forEachIndexed { index, note ->
             if (index > 0) Spacer(modifier = Modifier.height(12.dp))
             Column(modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onTimenoteClick(note.sessionId) }) {
-                Text("${note.label.displayName} · ${note.sessionTitle}", color = TextSecondary, fontSize = TnType.Caption, maxLines = 1)
+                Text("${note.label.displayName} · ${note.sessionTitle}", color = TextSecondary, fontSize = TnType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(note.text, color = TextPrimary, fontSize = TnType.Body, maxLines = 3)
             }
         }

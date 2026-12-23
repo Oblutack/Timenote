@@ -1,5 +1,6 @@
 package com.oblutack.timenote.feature_insights.presentation
 
+import androidx.compose.ui.text.style.TextOverflow
 import com.oblutack.timenote.core.clockText
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.ui.semantics.Role
@@ -17,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -68,6 +70,7 @@ import com.oblutack.timenote.feature_insights.domain.monthSummary
 import com.oblutack.timenote.feature_insights.domain.sessionsOnDay
 import com.oblutack.timenote.feature_insights.domain.shiftMonth
 import com.oblutack.timenote.feature_insights.domain.shortHours
+import com.oblutack.timenote.feature_insights.domain.wholeHours
 import com.oblutack.timenote.feature_insights.domain.weekColumns
 import com.oblutack.timenote.feature_insights.domain.sessionDay
 import com.oblutack.timenote.ui.theme.DefaultAccentColor
@@ -231,7 +234,7 @@ private fun YearGrid(
                     Text(it, color = TextSecondary.copy(alpha = 0.6f), fontSize = TnType.Micro, modifier = Modifier.height(CELL))
                 }
             }
-            LazyRow(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(GAP), state = listState) {
+            LazyRow(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(GAP), state = listState, contentPadding = PaddingValues(end = 4.dp)) {
                 items(weeks.size) { index ->
                     val week = weeks[index]
                     val label = week.firstOrNull { it.dayOfMonth == 1 } ?: week.first().takeIf { index == 0 }
@@ -266,8 +269,8 @@ private fun YearGrid(
                         Box(modifier = Modifier.width(CELL).height(14.dp)) {
                             if (weekTotal > 0) {
                                 Text(
-                                    shortHours(weekTotal), color = TextSecondary, fontSize = TnType.Micro, softWrap = false, lineHeight = 12.sp,
-                                    modifier = Modifier.wrapContentSize(align = Alignment.TopStart, unbounded = true)
+                                    wholeHours(weekTotal), color = TextSecondary, fontSize = TnType.Micro, softWrap = false, lineHeight = 12.sp,
+                                    modifier = Modifier.wrapContentSize(align = Alignment.TopCenter, unbounded = true)
                                 )
                             }
                         }
@@ -448,7 +451,7 @@ private fun DayDetails(sessions: List<Timenote>, day: LocalDate?, zone: TimeZone
                 Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(s.tags.firstOrNull()?.color ?: TnTheme.colors.untagged))
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(s.title.ifBlank { "Untitled session" }, color = TextPrimary, fontSize = TnType.Body, maxLines = 1)
+                    Text(s.title.ifBlank { "Untitled session" }, color = TextPrimary, fontSize = TnType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         "until ${clockText(saved.hour * 60 + saved.minute)}",
                         color = TextSecondary, fontSize = TnType.Caption

@@ -175,6 +175,13 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // The widgets that show today or this week: a new day may have begun since they were last drawn
+        val app = applicationContext
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            TodayWidgetProvider.refreshAll(app)
+            WeekWidgetProvider.refreshAll(app)
+            ProjectWidgetProvider.refreshAll(app)
+        }
         // the person may have changed it in the phone's settings meanwhile
         com.oblutack.timenote.core.ClockStyle.is24Hour = android.text.format.DateFormat.is24HourFormat(this)
         if (unlocked && relockDue(leftAtMillis, System.currentTimeMillis())) unlocked = false

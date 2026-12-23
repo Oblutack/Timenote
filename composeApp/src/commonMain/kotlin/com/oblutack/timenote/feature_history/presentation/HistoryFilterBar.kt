@@ -1,6 +1,6 @@
 package com.oblutack.timenote.feature_history.presentation
 
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.semantics.selected
@@ -106,12 +106,15 @@ fun HistoryTopBar(
                         .clickable(role = Role.Button) { onTabSelected(index) },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = label,
-                        color = if (selectedTab == index) TextPrimary else TextSecondary,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = TnType.Body
-                    )
+                    com.oblutack.timenote.ui.components.LimitFontScale {
+                        Text(
+                            text = label,
+                            color = if (selectedTab == index) TextPrimary else TextSecondary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = TnType.Body,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
@@ -213,7 +216,6 @@ fun HistoryFilterChips(
     onToggleVoice: () -> Unit,
     onToggleBranches: () -> Unit,
     onTogglePinned: () -> Unit,
-    onCycleRating: () -> Unit,
     onClearAll: () -> Unit
 ) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -224,7 +226,6 @@ fun HistoryFilterChips(
         item { FilterPill("Voice", filter.hasVoice, onToggleVoice) }
         item { FilterPill("Branches", filter.hasBranches, onToggleBranches) }
         item { FilterPill("Pinned", filter.pinnedOnly, onTogglePinned) }
-        item { FilterPill(if (filter.minRating == 0) "Rating" else if (filter.minRating == 5) "5" else "${filter.minRating}+", filter.minRating > 0, onCycleRating, icon = if (filter.minRating > 0) Icons.Default.Star else null) }
         if (filter.isActive || searchActive) {
             item {
                 Box(
@@ -241,7 +242,7 @@ fun HistoryFilterChips(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DateFilterSheet(current: DateFilter, onSelect: (DateFilter) -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceDark) {
+    ModalBottomSheet(sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = onDismiss, containerColor = SurfaceDark) {
         Column(modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 48.dp)) {
             Text("Date", color = TextPrimary, fontSize = TnType.Title, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(12.dp))
@@ -263,7 +264,7 @@ fun DateFilterSheet(current: DateFilter, onSelect: (DateFilter) -> Unit, onDismi
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FolderFilterSheet(folders: List<ProjectFolder>, currentId: String?, onSelect: (String?) -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceDark) {
+    ModalBottomSheet(sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = onDismiss, containerColor = SurfaceDark) {
         Column(modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 48.dp).verticalScroll(rememberScrollState())) {
             Text("Folder", color = TextPrimary, fontSize = TnType.Title, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(12.dp))
